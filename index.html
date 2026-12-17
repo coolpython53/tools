@@ -1,4 +1,85 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>tools</title><style>body{font-family:system-ui;background:#111;color:#eee;display:grid;place-items:center;min-height:100vh;margin:0}a{color:#7dd3fc;font-size:1.4rem}</style></head>
-<body><main><h1>tools</h1><p><a href="./GPT/">GPT</a></p></main></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tools</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--panel:#1a1e27;--panel2:#232936;--text:#f2f4f8;--muted:#9aa4b2;--line:#2e3648;--accent:#7dd3fc}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 50% -10%,#1d2a44,var(--bg));color:var(--text);min-height:100vh}
+header{max-width:1000px;margin:0 auto;padding:48px 20px 10px}
+h1{font-size:2.6rem;margin:0;letter-spacing:-.03em}header p{color:var(--muted);margin:8px 0 22px}
+#search{width:100%;padding:13px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:1rem;outline:none}
+#search:focus{border-color:var(--accent)}
+main{max-width:1000px;margin:0 auto;padding:22px 20px 60px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.card{display:block;text-decoration:none;color:inherit;background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:20px;padding:22px;transition:.15s}
+.card:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.35)}
+.icon{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;font-size:1.7rem;font-weight:800;color:#08111c;margin-bottom:16px}
+.name{font-size:1.25rem;font-weight:750}.path{color:var(--accent);font-family:ui-monospace,monospace;font-size:.9rem;margin-top:4px}
+.desc{color:var(--muted);margin-top:10px;line-height:1.45;font-size:.95rem}
+#status{color:var(--muted);margin:14px 2px}
+footer{max-width:1000px;margin:0 auto;padding:0 20px 34px;color:var(--muted);font-size:.9rem}
+footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1>tools</h1>
+  <p>Pick a tool. New folders added to the repo show up here automatically.</p>
+  <input id="search" type="search" placeholder="Search tools…" autocomplete="off">
+</header>
+<main>
+  <div id="status">Loading…</div>
+  <div class="grid" id="grid"></div>
+</main>
+<footer><a href="https://github.com/coolpython53/tools">coolpython53/tools</a> on GitHub</footer>
+<script>
+const REPO = "coolpython53/tools";
+const KNOWN = {
+  "GPT": {icon:"🤖", color:"#10a37f", desc:"BrowserGPT — local AI chat that runs in your browser."}
+};
+const COLORS = ["#7dd3fc","#f0abfc","#fda4af","#fcd34d","#86efac","#a5b4fc","#fdba74"];
+const grid = document.getElementById("grid");
+const statusEl = document.getElementById("status");
+let tools = [];
+function render(filter=""){
+  const q = filter.trim().toLowerCase();
+  const shown = tools.filter(t => !q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q));
+  grid.innerHTML = shown.map(t =>
+    '<a class="card" href="./'+encodeURIComponent(t.name)+'/">' +
+      '<div class="icon" style="background:'+t.color+'">'+t.icon+'</div>' +
+      '<div class="name">'+t.name+'</div>' +
+      '<div class="path">/'+t.name+'/</div>' +
+      '<div class="desc">'+t.desc+'</div></a>').join("");
+  statusEl.textContent = shown.length ? "" : "No tools match.";
+}
+async function load(){
+  tools = Object.entries(KNOWN).map(([name,v]) => ({name, ...v}));
+  render();
+  try{
+    const res = await fetch("https://api.github.com/repos/"+REPO+"/contents/");
+    if(!res.ok) throw new Error(res.status);
+    const items = await res.json();
+    const folders = items.filter(i => i.type === "dir" && !i.name.startsWith("."));
+    const checks = await Promise.all(folders.map(async (f,idx) => {
+      try{
+        const r = await fetch("https://api.github.com/repos/"+REPO+"/contents/"+encodeURIComponent(f.name));
+        if(!r.ok) return null;
+        const files = await r.json();
+        if(!files.some(x => x.type === "file" && x.name.toLowerCase() === "index.html")) return null;
+      }catch(e){ return null; }
+      const known = KNOWN[f.name] || {};
+      return {name:f.name, icon:known.icon||f.name.slice(0,1).toUpperCase(),
+              color:known.color||COLORS[idx%COLORS.length], desc:known.desc||"Open this tool."};
+    }));
+    const found = checks.filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
+    if(found.length) tools = found;
+    render(document.getElementById("search").value);
+  }catch(e){}
+}
+document.getElementById("search").addEventListener("input", e => render(e.target.value));
+load();
+</script>
+</body>
+</html>
