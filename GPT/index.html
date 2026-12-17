@@ -359,12 +359,12 @@ async function refreshOfflineNote(){
 function saveChat(chat){
   return new Promise((resolve,reject)=>{
     const tx=db.transaction(STORE,"readwrite");tx.objectStore(STORE).put(chat);
-    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+    tx.oncomplete=()=>{document.dispatchEvent(new CustomEvent("tools-chat-saved",{detail:chat}));resolve();};tx.onerror=()=>reject(tx.error);
   });
 }
 function deleteChatDB(id){
   return new Promise((resolve,reject)=>{
-    const tx=db.transaction(STORE,"readwrite");tx.objectStore(STORE).delete(id);
+    const tx=db.transaction(STORE,"readwrite");tx.objectStore(STORE).delete(id);document.dispatchEvent(new CustomEvent("tools-chat-deleted",{detail:id}));
     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
   });
 }
@@ -682,5 +682,6 @@ $("clearChats").onclick=async()=>{
   if(!navigator.gpu){setStatus("WebGPU unavailable");$("loadStatus").textContent="This browser/device does not expose WebGPU. Try current Chrome or Edge on a supported GPU.";}
 })();
 </script>
+<script src="../auth.js"></script>
 </body>
 </html>
