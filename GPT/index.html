@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#212121">
+<title>BrowserGPT — Local AI</title>
+<style>
+:root{color-scheme:dark;--bg:#212121;--panel:#171717;--panel2:#2f2f2f;--text:#ececec;--muted:#a1a1aa;--line:#3a3a3a;--accent:#10a37f;--danger:#e06c75}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;height:100vh;overflow:hidden}
+button,textarea{font:inherit}button{cursor:pointer;color:inherit}
+.app{display:flex;height:100vh;width:100%}
+.sidebar{width:265px;background:var(--panel);padding:14px 12px;display:flex;flex-direction:column;gap:12px;flex-shrink:0;border-right:1px solid #292929}
+.brand{display:flex;align-items:center;justify-content:space-between;padding:7px 5px 12px;font-weight:700;font-size:17px}
+.brand small{font-size:11px;color:var(--muted);font-weight:500}
+.new-chat{width:100%;border:1px solid #454545;background:transparent;border-radius:10px;padding:10px 12px;text-align:left}
+.new-chat:hover,.side-action:hover,.chat-item:hover{background:#292929}
+.section-label{font-size:11px;color:var(--muted);padding:8px 7px 2px;text-transform:uppercase;letter-spacing:.08em}
+.chat-list{overflow:auto;flex:1}
+.chat-item{display:flex;align-items:center;gap:7px;border-radius:8px;padding:9px 8px;margin:2px 0;cursor:pointer;color:#ddd}
+.chat-item.active{background:#303030}.chat-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;font-size:13px}
+.delete-chat{border:0;background:transparent;color:#999;padding:2px 5px;border-radius:5px}.delete-chat:hover{color:#fff;background:#444}
+.sidebar-bottom{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:7px}
+.side-action{border:0;background:transparent;text-align:left;padding:9px;border-radius:8px;color:#ccc;font-size:13px}
+.main{min-width:0;flex:1;display:flex;flex-direction:column;position:relative}
+.topbar{height:58px;border-bottom:1px solid #303030;display:flex;align-items:center;justify-content:space-between;padding:0 20px;gap:12px}
+.top-title{font-weight:600}.status{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px}.dot{width:8px;height:8px;border-radius:50%;background:#888}.dot.ready{background:var(--accent)}
+.model-select{max-width:320px;background:#303030;color:#eee;border:1px solid #454545;border-radius:8px;padding:7px;font-size:12px}
+.content{flex:1;overflow:auto;display:flex;flex-direction:column}
+.messages{width:min(800px,100%);margin:0 auto;padding:28px 22px 180px;flex:1}
+.welcome{min-height:55vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px}
+.logo{width:48px;height:48px;border-radius:16px;background:#10a37f;display:grid;place-items:center;color:#071b16;font-size:25px;font-weight:800}
+.welcome h1{font-size:27px;margin:4px 0}.welcome p{color:var(--muted);margin:0;max-width:470px}
+.examples{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+.example{border:1px solid #444;background:#292929;border-radius:20px;padding:8px 12px;font-size:12px;color:#ddd}
+.message{display:flex;gap:14px;margin:24px 0;align-items:flex-start}
+.avatar{width:30px;height:30px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700}
+.avatar.user{background:#555}.avatar.assistant{background:var(--accent);color:#05251c}
+.bubble{min-width:0;flex:1;white-space:pre-wrap;overflow-wrap:anywhere;padding-top:2px}
+.bubble p{margin:0 0 10px}.bubble h1,.bubble h2,.bubble h3{line-height:1.25;margin:18px 0 9px}.bubble h1{font-size:1.45em}.bubble h2{font-size:1.25em}.bubble h3{font-size:1.1em}.bubble ul,.bubble ol{padding-left:24px;margin:8px 0}.bubble blockquote{border-left:3px solid #666;margin:10px 0;padding:4px 12px;color:#bbb}.bubble a{color:#8ab4f8}.bubble code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#171717;padding:2px 5px;border-radius:5px;font-size:.9em}.bubble pre{white-space:pre;overflow:auto;background:#151515;padding:12px;border-radius:8px;margin:10px 0}.bubble pre code{background:transparent;padding:0}.code-tools{display:flex;justify-content:flex-end;gap:6px;margin-top:-7px;margin-bottom:10px}.code-tools button,.message-tools button{border:1px solid #555;background:#303030;border-radius:7px;padding:5px 9px;font-size:11px;color:#ddd}.message-tools{display:flex;gap:6px;margin-top:9px}.file-modal{position:absolute;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:16px;z-index:10}.file-modal.open{display:flex}.file-card{width:min(620px,100%);background:#252525;border:1px solid #555;border-radius:14px;padding:18px;box-shadow:0 16px 50px #0009}.file-card h3{margin:0 0 12px}.file-card label{display:block;font-size:12px;color:#bbb;margin:10px 0 5px}.file-card input,.file-card select,.file-card textarea{width:100%;background:#171717;color:#eee;border:1px solid #555;border-radius:8px;padding:9px}.file-card textarea{height:220px;resize:vertical}.file-card .panel-actions{justify-content:flex-end}.file-card .row{display:flex;gap:8px;align-items:center;margin:12px 0 4px;font-size:13px;color:#ddd}.file-card .row input{width:auto}.file-card .mem-note{font-size:12px;color:#aaa;margin:4px 0 0}
+.composer-wrap{position:absolute;bottom:0;left:0;right:0;padding:20px 20px 13px;background:linear-gradient(transparent,var(--bg) 18%)}
+.composer{width:min(800px,100%);margin:0 auto;border:1px solid #555;border-radius:17px;background:#303030;padding:10px 12px;box-shadow:0 8px 30px #0004}
+textarea{display:block;width:100%;resize:none;max-height:180px;min-height:42px;background:transparent;border:0;outline:0;color:#fff;padding:7px 4px}
+.composer-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hint{font-size:11px;color:#999;padding-left:4px}
+.send{border:0;background:#f3f3f3;color:#222;width:34px;height:34px;border-radius:50%;font-size:18px;font-weight:700}
+.send:disabled{opacity:.35;cursor:not-allowed}
+.footer-note{text-align:center;color:#888;font-size:11px;margin:8px auto 0;max-width:800px}
+.panel{position:absolute;right:18px;top:68px;width:min(390px,calc(100vw - 30px));background:#252525;border:1px solid #484848;border-radius:14px;padding:16px;z-index:5;box-shadow:0 12px 40px #0008;display:none}
+.panel.open{display:block}.panel h3{margin:0 0 12px;font-size:16px}
+.panel p{font-size:12px;color:#bbb}.progress-track{height:8px;background:#444;border-radius:8px;overflow:hidden;margin:10px 0}
+.progress-bar{height:100%;width:0;background:var(--accent);transition:width .2s}
+.panel-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.action-btn{border:1px solid #555;background:#333;border-radius:8px;padding:8px 10px;font-size:12px}
+.action-btn.primary{background:var(--accent);border-color:var(--accent);color:#06251d}
+.panel-status{font-size:12px;color:#ccc;overflow-wrap:anywhere}
+.notice{font-size:12px;color:#d8c58a;background:#3a3323;border-radius:8px;padding:9px;margin-top:10px}
+.hidden{display:none!important}
+@media(max-width:700px){.sidebar{width:210px}.topbar{padding:0 12px}.messages{padding:20px 14px 180px}.composer-wrap{padding:15px 10px 10px}}
+@media(max-width:540px){.sidebar{display:none}.top-title{font-size:14px}.model-select{max-width:145px}.status{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><span>✳ BrowserGPT</span><small>LOCAL AI</small></div>
+    <button class="new-chat" id="newChat">＋　New chat</button>
+    <div class="section-label">Your conversations</div>
+    <div class="chat-list" id="chatList"></div>
+    <div class="sidebar-bottom">
+      <button class="side-action" id="modelSettings">⚙　Model & storage</button>
+      <button class="side-action" id="memoryBtn">🧠　Memory & style</button>
+      <button class="side-action" id="createFile">＋　Create a file</button>
+      <button class="side-action" id="clearChats">⌫　Clear all chats</button>
+      <div class="hint">Chats stay in this browser.</div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div class="top-title">New conversation</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Model not loaded</span></div>
+        <select class="model-select" id="modelSelect" title="Choose a model">
+          <option value="Llama-3.2-1B-Instruct-q4f32_1-MLC">Llama 3.2 1B · Default</option>
+          <option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen 2.5 0.5B · Smaller</option>
+          <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen 2.5 1.5B · Larger</option>
+          <option value="Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC">Qwen 2.5 Coder 7B · Code (~5 GB VRAM)</option>
+          <option value="Qwen2.5-Coder-7B-Instruct-q4f32_1-MLC">Qwen 2.5 Coder 7B f32 · Use if the f16 one fails (~5.8 GB)</option>
+        </select>
+      </div>
+    </header>
+    <section class="content" id="content">
+      <div class="messages" id="messages"></div>
+    </section>
+    <div class="composer-wrap">
+      <div class="composer">
+        <div id="attachmentArea" class="hidden" style="padding:4px 5px 9px">
+          <div id="attachmentChip" style="display:inline-flex;align-items:center;gap:8px;background:#454545;border-radius:9px;padding:6px 9px;font-size:12px;max-width:100%">
+            <span id="attachmentName" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px"></span>
+            <button id="removeAttachment" type="button" title="Remove attachment" style="border:0;background:transparent;color:#ddd">×</button>
+          </div>
+          <div id="attachmentStatus" class="hint" style="padding:5px 2px 0"></div>
+        </div>
+        <textarea id="prompt" rows="1" placeholder="Message BrowserGPT..." aria-label="Message"></textarea>
+        <div class="composer-row">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0">
+            <button class="action-btn" id="attachFile" type="button" title="Attach a file">＋ Attach</button>
+            <span class="hint" id="composerHint">Load the model to start chatting · Enter to send</span>
+          </div>
+          <button class="send" id="send" title="Send" disabled>↑</button>
+        </div>
+        <input id="fileInput" type="file" hidden accept=".txt,.md,.csv,.json,.html,.htm,.css,.js,.mjs,.ts,.py,.xml,.yaml,.yml,.log,.pdf,.docx,.doc">
+      </div>
+      <div class="footer-note">AI runs on your device after the model is downloaded. Responses may be inaccurate.</div>
+    </div>
+    <div class="panel" id="modelPanel">
+      <h3>Model & browser storage</h3>
+      <p>Selected model: <strong id="selectedModelName">Llama 3.2 1B</strong></p>
+      <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="panel-status" id="loadStatus">Model has not been loaded.</div>
+      <div class="panel-actions">
+        <button class="action-btn primary" id="loadModel">Download / load model</button>
+        <button class="action-btn" id="unloadModel">Unload model</button>
+        <button class="action-btn" id="closePanel">Close</button>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:#ddd"><input type="checkbox" id="webOn"> Fetch web pages from links (when online)</label>
+      <p>Paste a link in your message and its text is read into the chat. If a site blocks direct access, the link is sent through the public reader proxies r.jina.ai or allorigins.win.</p>
+      <div class="notice">The first model download needs internet and can be large. WebLLM stores model files in IndexedDB, and the model reloads from there automatically when you reopen the page. Offline use is possible after the model and app library are cached, but browser storage can be cleared by the browser or operating system. File attachments are extracted as text; images and scanned PDF pages are not interpreted by this text-only model.</div>
+      <p id="storageNote">For best compatibility, use a recent Chrome or Edge browser with WebGPU enabled. Keep this tab open while the model loads.</p>
+    </div>
+  </main>
+  <div class="file-modal" id="memModal" role="dialog" aria-modal="true" aria-label="Memory and style">
+    <div class="file-card">
+      <h3>Memory & writing style</h3>
+      <label class="row"><input type="checkbox" id="memOn"> Use memory</label>
+      <textarea id="memNotes" spellcheck="false" placeholder="Things I should remember about you, one per line. You can also type “remember that …” in the chat."></textarea>
+      <label class="row"><input type="checkbox" id="styleOn"> Match my writing style</label>
+      <p class="mem-note" id="stylePreview"></p>
+      <p class="mem-note">Memory and style samples are stored only in this browser (IndexedDB).</p>
+      <div class="panel-actions">
+        <button class="action-btn" id="clearStyle">Reset style</button>
+        <button class="action-btn" id="closeMem">Cancel</button>
+        <button class="action-btn primary" id="saveMem">Save</button>
+      </div>
+    </div>
+  </div>
+  <div class="file-modal" id="fileModal" role="dialog" aria-modal="true" aria-label="Create a file">
+    <div class="file-card">
+      <h3>Create a file</h3>
+      <label for="fileName">Filename</label>
+      <input id="fileName" value="my-file.md" placeholder="my-file.md">
+      <label for="fileType">File type</label>
+      <select id="fileType">
+        <option value="md">Markdown (.md)</option>
+        <option value="txt">Text (.txt)</option>
+        <option value="html">HTML (.html)</option>
+        <option value="json">JSON (.json)</option>
+        <option value="js">JavaScript (.js)</option>
+        <option value="py">Python (.py)</option>
+        <option value="csv">CSV (.csv)</option>
+      </select>
+      <label for="fileContents">File contents</label>
+      <textarea id="fileContents" spellcheck="false" placeholder="Write or paste the content you want to save..."></textarea>
+      <div class="panel-actions">
+        <button class="action-btn" id="cancelFile">Cancel</button>
+        <button class="action-btn primary" id="downloadFile">Create & download</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module">
+// The WebLLM engine is loaded by initLib() below: from a copy saved in IndexedDB when available, otherwise from a CDN.
+
+// Store model weights in IndexedDB (instead of the default Cache API)
+let CreateMLCEngine,prebuiltAppConfig,hasModelInCache,APP_CONFIG,libReady=null;
+const LAST_MODEL_KEY = "browsergpt-last-model";
+
+const DB_NAME = "browsergpt-local-v1";
+const STORE = "chats";
+const $ = id => document.getElementById(id);
+let db, chats = [], activeId = null, engine = null, loading = false, generating = false;
+let currentModel = $("modelSelect").value;
+
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open(DB_NAME,2);
+    req.onupgradeneeded=()=>{
+      const d=req.result;
+      if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:"id"});
+      if(!d.objectStoreNames.contains("meta"))d.createObjectStore("meta",{keyPath:"key"});
+    };
+    req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
+  });
+}
+let mem={key:"memory",notes:"",memOn:true,styleOn:true,samples:[]};
+function getMeta(key){return new Promise((res,rej)=>{const r=db.transaction("meta").objectStore("meta").get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+function saveMeta(obj){return new Promise((res,rej)=>{const tx=db.transaction("meta","readwrite");tx.objectStore("meta").put(obj);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}
+function describeStyle(){
+  const s=mem.samples;if(s.length<2)return "";
+  const avg=Math.round(s.map(t=>t.split(" ").length).reduce((a,b)=>a+b,0)/s.length);
+  const lower=s.filter(t=>/^[a-z]/.test(t)).length/s.length>0.6;
+  const noEnd=s.filter(t=>!/[.!?]$/.test(t)).length/s.length>0.6;
+  const bits=[avg<=8?"very short messages":avg<=20?"short, direct messages":"longer, detailed messages",lower?"mostly lowercase":"normal capitalization",noEnd?"often skips ending punctuation":"uses full punctuation"];
+  if(s.some(t=>/\p{Extended_Pictographic}/u.test(t)))bits.push("uses emoji");
+  return bits.join(", ");
+}
+function learnStyle(text){
+  const t=text.replace(/\s+/g," ").trim();
+  if(t.split(" ").length<2||t.length>400||/^remember\b/i.test(t))return;
+  mem.samples.push(t.slice(0,220));mem.samples=mem.samples.slice(-10);
+}
+function learnNote(text){
+  const m=text.match(/^\s*(?:please\s+)?remember(?:\s+that)?[:,]?\s+([\s\S]+)/i);
+  if(!m||!mem.memOn)return;
+  const line="- "+m[1].trim().replace(/\s+/g," ").slice(0,300);
+  if(!mem.notes.includes(line))mem.notes=(mem.notes.trim()+"\n"+line).trim().slice(-2000);
+}
+function buildSystem(){
+  const parts=["You are BrowserGPT, a helpful assistant running locally in the user's browser. When the user links a web page, the app fetches it and puts its text in the message, so you can read links that way. Never claim you cannot access links when page text is provided."];
+  if(mem.memOn&&mem.notes.trim())parts.push("Things to remember about the user (use them when relevant, do not recite the list):\n"+mem.notes.trim());
+  const d=describeStyle();
+  if(mem.styleOn&&d)parts.push("Match the user's writing style in your replies: "+d+". Keep facts and code accurate. Examples of how the user writes:\n"+mem.samples.slice(-6).map(t=>"- "+t).join("\n"));
+  return parts.join("\n\n");
+}
+let webOn=(()=>{try{return localStorage.getItem("browsergpt-web")!=="off";}catch{return true;}})();
+const WEB_CHAR_BUDGET=8000;
+function findUrls(text){
+  const found=(text.match(/https?:\/\/[^\s<>"'`]+/gi)||[]).map(u=>u.replace(/[.,;:!?)\]}]+$/,""));
+  return [...new Set(found)].slice(0,2);
+}
+function htmlToText(html){
+  const d=new DOMParser().parseFromString(html,"text/html");
+  d.querySelectorAll("script,style,noscript,svg,iframe,nav,footer,form").forEach(e=>e.remove());
+  d.querySelectorAll("br,p,div,li,tr,h1,h2,h3,h4,h5,h6,section,article").forEach(e=>e.append("\n"));
+  const title=(d.title||"").trim();
+  const body=(d.body?.textContent||"").replace(/[ \t\f\v]+/g," ").replace(/\n\s*\n+/g,"\n").trim();
+  return (title?title+"\n\n":"")+body;
+}
+async function timedFetch(url){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+  try{
+    const r=await fetch(url,{signal:c.signal});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    return {text:await r.text(),type:r.headers.get("content-type")||""};
+  }finally{clearTimeout(t);}
+}
+async function fetchPage(url,limit){
+  let text="";
+  try{ // 1) direct (works when the site allows cross-origin requests)
+    const r=await timedFetch(url);
+    text=/html|xml/i.test(r.type)||/^\s*</.test(r.text)?htmlToText(r.text):r.text;
+  }catch{
+    try{ // 2) reader proxy that returns clean text
+      text=(await timedFetch("https://r.jina.ai/"+url)).text;
+    }catch{ // 3) raw proxy
+      const r=await timedFetch("https://api.allorigins.win/raw?url="+encodeURIComponent(url));
+      text=/^\s*</.test(r.text)?htmlToText(r.text):r.text;
+    }
+  }
+  text=text.trim();
+  if(!text)throw new Error("page had no readable text");
+  return text.length>limit?text.slice(0,limit)+"\n[…page truncated]":text;
+}
+const LIB_URLS=["https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/lib/index.js","https://esm.sh/@mlc-ai/web-llm?bundle"];
+function importCode(code){return import(URL.createObjectURL(new Blob([code],{type:"text/javascript"})));}
+async function downloadLib(){
+  for(const url of LIB_URLS){
+    try{
+      const c=new AbortController(),t=setTimeout(()=>c.abort(),45000);
+      const r=await fetch(url,{signal:c.signal});clearTimeout(t);
+      if(!r.ok)continue;
+      const code=await r.text();
+      const mod=await importCode(code); // only keep copies that actually run
+      return {mod,code,url};
+    }catch{}
+  }
+  return null;
+}
+function initLib(){
+  if(libReady)return libReady;
+  libReady=(async()=>{
+    let mod=null,cached=null;
+    try{cached=await getMeta("webllm-lib");}catch{}
+    if(cached?.code){try{mod=await importCode(cached.code);}catch{}}
+    if(mod){
+      // refresh the saved copy in the background about once a week
+      if(navigator.onLine&&Date.now()-(cached.at||0)>7*864e5)setTimeout(async()=>{const got=await downloadLib();if(got)try{await saveMeta({key:"webllm-lib",code:got.code,url:got.url,at:Date.now()});}catch{}},8000);
+    }else{
+      const got=await downloadLib();
+      if(got){mod=got.mod;try{await saveMeta({key:"webllm-lib",code:got.code,url:got.url,at:Date.now()});}catch{}}
+      else if(navigator.onLine){mod=await import("https://esm.sh/@mlc-ai/web-llm");}
+      else throw new Error("You are offline and the engine has not been saved yet. Connect to the internet once and open this page so it can be saved for offline use.");
+    }
+    ({CreateMLCEngine,prebuiltAppConfig,hasModelInCache}=mod);
+    APP_CONFIG={...prebuiltAppConfig,useIndexedDBCache:true};
+    addAllModels();
+  })().catch(e=>{libReady=null;throw e;});
+  return libReady;
+}
+// Adds EVERY chat model in this WebLLM version's built-in catalog to the model
+// picker, grouped by family — so the list always matches the engine that loads.
+// (Embedding models are skipped: they cannot chat. Vision models are marked.)
+function addAllModels(){
+  try{
+    const sel=$("modelSelect");
+    const have=new Set([...sel.options].map(o=>o.value));
+    const FAMILIES=[
+      [/^Qwen3\.5/i,"Qwen 3.5"],
+      [/^Qwen3/i,"Qwen 3"],
+      [/^Qwen2\.5-Coder/i,"Qwen 2.5 Coder"],
+      [/^Qwen2\.5/i,"Qwen 2.5"],
+      [/^Qwen2/i,"Qwen 2"],
+      [/^Qwen1\.5/i,"Qwen 1.5"],
+      [/^(Meta-)?Llama/i,"Llama"],
+      [/^Phi/i,"Phi"],
+      [/^gemma/i,"Gemma"],
+      [/^(Mistral|Mixtral|Ministral)/i,"Mistral"],
+      [/^DeepSeek/i,"DeepSeek"],
+      [/^Hermes/i,"Hermes"],
+      [/^SmolLM/i,"SmolLM"],
+      [/^stablelm/i,"StableLM"],
+    ];
+    const groups=new Map();
+    for(const m of prebuiltAppConfig.model_list||[]){
+      const id=m.model_id;
+      if(!id||have.has(id)||m.model_type===1)continue;
+      have.add(id);
+      let fam="More models";
+      for(const [re,label] of FAMILIES){if(re.test(id)){fam=label;break;}}
+      if(!groups.has(fam))groups.set(fam,[]);
+      groups.get(fam).push(m);
+    }
+    const order=[...FAMILIES.map(f=>f[1]),"More models"];
+    for(const fam of order){
+      const list=groups.get(fam);if(!list)continue;
+      list.sort((a,b)=>a.model_id.localeCompare(b.model_id)||((a.vram_required_MB||0)-(b.vram_required_MB||0)));
+      const grp=document.createElement("optgroup");grp.label=fam+" ("+list.length+")";
+      for(const m of list){
+        const o=document.createElement("option");o.value=m.model_id;
+        let label=m.model_id.replace(/-MLC.*$/,"");
+        if(m.vram_required_MB)label+=" \u00B7 ~"+(m.vram_required_MB/1024).toFixed(1)+" GB VRAM";
+        if(m.model_type===2)label+=" \u00B7 Vision";
+        o.textContent=label;
+        grp.append(o);
+      }
+      sel.append(grp);
+    }
+  }catch{}
+}
+async function refreshOfflineNote(){
+  try{
+    const libOk=!!(await getMeta("webllm-lib"));
+    const modelOk=libOk&&hasModelInCache?await hasModelInCache(currentModel,APP_CONFIG):false;
+    $("storageNote").textContent=libOk&&modelOk
+      ?"✓ Offline ready: the engine and "+selectedModelLabel()+" are saved in this browser."
+      :"Not offline ready yet. Connect to the internet once and load the model so the engine and model files get saved.";
+  }catch{}
+}
+function saveChat(chat){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(STORE,"readwrite");tx.objectStore(STORE).put(chat);
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+  });
+}
+function deleteChatDB(id){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(STORE,"readwrite");tx.objectStore(STORE).delete(id);
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+  });
+}
+function getAllChats(){
+  return new Promise((resolve,reject)=>{
+    const req=db.transaction(STORE).objectStore(STORE).getAll();
+    req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);
+  });
+}
+function uid(){return crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random();}
+function newChat(){
+  const chat={id:uid(),title:"New chat",messages:[],updated:Date.now()};
+  chats.unshift(chat);activeId=chat.id;saveChat(chat);renderAll();$("prompt").focus();
+}
+function activeChat(){return chats.find(c=>c.id===activeId);}
+function renderSidebar(){
+  const list=$("chatList");list.replaceChildren();
+  for(const chat of chats){
+    const row=document.createElement("div");row.className="chat-item"+(chat.id===activeId?" active":"");
+    const title=document.createElement("span");title.className="chat-title";title.textContent=chat.title;
+    title.onclick=()=>{activeId=chat.id;renderAll();};
+    const del=document.createElement("button");del.className="delete-chat";del.textContent="×";del.title="Delete conversation";
+    del.onclick=async e=>{e.stopPropagation();chats=chats.filter(c=>c.id!==chat.id);await deleteChatDB(chat.id);if(activeId===chat.id)activeId=chats[0]?.id||null;if(!activeId)newChat();else renderAll();};
+    row.append(title,del);row.onclick=()=>{activeId=chat.id;renderAll();};list.append(row);
+  }
+}
+function escapeHTML(s){
+  return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function inlineMarkdown(s){
+  let out=escapeHTML(s);
+  out=out.replace(/`([^`]+)`/g,"<code>$1</code>");
+  out=out.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>");
+  out=out.replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>");
+  out=out.replace(/~~(.+?)~~/g,"<del>$1</del>");
+  out=out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  return out;
+}
+function markdownHTML(source){
+  const lines=source.replace(/\r/g,"").split("\n"), out=[];
+  let inCode=false,code=[],lang="",list=null,quote=[];
+  const closeList=()=>{if(list){out.push(`</${list}>`);list=null;}};
+  const flushQuote=()=>{if(quote.length){out.push("<blockquote>"+quote.map(x=>"<p>"+inlineMarkdown(x)+"</p>").join("")+"</blockquote>");quote=[];}};
+  for(const line of lines){
+    const fence=line.match(/^```([\w+-]*)\s*$/);
+    if(fence){
+      if(!inCode){closeList();flushQuote();inCode=true;lang=fence[1];code=[];}
+      else{const raw=code.join("\n");out.push(`<pre><code class="language-${escapeHTML(lang)}">${escapeHTML(raw)}</code></pre><div class="code-tools"><button type="button" data-copy-code>Copy code</button><button type="button" data-download-code>Download code</button></div>`);inCode=false;}
+      continue;
+    }
+    if(inCode){code.push(line);continue;}
+    if(!line.trim()){closeList();flushQuote();continue;}
+    const heading=line.match(/^(#{1,3})\s+(.+)$/);
+    if(heading){closeList();flushQuote();const n=heading[1].length;out.push(`<h${n}>${inlineMarkdown(heading[2])}</h${n}>`);continue;}
+    const bullet=line.match(/^\s*[-*+]\s+(.+)$/), numbered=line.match(/^\s*\d+[.)]\s+(.+)$/);
+    if(bullet||numbered){flushQuote();const wanted=bullet?"ul":"ol";if(list!==wanted){closeList();list=wanted;out.push(`<${list}>`);}out.push(`<li>${inlineMarkdown((bullet||numbered)[1])}</li>`);continue;}
+    const q=line.match(/^>\s?(.*)$/);
+    if(q){closeList();quote.push(q[1]);continue;}
+    closeList();flushQuote();
+    if(/^---+$/.test(line.trim()))out.push("<hr>");
+    else out.push("<p>"+inlineMarkdown(line)+"</p>");
+  }
+  if(inCode){out.push(`<pre><code>${escapeHTML(code.join("\n"))}</code></pre><div class="code-tools"><button type="button" data-copy-code>Copy code</button><button type="button" data-download-code>Download code</button></div>`);}
+  closeList();flushQuote();return out.join("");
+}
+function safeFilename(name){
+  return (name||"download.txt").replace(/[\\/:*?"<>|]+/g,"-").trim()||"download.txt";
+}
+function downloadBlob(name,content,type="text/plain"){
+  const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=safeFilename(name);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function addMessageElement(role,content){
+  const wrap=document.createElement("div");wrap.className="message";
+  const avatar=document.createElement("div");avatar.className="avatar "+role;avatar.textContent=role==="user"?"You":"✳";
+  const bubble=document.createElement("div");bubble.className="bubble";
+  if(role==="assistant"){
+    bubble.innerHTML=markdownHTML(content);
+    bubble.querySelectorAll("[data-copy-code]").forEach(btn=>btn.addEventListener("click",async()=>{
+      const code=btn.closest(".code-tools").previousElementSibling.querySelector("code")?.textContent||"";
+      try{await navigator.clipboard.writeText(code);btn.textContent="Copied!";}catch{btn.textContent="Copy unavailable";}
+    }));
+    bubble.querySelectorAll("[data-download-code]").forEach(btn=>btn.addEventListener("click",()=>{
+      const pre=btn.closest(".code-tools").previousElementSibling;
+      const code=pre.querySelector("code")?.textContent||"";
+      const lang=(pre.querySelector("code")?.className||"").replace("language-","");
+      const ext=({javascript:"js",js:"js",python:"py",html:"html",css:"css",json:"json",markdown:"md",md:"md",bash:"sh",powershell:"ps1"}[lang]||"txt");
+      downloadBlob("generated-code."+ext,code);
+    }));
+    const tools=document.createElement("div");tools.className="message-tools";
+    const save=document.createElement("button");save.textContent="Save as Markdown";
+    save.onclick=()=>downloadBlob("browsergpt-response.md",content,"text/markdown");
+    tools.append(save);bubble.append(tools);
+  }else bubble.textContent=content;
+  wrap.append(avatar,bubble);$("messages").append(wrap);return bubble;
+}
+function renderMessages(){
+  const area=$("messages");area.replaceChildren();
+  const chat=activeChat();
+  if(!chat || chat.messages.length===0){
+    const welcome=document.createElement("div");welcome.className="welcome";
+    const logo=document.createElement("div");logo.className="logo";logo.textContent="✳";
+    const h=document.createElement("h1");h.textContent="What can I help with?";
+    const p=document.createElement("p");p.textContent="A language model running locally in your browser. Your conversations are saved on this device.";
+    const examples=document.createElement("div");examples.className="examples";
+    ["Explain something simply","Help me write a story","Give me a coding idea"].forEach(t=>{const b=document.createElement("button");b.className="example";b.textContent=t;b.onclick=()=>{$("prompt").value=t;$("prompt").focus();updateSend();};examples.append(b);});
+    welcome.append(logo,h,p,examples);area.append(welcome);
+  }else{
+    for(const m of chat.messages)addMessageElement(m.role,m.content);
+  }
+  $("content").scrollTop=$("content").scrollHeight;
+  $("top-title") && ($("top-title").textContent=chat?.title||"New conversation");
+  document.querySelector(".top-title").textContent=chat?.title||"New conversation";
+}
+function renderAll(){renderSidebar();renderMessages();}
+function setStatus(text,ready=false){$("statusText").textContent=text;$("statusDot").classList.toggle("ready",ready);}
+function selectedModelLabel(){return $("modelSelect").selectedOptions[0].textContent;}
+function updateSend(){$("send").disabled=generating || (!$("prompt").value.trim()&&!attachedFile?.ready);}
+function setPanel(open){$("modelPanel").classList.toggle("open",open);}
+async function loadModel(){
+  if(engine || loading)return;
+  loading=true;$("loadModel").disabled=true;$("modelSelect").disabled=true;
+  $("progressBar").style.width="0%";$("loadStatus").textContent="Checking WebGPU and preparing model…";setStatus("Loading model");
+  try{
+    if(!navigator.gpu)throw new Error("WebGPU is not available in this browser/device. Try the latest Chrome or Edge and check WebGPU support.");
+    const model=currentModel;
+    $("loadStatus").textContent="Loading engine…";
+    await initLib();
+    try{await navigator.storage?.persist?.();}catch{}
+    engine=await CreateMLCEngine(model,{
+      appConfig:APP_CONFIG,
+      initProgressCallback:(report)=>{
+        const p=Math.max(0,Math.min(100,Math.round((report.progress||0)*100)));
+        $("progressBar").style.width=p+"%";
+        $("loadStatus").textContent=(report.text||"Downloading model…")+" ("+p+"%)";
+        setStatus("Downloading "+p+"%");
+      }
+    });
+    $("progressBar").style.width="100%";$("loadStatus").textContent="Model ready. It is stored in IndexedDB and will load from there next time.";
+    try{localStorage.setItem(LAST_MODEL_KEY,model);}catch{}
+    refreshOfflineNote();
+    setStatus("Ready · "+selectedModelLabel(),true);$("composerHint").textContent="Ready · Enter to send";
+  }catch(err){
+    engine=null;$("loadStatus").textContent="Could not load model: "+err.message;
+    setStatus("Model not loaded");$("composerHint").textContent="Model unavailable · open Model & storage";
+  }finally{loading=false;$("loadModel").disabled=false;$("modelSelect").disabled=false;updateSend();}
+}
+let attachedFile = null;
+const MAX_FILE_CHARS = 24000;
+function showAttachment(file,status){
+  $("attachmentArea").classList.remove("hidden");
+  $("attachmentName").textContent=file.name;
+  $("attachmentStatus").textContent=status||"Ready to include in your next message.";
+}
+function clearAttachment(){
+  attachedFile=null;$("fileInput").value="";
+  $("attachmentArea").classList.add("hidden");
+  $("attachmentName").textContent="";$("attachmentStatus").textContent="";
+  updateSend();
+}
+async function readUploadedFile(file){
+  const ext=(file.name.split(".").pop()||"").toLowerCase();
+  if(file.size>15*1024*1024)throw new Error("File is larger than 15 MB. Please choose a smaller file.");
+  if(ext==="pdf"){
+    const pdfjs=await import("https://esm.sh/pdfjs-dist@4.10.38");
+    pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+    const data=new Uint8Array(await file.arrayBuffer());
+    const pdf=await pdfjs.getDocument({data}).promise;
+    let text="";
+    for(let i=1;i<=pdf.numPages;i++){
+      const page=await pdf.getPage(i),items=await page.getTextContent();
+      text+="\n"+items.items.map(x=>x.str||"").join(" ");
+      if(text.length>MAX_FILE_CHARS)break;
+    }
+    return text.trim();
+  }
+  if(ext==="docx"||ext==="doc"){
+    if(ext==="doc")throw new Error("Legacy .doc files are not supported. Save it as .docx or .txt first.");
+    const mammoth=await import("https://esm.sh/mammoth");
+    const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
+    return result.value;
+  }
+  const allowed=["txt","md","csv","json","html","htm","css","js","mjs","ts","py","xml","yaml","yml","log"];
+  if(!allowed.includes(ext))throw new Error("Unsupported file type. Try TXT, Markdown, CSV, JSON, code, PDF or DOCX.");
+  return await file.text();
+}
+$("attachFile").onclick=()=>$("fileInput").click();
+$("fileInput").onchange=async()=>{
+  const file=$("fileInput").files?.[0];if(!file)return;
+  attachedFile={name:file.name,text:"",ready:false};
+  showAttachment(file,"Reading file…");
+  $("attachFile").disabled=true;
+  try{
+    let extracted=await readUploadedFile(file);
+    if(!extracted.trim())throw new Error("No readable text was found in this file.");
+    const wasTruncated=extracted.length>MAX_FILE_CHARS;
+    extracted=extracted.slice(0,MAX_FILE_CHARS);
+    attachedFile.text=extracted;attachedFile.ready=true;
+    showAttachment(file,(wasTruncated?"File text was shortened to fit the model context. ":"")+"Ready · "+Math.round(extracted.length/1000*10)/10+"k characters");
+    updateSend();
+  }catch(err){
+    attachedFile=null;$("attachmentStatus").textContent="Could not read file: "+err.message;
+    $("attachmentArea").classList.remove("hidden");
+    $("attachmentName").textContent=file.name+" · failed";
+    updateSend();
+  }finally{$("attachFile").disabled=false;}
+};
+$("removeAttachment").onclick=clearAttachment;
+
+async function sendMessage(){
+  const text=$("prompt").value.trim();
+  if((!text&&!attachedFile?.ready)||generating)return;
+  if(!engine){setPanel(true);$("loadStatus").textContent="Load the model before sending a message.";return;}
+  if(!activeChat())newChat();
+  const chat=activeChat();
+  const visibleText=(text||"").trim()+(attachedFile?.ready?"\n\n📎 Attached: "+attachedFile.name:"");
+  let modelText=attachedFile?.ready
+    ? "The user attached a file named "+attachedFile.name+". Read its contents and use them to answer the user's request.\n\n<file name=\""+attachedFile.name.replace(/[<>"]/g,"")+"\">\n"+attachedFile.text+"\n</file>\n\nUser request: "+(text||"Please summarize this file and explain its important contents.")
+    : text;
+  let webBlock="",visible=visibleText;
+  const urls=webOn&&navigator.onLine&&text?findUrls(text):[];
+  if(urls.length){
+    generating=true;updateSend();setStatus("Fetching "+urls.length+" page"+(urls.length>1?"s":"")+"…",true);
+    const parts=[],okHosts=[],failed=[],limit=Math.floor(WEB_CHAR_BUDGET/urls.length);
+    for(const u of urls){
+      try{parts.push('<webpage url="'+u+'">\n'+await fetchPage(u,limit)+'\n</webpage>');okHosts.push(new URL(u).hostname);}
+      catch(e){failed.push(u);parts.push('<webpage url="'+u+'">Could not fetch this page: '+e.message+'</webpage>');}
+    }
+    webBlock=parts.join("\n\n");
+    if(okHosts.length)visible+="\n\n🌐 Fetched: "+okHosts.join(", ");
+    if(failed.length)visible+="\n\n⚠ Could not fetch: "+failed.map(u=>{try{return new URL(u).hostname;}catch{return u;}}).join(", ");
+    generating=false;
+  }
+  chat.messages.push({role:"user",content:visible,modelContent:modelText,webContext:webBlock});chat.updated=Date.now();
+  if(text){learnNote(text);learnStyle(text);try{await saveMeta(mem);}catch{}}
+  if(chat.title==="New chat")chat.title=(text||("File: "+(attachedFile?.name||"upload"))).slice(0,34);
+  $("prompt").value="";$("prompt").style.height="auto";clearAttachment();renderAll();
+  const answerBubble=addMessageElement("assistant","");
+  generating=true;updateSend();setStatus("Generating",true);
+  const history=[{role:"system",content:buildSystem()},...chat.messages.map((m,i)=>({role:m.role,content:(i===chat.messages.length-1&&m.webContext)
+      ?"I fetched the web page(s) the user linked. Their text is below. You CAN read them, because the text is right here. Do not say you cannot browse or access links.\n\n"+m.webContext+"\n\nUsing the page text above, respond to the user's message. If they only sent a link, summarize the page. If a page says it could not be fetched, tell the user that.\n\nUser's message: "+(m.modelContent||m.content)
+      :(m.modelContent||m.content)}))];
+  let answer="";
+  try{
+    const chunks=await engine.chat.completions.create({messages:history,temperature:0.7,max_tokens:1024,stream:true});
+    for await(const chunk of chunks){
+      answer+=chunk.choices?.[0]?.delta?.content||"";
+      answerBubble.innerHTML=markdownHTML(answer);
+      $("content").scrollTop=$("content").scrollHeight;
+    }
+    chat.messages.push({role:"assistant",content:answer||"(No response returned.)"});
+  }catch(err){
+    answerBubble.textContent="Generation error: "+err.message;
+    chat.messages.push({role:"assistant",content:"Generation error: "+err.message});
+  }finally{
+    chat.updated=Date.now();chats.sort((a,b)=>b.updated-a.updated);await saveChat(chat);
+    generating=false;updateSend();renderAll();setStatus("Ready · "+selectedModelLabel(),true);
+  }
+}
+$("newChat").onclick=newChat;
+$("send").onclick=sendMessage;
+$("prompt").addEventListener("input",()=>{ $("prompt").style.height="auto";$("prompt").style.height=Math.min($("prompt").scrollHeight,180)+"px";updateSend();});
+$("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}});
+$("modelSettings").onclick=()=>setPanel(!$("modelPanel").classList.contains("open"));
+$("createFile").onclick=()=>{$("fileModal").classList.add("open");$("fileContents").focus();};
+$("cancelFile").onclick=()=>$("fileModal").classList.remove("open");
+$("fileType").onchange=()=>{$("fileName").value="my-file."+ $("fileType").value;};
+$("downloadFile").onclick=()=>{
+  const type=$("fileType").value, name=safeFilename($("fileName").value||("my-file."+type));
+  const mime=({md:"text/markdown",txt:"text/plain",html:"text/html",json:"application/json",js:"text/javascript",py:"text/x-python",csv:"text/csv"})[type]||"text/plain";
+  downloadBlob(name,$("fileContents").value,mime);$("fileModal").classList.remove("open");
+};
+$("fileModal").addEventListener("click",e=>{if(e.target===$("fileModal"))$("fileModal").classList.remove("open");});
+$("closePanel").onclick=()=>setPanel(false);
+$("webOn").checked=webOn;
+$("webOn").onchange=()=>{webOn=$("webOn").checked;try{localStorage.setItem("browsergpt-web",webOn?"on":"off");}catch{}};
+function refreshStylePreview(){const d=describeStyle();$("stylePreview").textContent=d?"Learned style: "+d+" ("+mem.samples.length+" samples)":"Not enough messages yet. Keep chatting and it will pick up how you write.";}
+$("memoryBtn").onclick=()=>{$("memOn").checked=mem.memOn;$("styleOn").checked=mem.styleOn;$("memNotes").value=mem.notes;refreshStylePreview();$("memModal").classList.add("open");};
+$("closeMem").onclick=()=>$("memModal").classList.remove("open");
+$("memModal").addEventListener("click",e=>{if(e.target===$("memModal"))$("memModal").classList.remove("open");});
+$("clearStyle").onclick=async()=>{mem.samples=[];await saveMeta(mem);refreshStylePreview();};
+$("saveMem").onclick=async()=>{mem.memOn=$("memOn").checked;mem.styleOn=$("styleOn").checked;mem.notes=$("memNotes").value.slice(0,2000);await saveMeta(mem);$("memModal").classList.remove("open");};
+$("loadModel").onclick=loadModel;
+$("unloadModel").onclick=async()=>{
+  if(engine){try{await engine.unload();}catch{}engine=null;}
+  try{localStorage.removeItem(LAST_MODEL_KEY);}catch{}
+  setStatus("Model unloaded");$("loadStatus").textContent="Model unloaded from memory. Cached files remain in browser storage.";setPanel(true);
+};
+$("modelSelect").onchange=()=>{
+  if(engine){$("modelSelect").value=currentModel;alert("Unload the current model before selecting another one.");return;}
+  currentModel=$("modelSelect").value;
+  $("selectedModelName").textContent=selectedModelLabel();
+  $("loadStatus").textContent="Selected "+selectedModelLabel()+". Load it to begin.";refreshOfflineNote();
+};
+$("clearChats").onclick=async()=>{
+  if(!confirm("Delete all saved conversations in this browser?"))return;
+  for(const c of chats)await deleteChatDB(c.id);
+  chats=[];newChat();
+};
+(async()=>{
+  try{
+    db=await openDB();mem={...mem,...(await getMeta("memory")||{})};chats=await getAllChats();chats.sort((a,b)=>b.updated-a.updated);
+    if(chats.length)activeId=chats[0].id;else newChat();
+    renderAll();
+  }catch(err){$("loadStatus").textContent="Could not open browser database: "+err.message;setPanel(true);}
+  $("selectedModelName").textContent=selectedModelLabel();
+  try{await initLib();refreshOfflineNote();}catch(e){$("loadStatus").textContent=e.message;}
+  try{
+    const last=localStorage.getItem(LAST_MODEL_KEY);
+    if(last && navigator.gpu && [...$("modelSelect").options].some(o=>o.value===last)){
+      $("modelSelect").value=last;currentModel=last;$("selectedModelName").textContent=selectedModelLabel();
+      if(hasModelInCache&&await hasModelInCache(last,APP_CONFIG)){loadModel();}
+    }
+  }catch{}
+  if(!navigator.gpu){setStatus("WebGPU unavailable");$("loadStatus").textContent="This browser/device does not expose WebGPU. Try current Chrome or Edge on a supported GPU.";}
+})();
+</script>
+</body>
+</html>
