@@ -31,13 +31,12 @@
     '<label>Name (only for new accounts)</label><input id="tools-name" autocomplete="name">' +
     '<label>Email</label><input id="tools-email" type="email" autocomplete="email">' +
     '<label>Password</label><input id="tools-pass" type="password" autocomplete="current-password">' +
-    '<label>Apps Script Web app URL (saved for all Tools paths)</label><input id="tools-url" placeholder="https://script.google.com/macros/s/…/exec">' +
     '<div id="tools-err"></div>' +
     '<div class="row"><button id="tools-login">Log in</button><button id="tools-register">Create account</button></div>' +
     '<div class="row"><button id="tools-close" style="background:transparent;color:#aaa">Cancel</button></div></div>';
   document.body.append(pill, overlay, bar, modal);
 
-  function scriptUrl() { return localStorage.getItem(LS.url) || DEFAULT_SCRIPT_URL; }
+  function scriptUrl() { return DEFAULT_SCRIPT_URL || localStorage.getItem(LS.url); }
   function user() { try { return JSON.parse(localStorage.getItem(LS.user) || "null"); } catch (e) { return null; } }
   function token() { return localStorage.getItem(LS.token) || ""; }
 
@@ -82,7 +81,6 @@
     bar.appendChild(b);
   }
   function openModal() {
-    document.getElementById("tools-url").value = scriptUrl();
     document.getElementById("tools-err").textContent = "";
     modal.style.display = "grid";
   }
@@ -91,8 +89,6 @@
   modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
 
   async function auth(action) {
-    var url = document.getElementById("tools-url").value.trim();
-    if (url) localStorage.setItem(LS.url, url);
     var err = document.getElementById("tools-err");
     err.textContent = "";
     try {
