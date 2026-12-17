@@ -3,7 +3,7 @@
    - Background work (saving/loading chats, notepad-style saves): small "Loading…" pill, top right. Page stays usable.
    - One-time buttons (log in, register, log out): full-screen loading overlay so it can't be clicked twice. */
 (function () {
-  var DEFAULT_SCRIPT_URL = ""; // optional: paste deployed Apps Script Web app URL here
+  var DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby76CU7_xbOMQJtzz-Cg42pwDT2HGpI8hhSHjD8mvxz8c981Xb4-fhFkxibrq7X3wU/exec"; // optional: paste deployed Apps Script Web app URL here
   var LS = { url: "tools-script-url", token: "tools-token", user: "tools-user" };
   var pillCount = 0;
 
