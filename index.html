@@ -3,48 +3,120 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tools</title>
+<title>Toolforge — Jaspy's Tools</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M58 14 26 56h18l-6 30 34-44H52z' fill='white'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:dark;--bg:#0f1115;--panel:#1a1e27;--panel2:#232936;--text:#f2f4f8;--muted:#9aa4b2;--line:#2e3648;--accent:#7dd3fc}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 50% -10%,#1d2a44,var(--bg));color:var(--text);min-height:100vh}
-header{max-width:1000px;margin:0 auto;padding:48px 20px 10px}
-h1{font-size:2.6rem;margin:0;letter-spacing:-.03em}header p{color:var(--muted);margin:8px 0 22px}
-#search{width:100%;padding:13px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:1rem;outline:none}
-#search:focus{border-color:var(--accent)}
-main{max-width:1000px;margin:0 auto;padding:22px 20px 60px}
-.section-title{font-size:1.35rem;margin:26px 0 14px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
-.card{display:block;text-decoration:none;color:inherit;background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:20px;padding:22px;transition:.15s}
-.card:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.35)}
-.icon{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;font-size:1.7rem;font-weight:800;color:#08111c;margin-bottom:16px}
-.name{font-size:1.25rem;font-weight:750}.path{color:var(--accent);font-family:ui-monospace,monospace;font-size:.9rem;margin-top:4px}
-.desc{color:var(--muted);margin-top:10px;line-height:1.45;font-size:.95rem}
+:root{color-scheme:dark;--bg:#0b0a14;--panel:#17142a;--panel2:#211c3d;--text:#f4f2ff;--muted:#a49ec4;--line:#332c57;--accent:#a78bfa;--accent2:#22d3ee;--glow:rgba(139,92,246,.35)}
+body[data-theme="ocean"]{--bg:#071018;--panel:#0e1c2a;--panel2:#14304a;--text:#eef7ff;--muted:#93b4cc;--line:#1e425f;--accent:#38bdf8;--accent2:#2dd4bf;--glow:rgba(56,189,248,.3)}
+body[data-theme="sunset"]{--bg:#170c10;--panel:#2a1420;--panel2:#3d1c2a;--text:#fff3ec;--muted:#d3a48f;--line:#5a2c3d;--accent:#fb923c;--accent2:#f43f5e;--glow:rgba(251,146,60,.3)}
+body[data-theme="forest"]{--bg:#08120c;--panel:#10231a;--panel2:#173527;--text:#eefaf1;--muted:#97bda5;--line:#24503a;--accent:#4ade80;--accent2:#a3e635;--glow:rgba(74,222,128,.28)}
+body[data-theme="light"]{color-scheme:light;--bg:#f4f2ff;--panel:#ffffff;--panel2:#ece8ff;--text:#1c1838;--muted:#5d5780;--line:#d8d2f5;--accent:#7c3aed;--accent2:#0891b2;--glow:rgba(124,58,237,.2)}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text);min-height:100vh;
+ background:radial-gradient(900px 480px at 15% -10%,var(--glow),transparent 60%),radial-gradient(800px 420px at 90% -10%,color-mix(in srgb,var(--accent2) 22%,transparent),transparent 60%),var(--bg);transition:background .3s,color .3s}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{padding:44px 0 8px}
+.brand{display:flex;align-items:center;gap:16px}
+.logo{width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-size:2rem;box-shadow:0 12px 32px var(--glow);flex:none}
+h1{font-size:2.7rem;margin:0;letter-spacing:-.03em;line-height:1}
+h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tagline{color:var(--muted);margin:6px 0 0;font-size:1.02rem}
+.toolbar{display:flex;gap:10px;margin:24px 0 6px;flex-wrap:wrap}
+#search{flex:1;min-width:220px;padding:13px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:1rem;outline:none}
+#search:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
+.btn{padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:.95rem;cursor:pointer;font-weight:650}
+.btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0b0a14;border:none}
+select.btn{appearance:none}
+.hero{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin:22px 0 6px}
+@media(max-width:760px){.hero{grid-template-columns:1fr}h1{font-size:2.1rem}}
+.featured{position:relative;overflow:hidden;border-radius:24px;padding:26px;border:1px solid var(--line);
+ background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 34%,var(--panel)),var(--panel) 65%)}
+.featured .badge{display:inline-block;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#0b0a14;font-weight:800;font-size:.72rem;letter-spacing:.08em;padding:4px 10px;border-radius:999px}
+.featured h2{font-size:1.9rem;margin:12px 0 6px}
+.featured p{color:var(--muted);margin:0 0 18px;line-height:1.5;max-width:44ch}
+.featured .big-icon{position:absolute;right:8px;bottom:-18px;font-size:8.5rem;opacity:.22;transform:rotate(-8deg);pointer-events:none}
+.side{display:flex;flex-direction:column;gap:16px}
+.panelbox{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:20px}
+.panelbox h3{margin:0 0 12px;font-size:1rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;gap:7px;align-items:center;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--text);text-decoration:none;font-size:.9rem;font-weight:600}
+.chip:hover{border-color:var(--accent);transform:translateY(-1px)}
+.stats{display:flex;gap:18px;color:var(--muted);font-size:.92rem}
+.stats b{color:var(--text);font-size:1.25rem;display:block}
+main{padding:10px 0 60px}
+.section-head{display:flex;align-items:baseline;gap:10px;margin:30px 0 14px}
+.section-title{font-size:1.35rem;margin:0}
+.section-count{color:var(--muted);font-size:.9rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:16px}
+.card{position:relative;display:block;text-decoration:none;color:inherit;background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:20px;padding:20px;transition:transform .15s,border-color .15s,box-shadow .15s;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,var(--card,var(--accent)),transparent)}
+.card:hover{transform:translateY(-4px) scale(1.01);border-color:var(--card,var(--accent));box-shadow:0 16px 36px rgba(0,0,0,.35)}
+.card .icon{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:1.65rem;margin-bottom:14px;transition:transform .15s}
+.card:hover .icon{transform:scale(1.1) rotate(-4deg)}
+.name{font-size:1.18rem;font-weight:760;padding-right:30px}
+.cat{display:inline-block;margin-top:7px;font-size:.72rem;font-weight:750;letter-spacing:.05em;text-transform:uppercase;color:var(--card,var(--accent));border:1px solid color-mix(in srgb,var(--card,var(--accent)) 45%,transparent);padding:2px 8px;border-radius:999px}
+.desc{color:var(--muted);margin-top:10px;line-height:1.45;font-size:.94rem}
+.fav{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:1rem;cursor:pointer;display:grid;place-items:center;z-index:2}
+.fav:hover{border-color:#facc15;color:#facc15}
+.fav.on{color:#facc15;border-color:#facc15;background:rgba(250,204,21,.12)}
 #status{color:var(--muted);margin:14px 2px}
-footer{max-width:1000px;margin:0 auto;padding:0 20px 34px;color:var(--muted);font-size:.9rem}
+footer{padding:0 0 36px;color:var(--muted);font-size:.9rem}
 footer a{color:var(--accent)}
+.empty{color:var(--muted);border:1px dashed var(--line);border-radius:18px;padding:18px}
 </style>
 </head>
 <body>
+<div class="wrap">
 <header>
-  <h1>Tools</h1>
-  <p>Pick a tool. New folders added to the repo show up here automatically.</p>
-  <input id="search" type="search" name="tools-search-q" placeholder="Search tools…" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" readonly onfocus="this.removeAttribute('readonly')">
+  <div class="brand">
+    <div class="logo">⚡</div>
+    <div>
+      <h1>Tool<span class="grad">forge</span></h1>
+      <p class="tagline">Jaspy's workshop — games, dev tools, community &amp; utilities, all in your browser. No installs, just play and build.</p>
+    </div>
+  </div>
+  <div class="toolbar">
+    <input id="search" type="search" name="tools-search-q" placeholder="Search 64 tools…" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" readonly onfocus="this.removeAttribute('readonly')">
+    <button class="btn primary" id="randomBtn" title="Open a random app">🎲 Random app</button>
+    <select class="btn" id="themeSel" title="Theme">
+      <option value="">🌌 Midnight</option>
+      <option value="ocean">🌊 Ocean</option>
+      <option value="sunset">🌅 Sunset</option>
+      <option value="forest">🌲 Forest</option>
+      <option value="light">☀️ Light</option>
+    </select>
+  </div>
+  <section class="hero" id="hero">
+    <div class="featured">
+      <span class="badge">⭐ FEATURED</span>
+      <h2>☣️ Plague</h2>
+      <p>Evolve a disease, spread it across 24 countries, pop DNA bubbles, and beat the cure before the borders close. Our newest game — Brutal mode is no joke.</p>
+      <a class="btn primary" style="text-decoration:none;display:inline-block" href="/tools/Plague/" data-open="Plague">Play Plague →</a>
+      <div class="big-icon">☣️</div>
+    </div>
+    <div class="side">
+      <div class="panelbox">
+        <h3>🆕 Recently added</h3>
+        <div class="chips" id="recentAdded"></div>
+      </div>
+      <div class="panelbox">
+        <div class="stats">
+          <div><b id="statApps">64</b>apps</div>
+          <div><b>6</b>sections</div>
+          <div><b>0</b>installs</div>
+        </div>
+      </div>
+    </div>
+  </section>
 </header>
 <main>
-  <div id="status">Loading…</div>
-  <h2 class="section-title">Productivity apps</h2>
-  <div class="grid" id="grid-productivity"></div>
-  <h2 class="section-title">🕹 Arcade games</h2>
-  <div class="grid" id="grid-arcade"></div>
-  <h2 class="section-title">⛏️ Sandbox</h2>
-  <div class="grid" id="grid-sandbox"></div>
-  <h2 class="section-title">🛠️ Developer tools</h2>
-  <div class="grid" id="grid-developer"></div>
-  <h2 class="section-title">🤝 Community</h2>
-  <div class="grid" id="grid-community"></div>
-  <h2 class="section-title">🧰 Utilities</h2>
-  <div class="grid" id="grid-utilities"></div>
+  <div id="status"></div>
+  <div id="personal"></div>
+  <div id="sections"></div>
 </main>
-<footer><a href="https://github.com/coolpython53/tools">coolpython53/tools</a> on GitHub</footer>
+<footer>Toolforge · <a href="https://github.com/coolpython53/tools">coolpython53/tools</a> on GitHub · New folders added to the repo show up here automatically.</footer>
+</div>
 <script>
 const REPO = "coolpython53/tools";
 const KNOWN = {
@@ -113,27 +185,96 @@ const KNOWN = {
   "Plague": {section:"arcade", icon:"☣️", title:"Plague", desc:"Evolve a disease, beat the cure"},
   "Sandbox": {section:"sandbox", icon:"⛏️", color:"#4ade80", desc:"2D Sandbox — mine, build, craft, survive the night. World saves to your Sheet."}
 };
-const COLORS = ["#7dd3fc","#f0abfc","#fda4af","#fcd34d","#86efac","#a5b4fc","#fdba74"];
-const grids = {productivity:document.getElementById("grid-productivity"), arcade:document.getElementById("grid-arcade"), sandbox:document.getElementById("grid-sandbox"), developer:document.getElementById("grid-developer"), community:document.getElementById("grid-community"), utilities:document.getElementById("grid-utilities")};
-const statusEl = document.getElementById("status");
+const SECTIONS = [
+  ["productivity","⚡ Productivity apps"],
+  ["arcade","🕹 Arcade games"],
+  ["sandbox","⛏️ Sandbox"],
+  ["developer","🛠️ Developer tools"],
+  ["community","🤝 Community"],
+  ["utilities","🧰 Utilities"]
+];
+const CAT = {productivity:"Productivity",arcade:"Arcade",sandbox:"Sandbox",developer:"Developer",community:"Community",utilities:"Utility"};
+const RECENT_ADDED = ["Plague","Checksum","Palette","ScreenshotEditor","Spreadsheet","Calculator","QrCode","Chatroom"];
+const COLORS = ["#7dd3fc","#f0abfc","#fda4af","#fcd34d","#86efac","#a5b4fc","#fdba74","#67e8f9"];
 let tools = [];
-function render(filter=""){
-  const q = filter.trim().toLowerCase();
-  const shown = tools.filter(t => !q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q));
-  const card = t =>
-    '<a class="card" href="'+'/tools/'+encodeURIComponent(t.name)+'/">' +
-      '<div class="icon" style="background:'+t.color+'">'+t.icon+'</div>' +
-      '<div class="name">'+t.name+'</div>' +
-      '<div class="path">/'+t.name+'/</div>' +
-      '<div class="desc">'+t.desc+'</div></a>';
-  grids.productivity.innerHTML = shown.filter(t=>!["arcade","sandbox","developer","community","utilities"].includes(t.section)).map(card).join("");
-  grids.arcade.innerHTML = shown.filter(t=>t.section==="arcade").map(card).join("");
-  grids.sandbox.innerHTML = shown.filter(t=>t.section==="sandbox").map(card).join("");
-  grids.developer.innerHTML = shown.filter(t=>t.section==="developer").map(card).join("");
-  grids.community.innerHTML = shown.filter(t=>t.section==="community").map(card).join("");
-  grids.utilities.innerHTML = shown.filter(t=>t.section==="utilities").map(card).join("");
-  statusEl.textContent = shown.length ? "" : "No tools match.";
+const $ = id => document.getElementById(id);
+const lsGet = (k,d) => { try{ return JSON.parse(localStorage.getItem(k)) ?? d; }catch(e){ return d; } };
+let favorites = lsGet("toolforge-favorites", []);
+let recents = lsGet("toolforge-recents", []);
+function colorFor(t){
+  if(t.color) return t.color;
+  let h=0; for(const c of t.name) h=(h*31+c.charCodeAt(0))>>>0;
+  return COLORS[h%COLORS.length];
 }
+function titleFor(t){ return t.title || t.name; }
+function card(t){
+  const fav = favorites.includes(t.name);
+  return '<a class="card" style="--card:'+colorFor(t)+'" href="/tools/'+encodeURIComponent(t.name)+'/" data-open="'+t.name+'">' +
+    '<button class="fav'+(fav?' on':'')+'" data-fav="'+t.name+'" title="'+(fav?'Remove favorite':'Add favorite')+'">'+(fav?'★':'☆')+'</button>' +
+    '<div class="icon" style="background:'+colorFor(t)+'22;border:1px solid '+colorFor(t)+'55">'+t.icon+'</div>' +
+    '<div class="name">'+titleFor(t)+'</div>' +
+    '<span class="cat">'+(CAT[t.section]||"Tool")+'</span>' +
+    '<div class="desc">'+t.desc+'</div></a>';
+}
+function sectionHtml(title, list){
+  if(!list.length) return "";
+  return '<div class="section-head"><h2 class="section-title">'+title+'</h2><span class="section-count">'+list.length+'</span></div>' +
+         '<div class="grid">'+list.map(card).join("")+'</div>';
+}
+function render(){
+  const q = $("search").value.trim().toLowerCase();
+  const shown = tools.filter(t => !q || t.name.toLowerCase().includes(q) || titleFor(t).toLowerCase().includes(q) || t.desc.toLowerCase().includes(q) || (CAT[t.section]||"").toLowerCase().includes(q));
+  $("hero").style.display = q ? "none" : "";
+  let personal = "";
+  if(!q){
+    const favTools = favorites.map(n=>tools.find(t=>t.name===n)).filter(Boolean);
+    const recentTools = recents.map(n=>tools.find(t=>t.name===n)).filter(Boolean).slice(0,8);
+    if(favTools.length) personal += sectionHtml("⭐ Favorites", favTools);
+    if(recentTools.length) personal += sectionHtml("🕘 Recently opened", recentTools);
+    if(!favTools.length && !recentTools.length)
+      personal = '<div class="section-head"><h2 class="section-title">⭐ Make it yours</h2></div><div class="empty">Tap ☆ on any app to favorite it — favorites and recently opened apps will live here.</div>';
+  }
+  $("personal").innerHTML = personal;
+  $("sections").innerHTML = SECTIONS.map(([key,title]) =>
+    sectionHtml(title, shown.filter(t=>t.section===key))).join("");
+  $("status").textContent = shown.length ? "" : "No tools match “"+$("search").value+"”.";
+  $("statApps").textContent = tools.length;
+  $("recentAdded").innerHTML = RECENT_ADDED.map(n=>{
+    const t = tools.find(x=>x.name===n); if(!t) return "";
+    return '<a class="chip" href="/tools/'+encodeURIComponent(n)+'/" data-open="'+n+'">'+t.icon+" "+titleFor(t)+'</a>';
+  }).join("");
+}
+document.addEventListener("click", e => {
+  const favBtn = e.target.closest("[data-fav]");
+  if(favBtn){
+    e.preventDefault(); e.stopPropagation();
+    const name = favBtn.dataset.fav;
+    favorites = favorites.includes(name) ? favorites.filter(n=>n!==name) : [...favorites, name];
+    localStorage.setItem("toolforge-favorites", JSON.stringify(favorites));
+    render(); return;
+  }
+  const open = e.target.closest("[data-open]");
+  if(open){
+    const name = open.dataset.open;
+    recents = [name, ...recents.filter(n=>n!==name)].slice(0,12);
+    localStorage.setItem("toolforge-recents", JSON.stringify(recents));
+  }
+});
+$("search").addEventListener("input", render);
+$("randomBtn").addEventListener("click", () => {
+  if(!tools.length) return;
+  const t = tools[Math.floor(Math.random()*tools.length)];
+  recents = [t.name, ...recents.filter(n=>n!==t.name)].slice(0,12);
+  localStorage.setItem("toolforge-recents", JSON.stringify(recents));
+  location.href = "/tools/"+encodeURIComponent(t.name)+"/";
+});
+const themeSel = $("themeSel");
+themeSel.value = localStorage.getItem("toolforge-theme") || "";
+document.body.dataset.theme = themeSel.value;
+themeSel.addEventListener("change", () => {
+  document.body.dataset.theme = themeSel.value;
+  localStorage.setItem("toolforge-theme", themeSel.value);
+});
 async function load(){
   tools = Object.entries(KNOWN).map(([name,v]) => ({name, ...v}));
   render();
@@ -142,7 +283,7 @@ async function load(){
     if(!res.ok) throw new Error(res.status);
     const items = await res.json();
     const folders = items.filter(i => i.type === "dir" && !i.name.startsWith("."));
-    const checks = await Promise.all(folders.map(async (f,idx) => {
+    const checks = await Promise.all(folders.map(async f => {
       try{
         const r = await fetch("https://api.github.com/repos/"+REPO+"/contents/"+encodeURIComponent(f.name));
         if(!r.ok) return null;
@@ -150,15 +291,21 @@ async function load(){
         if(!files.some(x => x.type === "file" && x.name.toLowerCase() === "index.html")) return null;
       }catch(e){ return null; }
       const known = KNOWN[f.name] || {};
-      return {name:f.name, section:known.section||"productivity", icon:known.icon||f.name.slice(0,1).toUpperCase(),
-              color:known.color||COLORS[idx%COLORS.length], desc:known.desc||"Open this tool."};
+      return {name:f.name, section:known.section||"productivity", icon:known.icon||"🧩",
+              title:known.title, color:known.color, desc:known.desc||"Open this tool."};
     }));
-    const found = checks.filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
-    if(found.length) tools = found;
-    render(document.getElementById("search").value);
+    const found = checks.filter(Boolean);
+    if(found.length){
+      const order = Object.keys(KNOWN);
+      tools = found.sort((a,b)=>{
+        const ia=order.indexOf(a.name), ib=order.indexOf(b.name);
+        if(ia<0 && ib<0) return a.name.localeCompare(b.name);
+        if(ia<0) return 1; if(ib<0) return -1; return ia-ib;
+      });
+    }
+    render();
   }catch(e){}
 }
-document.getElementById("search").addEventListener("input", e => render(e.target.value));
 load();
 </script>
 <script src="/tools/auth.js"></script>
