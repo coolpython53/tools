@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Markdown Editor · Tools</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--panel:#1a1e27;--border:#2e3648;--text:#f2f4f8;--muted:#9aa4b2;--accent:#7dd3fc}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 520px at 50% -10%,#1d2a44,var(--bg));color:var(--text);min-height:100vh}
+a{color:var(--accent)}
+main{max-width:1280px;margin:0 auto;padding:58px 18px 28px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:2.15rem;margin:4px 0 4px}.sub{color:var(--muted);margin:0}
+.back{margin:0}
+.filebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.filebar label{color:var(--muted);font-size:.9rem}
+#filename{background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:9px 12px;font:inherit;min-width:180px;outline:none}
+#filename:focus{border-color:var(--accent)}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 10px;padding:10px;background:var(--panel);border:1px solid var(--border);border-radius:14px}
+.toolbar .sep{width:1px;background:var(--border);margin:2px 4px}
+button{background:#232a38;color:var(--text);border:1px solid var(--border);border-radius:9px;padding:7px 11px;font:inherit;font-size:.9rem;cursor:pointer}
+button:hover{border-color:var(--accent);color:#fff}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);color:#082f49;border-color:var(--accent);font-weight:800}
+button.danger:hover{border-color:#f87171;color:#fca5a5}
+button.active{background:#0c4a6e;border-color:var(--accent);color:#e0f2fe}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:stretch}
+.pane{background:var(--panel);border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.pane-head{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;border-bottom:1px solid var(--border);color:var(--muted);font-size:.82rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.pane-head .hint{font-weight:400;text-transform:none;letter-spacing:0}
+#editor{flex:1;width:100%;min-height:58vh;resize:vertical;border:0;outline:none;background:#12151d;color:#e8edf5;padding:16px;font:15px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2}
+#preview{flex:1;min-height:58vh;max-height:calc(58vh + 80px);overflow:auto;padding:6px 24px 24px;background:#151923;overflow-wrap:break-word}
+body.view-edit .panes,body.view-preview .panes{grid-template-columns:1fr}
+body.view-edit #previewPane,body.view-preview #editorPane{display:none}
+.stats{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:.9rem;margin:12px 2px 0}
+.stats b{color:var(--text)}
+#status{color:var(--accent)}
+.keys{color:var(--muted);font-size:.85rem;margin-top:6px}
+kbd{background:#232a38;border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font:12px ui-monospace,monospace;color:var(--text)}
+/* ---- rendered markdown ---- */
+.md{line-height:1.7;font-size:16px}
+.md>:first-child{margin-top:14px}
+.md h1,.md h2{border-bottom:1px solid var(--border);padding-bottom:.3em}
+.md h1{font-size:2em;margin:.7em 0 .5em}.md h2{font-size:1.55em;margin:1em 0 .5em}
+.md h3{font-size:1.3em;margin:1em 0 .4em}.md h4{font-size:1.12em;margin:1em 0 .4em}
+.md h5{font-size:1em;margin:1em 0 .4em}.md h6{font-size:.92em;color:var(--muted);margin:1em 0 .4em}
+.md p{margin:.7em 0}
+.md a{color:var(--accent);text-decoration:none}.md a:hover{text-decoration:underline}
+.md img{max-width:100%;border-radius:10px}
+.md code{background:#0d1017;border:1px solid var(--border);border-radius:6px;padding:.12em .38em;font: .88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#fda4af}
+.md pre{background:#0d1017;border:1px solid var(--border);border-radius:12px;padding:14px 16px;overflow:auto;position:relative}
+.md pre code{background:none;border:0;padding:0;color:#e8edf5;font-size:.9em;line-height:1.55}
+.md .code-lang{display:block;color:var(--muted);font:11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;margin:-4px 0 8px}
+.md blockquote{margin:.9em 0;padding:.2em 1em;border-left:4px solid var(--accent);background:#ffffff08;color:#d5dbe5;border-radius:0 10px 10px 0}
+.md ul,.md ol{margin:.7em 0;padding-left:1.7em}
+.md li{margin:.28em 0}
+.md li.task{list-style:none;margin-left:-1.45em}
+.md li.task input{width:16px;height:16px;accent-color:var(--accent);vertical-align:-2px;margin-right:7px}
+.md li.task.done{color:var(--muted);text-decoration:line-through}
+.md table{border-collapse:collapse;margin:1em 0;display:block;overflow-x:auto;max-width:100%}
+.md th,.md td{border:1px solid var(--border);padding:8px 13px}
+.md th{background:#232a38}
+.md tr:nth-child(even) td{background:#ffffff06}
+.md hr{border:0;border-top:2px solid var(--border);margin:1.6em 0}
+.md del{color:var(--muted)}
+@media(max-width:820px){
+  main{padding:56px 12px 22px}h1{font-size:1.7rem}
+  .panes{grid-template-columns:1fr}
+  #editor{min-height:42vh}#preview{min-height:42vh;max-height:65vh;padding:4px 16px 18px}
+  .toolbar .sep{display:none}
+}
+</style></head>
+<body><main>
+<div class="top">
+  <div>
+    <p class="back"><a href="/tools/">← Tools</a></p>
+    <h1>📝 Markdown Editor</h1>
+    <p class="sub">Write Markdown on the left, see it live on the right. Autosaves on this device.</p>
+  </div>
+  <div class="filebar">
+    <label for="filename">Filename</label>
+    <input id="filename" value="untitled" autocomplete="off" spellcheck="false" aria-label="Filename for downloads">
+  </div>
+</div>
+
+<div class="toolbar" role="toolbar" aria-label="Formatting">
+  <button data-act="h1" title="Heading 1">H1</button>
+  <button data-act="h2" title="Heading 2">H2</button>
+  <button data-act="h3" title="Heading 3">H3</button>
+  <span class="sep"></span>
+  <button data-act="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+  <button data-act="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+  <button data-act="strike" title="Strikethrough"><s>S</s></button>
+  <button data-act="code" title="Inline code">&lt;/&gt;</button>
+  <button data-act="codeblock" title="Code block">Code block</button>
+  <span class="sep"></span>
+  <button data-act="link" title="Link">🔗 Link</button>
+  <button data-act="image" title="Image">🖼 Image</button>
+  <span class="sep"></span>
+  <button data-act="ul" title="Bullet list">• List</button>
+  <button data-act="ol" title="Numbered list">1. List</button>
+  <button data-act="task" title="Task list">☑ Tasks</button>
+  <button data-act="quote" title="Blockquote">❝ Quote</button>
+  <button data-act="table" title="Table">▦ Table</button>
+  <button data-act="hr" title="Horizontal rule">— Rule</button>
+</div>
+
+<div class="actions">
+  <button id="dlMd" class="primary">⬇ Download .md</button>
+  <button id="dlHtml">⬇ Export HTML</button>
+  <button id="copyHtml">Copy HTML</button>
+  <button id="copyMd">Copy Markdown</button>
+  <span style="flex:1"></span>
+  <button data-view="edit">Edit</button>
+  <button data-view="split" class="active">Split</button>
+  <button data-view="preview">Preview</button>
+  <button id="sample">Sample doc</button>
+  <button id="clear" class="danger">Clear</button>
+</div>
+
+<div class="panes">
+  <section class="pane" id="editorPane">
+    <div class="pane-head"><span>Markdown</span><span class="hint">Tab inserts spaces</span></div>
+    <textarea id="editor" spellcheck="false" placeholder="# Start writing…"></textarea>
+  </section>
+  <section class="pane" id="previewPane">
+    <div class="pane-head"><span>Preview</span><span class="hint" id="saveHint">Autosaved locally</span></div>
+    <div id="preview" class="md" aria-live="off"></div>
+  </section>
+</div>
+
+<div class="stats" id="stats"></div>
+<p class="keys"><kbd>Ctrl/⌘+B</kbd> bold · <kbd>Ctrl/⌘+I</kbd> italic · <kbd>Ctrl/⌘+S</kbd> download .md · <span id="status" role="status"></span></p>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+/* ================= Markdown parser (no library) =================
+   Security model: every character of user text is HTML-escaped.
+   The only tags in the output are the ones generated here, and
+   link/image URLs are restricted to http/https/mailto/#/relative. */
+
+function escapeHtml(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+                  .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function sanitizeUrl(url){
+  var u = String(url == null ? "" : url).trim().replace(/[\u0000-\u0020\u007f]/g,"");
+  if(!u) return "#";
+  if(u[0] === "#" || u[0] === "/" || u.indexOf("./") === 0 || u.indexOf("../") === 0) return u;
+  var m = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(u);
+  if(m){
+    var scheme = m[1].toLowerCase();
+    return (scheme === "http" || scheme === "https" || scheme === "mailto") ? u : "#";
+  }
+  return u; // relative path like page.html or images/cat.png
+}
+
+/* Inline formatting. Code spans, images and links are stashed as
+   placeholders first so emphasis rules can't corrupt their contents. */
+function inline(text){
+  var stash = [];
+  function keep(html){ stash.push(html); return "\u0001" + (stash.length - 1) + "\u0002"; }
+  var s = String(text);
+
+  // code spans: ``code`` or `code`
+  s = s.replace(/``([^`]+)``|`([^`\n]+)`/g, function(_, a, b){
+    return keep("<code>" + escapeHtml(a != null ? a : b) + "</code>");
+  });
+  // images ![alt](url "title")
+  s = s.replace(/!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+"([^"]*)")?\s*\)/g, function(_, alt, url, title){
+    var safe = sanitizeUrl(url);
+    if(safe === "#") return keep(escapeHtml(alt));
+    return keep('<img src="' + escapeHtml(safe) + '" alt="' + escapeHtml(alt) + '"' +
+      (title ? ' title="' + escapeHtml(title) + '"' : "") + ' loading="lazy">');
+  });
+  // links [text](url "title")
+  s = s.replace(/\[([^\]]+)\]\(\s*([^)\s]+)(?:\s+"([^"]*)")?\s*\)/g, function(_, label, url, title){
+    return keep('<a href="' + escapeHtml(sanitizeUrl(url)) + '"' +
+      (title ? ' title="' + escapeHtml(title) + '"' : "") + '>' + inline(label) + "</a>");
+  });
+  // autolinks <https://example.com>
+  s = s.replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/g, function(_, url){
+    return keep('<a href="' + escapeHtml(sanitizeUrl(url)) + '">' + escapeHtml(url) + "</a>");
+  });
+
+  s = escapeHtml(s);
+  s = s.replace(/\*\*\*([^*]+)\*\*\*/g, "<strong><em>$1</em></strong>");
+  s = s.replace(/___([^_]+)___/g, "<strong><em>$1</em></strong>");
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[^\w])__([^_]+)__(?=$|[^\w])/g, "$1<strong>$2</strong>");
+  s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+  s = s.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+  s = s.replace(/(^|[^\w])_([^_\n]+)_(?=$|[^\w])/g, "$1<em>$2</em>");
+  s = s.replace(/\u0001(\d+)\u0002/g, function(_, i){ return stash[+i]; });
+  return s;
+}
+
+function splitTableRow(line){
+  var cells = [], cur = "", i, ch;
+  var s = line.trim();
+  if(s[0] === "|") s = s.slice(1);
+  if(s[s.length - 1] === "|" && s[s.length - 2] !== "\\") s = s.slice(0, -1);
+  for(i = 0; i < s.length; i++){
+    ch = s[i];
+    if(ch === "\\" && s[i + 1] === "|"){ cur += "|"; i++; }
+    else if(ch === "|"){ cells.push(cur.trim()); cur = ""; }
+    else cur += ch;
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+function isTableDivider(line){
+  if(!line || line.indexOf("-") === -1) return null;
+  var cells = splitTableRow(line);
+  if(!cells.length) return null;
+  var aligns = [];
+  for(var i = 0; i < cells.length; i++){
+    if(!/^:?-{1,}:?$/.test(cells[i])) return null;
+    aligns.push(cells[i][0] === ":" && cells[i].slice(-1) === ":" ? "center"
+              : cells[i].slice(-1) === ":" ? "right"
+              : cells[i][0] === ":" ? "left" : "");
+  }
+  return aligns;
+}
+
+var LIST_RE = /^(\s*)(?:([-*+])|(\d{1,9})[.)])\s+(.*)$/;
+function indentOf(line){ var m = /^ */.exec(line); return m ? m[0].length : 0; }
+
+/* Parse a list starting at lines[i]; returns [html, nextIndex]. */
+function parseList(lines, i){
+  var first = LIST_RE.exec(lines[i]);
+  var baseIndent = first[1].length, ordered = !!first[3];
+  var startNum = ordered ? parseInt(first[3], 10) : 1;
+  var items = [];
+  while(i < lines.length){
+    var line = lines[i];
+    if(!line.trim()){
+      // blank line: list continues only if a same-level item follows
+      var j = i + 1;
+      while(j < lines.length && !lines[j].trim()) j++;
+      var nxt = j < lines.length ? LIST_RE.exec(lines[j]) : null;
+      if(nxt && nxt[1].length === baseIndent && !!nxt[3] === ordered){ i = j; continue; }
+      break;
+    }
+    var m = LIST_RE.exec(line);
+    if(m && m[1].length === baseIndent && !!m[3] === ordered){
+      items.push({ text: m[4], sub: [] });
+      i++;
+    } else if(m && m[1].length > baseIndent && items.length){
+      var res = parseList(lines, i);
+      items[items.length - 1].sub.push(res[0]);
+      i = res[1];
+    } else if(items.length && indentOf(line) > baseIndent){
+      items[items.length - 1].text += " " + line.trim(); // continuation line
+      i++;
+    } else break;
+  }
+  var html = ordered
+    ? "<ol" + (startNum !== 1 ? ' start="' + startNum + '"' : "") + ">"
+    : "<ul>";
+  items.forEach(function(item){
+    var task = /^\[([ xX])\]\s+(.*)$/.exec(item.text);
+    if(task && !ordered){
+      var done = task[1].toLowerCase() === "x";
+      html += '<li class="task' + (done ? " done" : "") + '"><input type="checkbox" disabled' +
+        (done ? " checked" : "") + ">" + inline(task[2]) + item.sub.join("") + "</li>";
+    } else {
+      html += "<li>" + inline(item.text) + item.sub.join("") + "</li>";
+    }
+  });
+  return [html + (ordered ? "</ol>" : "</ul>"), i];
+}
+
+function isBlockStart(lines, i){
+  var line = lines[i];
+  return /^#{1,6}\s/.test(line) || /^```/.test(line) || /^~~~/.test(line) ||
+    /^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line) || /^\s{0,3}>/.test(line) ||
+    LIST_RE.test(line) || (line.indexOf("|") !== -1 && isTableDivider(lines[i + 1] || ""));
+}
+
+function parseMarkdown(src){
+  var lines = String(src == null ? "" : src).replace(/\r\n?/g, "\n").split("\n");
+  var out = [], i = 0;
+  while(i < lines.length){
+    var line = lines[i];
+    if(!line.trim()){ i++; continue; }
+
+    // fenced code block
+    var fence = /^\s{0,3}(```+|~~~+)\s*([\w+-]*)\s*$/.exec(line);
+    if(fence){
+      var marker = fence[1][0], lang = fence[2], buf = [];
+      i++;
+      while(i < lines.length && !new RegExp("^\\s{0,3}" + (marker === "`" ? "```+" : "~~~+") + "\\s*$").test(lines[i])){
+        buf.push(lines[i]); i++;
+      }
+      i++; // closing fence (or EOF)
+      out.push("<pre>" + (lang ? '<span class="code-lang">' + escapeHtml(lang) + "</span>" : "") +
+        "<code" + (lang ? ' class="language-' + escapeHtml(lang) + '"' : "") + ">" +
+        escapeHtml(buf.join("\n")) + "\n</code></pre>");
+      continue;
+    }
+    // heading
+    var h = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+    if(h){ out.push("<h" + h[1].length + ">" + inline(h[2]) + "</h" + h[1].length + ">"); i++; continue; }
+    // horizontal rule
+    if(/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)){ out.push("<hr>"); i++; continue; }
+    // blockquote (parsed recursively, so quotes can hold lists/headings/etc.)
+    if(/^\s{0,3}>/.test(line)){
+      var q = [];
+      while(i < lines.length && (/^\s{0,3}>/.test(lines[i]) || (lines[i].trim() && q.length && !isBlockStart(lines, i)))){
+        q.push(lines[i].replace(/^\s{0,3}>\s?/, ""));
+        i++;
+      }
+      out.push("<blockquote>" + parseMarkdown(q.join("\n")) + "</blockquote>");
+      continue;
+    }
+    // table
+    if(line.indexOf("|") !== -1 && isTableDivider(lines[i + 1] || "")){
+      var aligns = isTableDivider(lines[i + 1]);
+      var head = splitTableRow(line);
+      i += 2;
+      var rows = [];
+      while(i < lines.length && lines[i].trim() && lines[i].indexOf("|") !== -1){
+        rows.push(splitTableRow(lines[i])); i++;
+      }
+      var cell = function(tag, text, idx){
+        var a = aligns[idx] ? ' style="text-align:' + aligns[idx] + '"' : "";
+        return "<" + tag + a + ">" + inline(text == null ? "" : text) + "</" + tag + ">";
+      };
+      var t = "<table><thead><tr>" + head.map(function(c, idx){ return cell("th", c, idx); }).join("") + "</tr></thead><tbody>";
+      rows.forEach(function(r){
+        t += "<tr>" + head.map(function(_, idx){ return cell("td", r[idx], idx); }).join("") + "</tr>";
+      });
+      out.push(t + "</tbody></table>");
+      continue;
+    }
+    // list
+    if(LIST_RE.test(line)){
+      var res = parseList(lines, i);
+      out.push(res[0]); i = res[1];
+      continue;
+    }
+    // paragraph (with setext heading support)
+    var para = [line]; i++;
+    var setext = 0;
+    while(i < lines.length && lines[i].trim()){
+      if(para.length === 1 && /^=+\s*$/.test(lines[i])){ setext = 1; i++; break; }
+      if(para.length === 1 && /^-+\s*$/.test(lines[i])){ setext = 2; i++; break; }
+      if(isBlockStart(lines, i)) break;
+      para.push(lines[i]); i++;
+    }
+    if(setext){
+      out.push("<h" + setext + ">" + inline(para[0].trim()) + "</h" + setext + ">");
+    } else {
+      var html = para.map(function(l, idx){
+        var hardBreak = /(\s{2}|\\)$/.test(l);
+        return inline(l.trim()) + (idx < para.length - 1 ? (hardBreak ? "<br>" : " ") : "");
+      }).join("");
+      out.push("<p>" + html + "</p>");
+    }
+  }
+  return out.join("\n");
+}
+
+/* ================= Sample document ================= */
+var SAMPLE = [
+"# 📝 Markdown Editor",
+"",
+"Welcome! This is a **live** Markdown editor with *italic*, ***bold italic***,",
+"~~strikethrough~~, and `inline code`. Edit on the left — the preview updates as you type.",
+"",
+"## Things it can do",
+"",
+"- Headings, paragraphs and [links](https://example.com)",
+"- Images, tables, quotes and code blocks",
+"- Nested lists:",
+"  - like this one",
+"  - and this one",
+"    - even deeper",
+"",
+"### Task list",
+"",
+"- [x] Write some Markdown",
+"- [x] Watch the preview update",
+"- [ ] Download the .md file",
+"- [ ] Export a standalone HTML page",
+"",
+"### Numbered list",
+"",
+"1. First step",
+"2. Second step",
+"3. Third step",
+"",
+"> Blockquotes are great for callouts.",
+"> They can span **multiple lines**.",
+"",
+"### Table",
+"",
+"| Feature | Shortcut | Works? |",
+"|:--------|:--------:|-------:|",
+"| Bold | Ctrl+B | Yes |",
+"| Italic | Ctrl+I | Yes |",
+"| Save .md | Ctrl+S | Yes |",
+"",
+"### Code block",
+"",
+"```js",
+"function greet(name) {",
+"  return `Hello, ${name}!`;",
+"}",
+"```",
+"",
+"Raw HTML like <b>this</b> is shown as text, never run — try typing a script tag.",
+"",
+"---",
+"",
+"#### Small heading",
+"",
+"##### Even smaller",
+"",
+"###### Smallest",
+"",
+"Line one with two trailing spaces  ",
+"makes a line break. Happy writing! ✍️",
+""
+].join("\n");
+
+/* ================= Export stylesheet ================= */
+var EXPORT_CSS = [
+"body{margin:0;background:#0f1115;color:#f2f4f8;font:16px/1.7 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}",
+"main{max-width:820px;margin:0 auto;padding:40px 22px 64px}",
+"h1,h2{border-bottom:1px solid #2e3648;padding-bottom:.3em}h1{font-size:2em}h2{font-size:1.55em}h3{font-size:1.3em}h6{color:#9aa4b2}",
+"a{color:#7dd3fc}img{max-width:100%;border-radius:10px}",
+"code{background:#0d1017;border:1px solid #2e3648;border-radius:6px;padding:.12em .38em;font:.88em ui-monospace,Menlo,Consolas,monospace;color:#fda4af}",
+"pre{background:#0d1017;border:1px solid #2e3648;border-radius:12px;padding:14px 16px;overflow:auto}",
+"pre code{background:none;border:0;padding:0;color:#e8edf5}",
+".code-lang{display:block;color:#9aa4b2;font:11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}",
+"blockquote{margin:.9em 0;padding:.2em 1em;border-left:4px solid #7dd3fc;background:#ffffff08;border-radius:0 10px 10px 0}",
+"li.task{list-style:none;margin-left:-1.45em}li.task input{accent-color:#7dd3fc;margin-right:7px}",
+"li.task.done{color:#9aa4b2;text-decoration:line-through}",
+"table{border-collapse:collapse;display:block;overflow-x:auto}th,td{border:1px solid #2e3648;padding:8px 13px}th{background:#232a38}",
+"hr{border:0;border-top:2px solid #2e3648;margin:1.6em 0}del{color:#9aa4b2}"
+].join("\n");
+
+/* ================= Editor wiring ================= */
+var editor = document.getElementById("editor");
+var preview = document.getElementById("preview");
+var filenameEl = document.getElementById("filename");
+var statsEl = document.getElementById("stats");
+var statusEl = document.getElementById("status");
+var LS_DOC = "tools-markdown-doc", LS_NAME = "tools-markdown-filename";
+var saveTimer = null, statusTimer = null;
+
+function setStatus(msg){
+  statusEl.textContent = msg;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(function(){ statusEl.textContent = ""; }, 2600);
+}
+function baseName(){
+  var n = filenameEl.value.trim().replace(/\.(md|markdown|html?)$/i, "").replace(/[\\/:*?"<>|]/g, "-");
+  return n || "untitled";
+}
+function update(){
+  preview.innerHTML = parseMarkdown(editor.value);
+  var text = editor.value;
+  var words = (text.match(/\S+/g) || []).length;
+  var lines = text === "" ? 0 : text.split("\n").length;
+  var mins = words / 200;
+  var reading = words === 0 ? "0 min" : mins < 1 ? "&lt;1 min" : Math.ceil(mins) + " min";
+  statsEl.innerHTML =
+    "<span><b>" + words.toLocaleString() + "</b> words</span>" +
+    "<span><b>" + text.length.toLocaleString() + "</b> characters</span>" +
+    "<span><b>" + lines.toLocaleString() + "</b> lines</span>" +
+    "<span><b>" + reading + "</b> reading time</span>";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function(){
+    try{
+      localStorage.setItem(LS_DOC, editor.value);
+      localStorage.setItem(LS_NAME, filenameEl.value);
+      document.getElementById("saveHint").textContent = "Autosaved " +
+        new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    }catch(e){ document.getElementById("saveHint").textContent = "Autosave unavailable"; }
+  }, 300);
+}
+
+/* Restore autosave, or start with the sample doc the first time. */
+(function init(){
+  var saved = null, savedName = null;
+  try{ saved = localStorage.getItem(LS_DOC); savedName = localStorage.getItem(LS_NAME); }catch(e){}
+  editor.value = saved != null ? saved : SAMPLE;
+  if(savedName) filenameEl.value = savedName;
+  update();
+})();
+
+editor.addEventListener("input", update);
+filenameEl.addEventListener("input", update);
+
+/* Synced-ish scrolling (proportional, both ways). */
+var syncing = false;
+function syncScroll(from, to){
+  if(syncing) return;
+  var fromMax = from.scrollHeight - from.clientHeight;
+  var toMax = to.scrollHeight - to.clientHeight;
+  if(fromMax <= 0 || toMax <= 0) return;
+  syncing = true;
+  to.scrollTop = (from.scrollTop / fromMax) * toMax;
+  requestAnimationFrame(function(){ syncing = false; });
+}
+editor.addEventListener("scroll", function(){ syncScroll(editor, preview); });
+preview.addEventListener("scroll", function(){ syncScroll(preview, editor); });
+
+/* ---- insertion helpers ---- */
+function replaceRange(start, end, text, selStart, selEnd){
+  editor.focus();
+  editor.setRangeText(text, start, end, "end");
+  if(selStart != null) editor.setSelectionRange(selStart, selEnd);
+  update();
+}
+function wrapSelection(before, after, placeholder){
+  var s = editor.selectionStart, e = editor.selectionEnd;
+  var sel = editor.value.slice(s, e) || placeholder;
+  replaceRange(s, e, before + sel + after, s + before.length, s + before.length + sel.length);
+}
+function prefixLines(prefix){
+  var s = editor.selectionStart, e = editor.selectionEnd;
+  var lineStart = editor.value.lastIndexOf("\n", s - 1) + 1;
+  var block = editor.value.slice(lineStart, e);
+  var lines = (block || "text").split("\n");
+  var done = lines.map(function(l, idx){
+    return typeof prefix === "function" ? prefix(l, idx) : prefix + l;
+  }).join("\n");
+  replaceRange(lineStart, e, done, lineStart, lineStart + done.length);
+}
+function insertBlock(text, cursorOffset){
+  var s = editor.selectionStart, e = editor.selectionEnd;
+  var before = editor.value.slice(0, s), after = editor.value.slice(e);
+  var lead = before && !/\n\n$/.test(before) ? (/\n$/.test(before) ? "\n" : "\n\n") : "";
+  var trail = after && !/^\n/.test(after) ? "\n" : "";
+  var full = lead + text + trail;
+  var pos = s + lead.length + (cursorOffset != null ? cursorOffset : text.length);
+  replaceRange(s, e, full, pos, pos);
+}
+
+var ACTIONS = {
+  h1: function(){ prefixLines("# "); },
+  h2: function(){ prefixLines("## "); },
+  h3: function(){ prefixLines("### "); },
+  bold: function(){ wrapSelection("**", "**", "bold text"); },
+  italic: function(){ wrapSelection("*", "*", "italic text"); },
+  strike: function(){ wrapSelection("~~", "~~", "struck text"); },
+  code: function(){ wrapSelection("`", "`", "code"); },
+  codeblock: function(){
+    var sel = editor.value.slice(editor.selectionStart, editor.selectionEnd) || "code here";
+    insertBlock("```\n" + sel + "\n```", 4);
+    editor.setSelectionRange(editor.selectionStart, editor.selectionStart + sel.length);
+  },
+  link: function(){
+    var sel = editor.value.slice(editor.selectionStart, editor.selectionEnd) || "link text";
+    var s = editor.selectionStart;
+    replaceRange(s, editor.selectionEnd, "[" + sel + "](https://example.com)",
+      s + sel.length + 3, s + sel.length + 3 + "https://example.com".length);
+  },
+  image: function(){
+    var sel = editor.value.slice(editor.selectionStart, editor.selectionEnd) || "alt text";
+    var s = editor.selectionStart;
+    replaceRange(s, editor.selectionEnd, "![" + sel + "](https://example.com/image.png)",
+      s + sel.length + 4, s + sel.length + 4 + "https://example.com/image.png".length);
+  },
+  ul: function(){ prefixLines("- "); },
+  ol: function(){ prefixLines(function(l, idx){ return (idx + 1) + ". " + l; }); },
+  task: function(){ prefixLines("- [ ] "); },
+  quote: function(){ prefixLines("> "); },
+  table: function(){
+    insertBlock("| Column 1 | Column 2 | Column 3 |\n| --- | :---: | ---: |\n| Cell | Cell | Cell |\n| Cell | Cell | Cell |", 2);
+  },
+  hr: function(){ insertBlock("---"); }
+};
+document.querySelectorAll("[data-act]").forEach(function(btn){
+  btn.addEventListener("click", function(){ ACTIONS[btn.getAttribute("data-act")](); });
+});
+document.querySelectorAll("[data-view]").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    var v = btn.getAttribute("data-view");
+    document.body.className = v === "split" ? "" : "view-" + v;
+    document.querySelectorAll("[data-view]").forEach(function(b){
+      b.classList.toggle("active", b === btn);
+    });
+  });
+});
+
+/* ---- keyboard ---- */
+editor.addEventListener("keydown", function(ev){
+  var mod = ev.ctrlKey || ev.metaKey;
+  if(ev.key === "Tab"){
+    ev.preventDefault();
+    var s = editor.selectionStart, e = editor.selectionEnd;
+    if(s !== e && editor.value.slice(s, e).indexOf("\n") !== -1){
+      // indent / outdent whole lines
+      var lineStart = editor.value.lastIndexOf("\n", s - 1) + 1;
+      var block = editor.value.slice(lineStart, e);
+      var changed = ev.shiftKey
+        ? block.replace(/^ {1,2}/gm, "")
+        : block.replace(/^/gm, "  ");
+      replaceRange(lineStart, e, changed, lineStart, lineStart + changed.length);
+    } else {
+      replaceRange(s, e, "  ", s + 2, s + 2);
+    }
+  } else if(mod && ev.key.toLowerCase() === "b"){ ev.preventDefault(); ACTIONS.bold(); }
+  else if(mod && ev.key.toLowerCase() === "i"){ ev.preventDefault(); ACTIONS.italic(); }
+  else if(mod && ev.key.toLowerCase() === "s"){ ev.preventDefault(); downloadMd(); }
+});
+document.addEventListener("keydown", function(ev){
+  if((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s" && document.activeElement !== editor){
+    ev.preventDefault(); downloadMd();
+  }
+});
+
+/* ---- download / copy ---- */
+function download(name, content, type){
+  var blob = new Blob([content], { type: type });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+}
+function downloadMd(){
+  download(baseName() + ".md", editor.value, "text/markdown;charset=utf-8");
+  setStatus("Downloaded " + baseName() + ".md");
+}
+function standaloneHtml(){
+  var firstHeading = /^#\s+(.+)$/m.exec(editor.value);
+  var title = firstHeading ? firstHeading[1].replace(/[*_`~]/g, "").trim() : baseName();
+  return "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">" +
+    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+    "<title>" + escapeHtml(title) + "</title><style>\n" + EXPORT_CSS + "\n</style></head>\n" +
+    "<body><main>\n" + parseMarkdown(editor.value) + "\n</main></body></html>\n";
+}
+document.getElementById("dlMd").addEventListener("click", downloadMd);
+document.getElementById("dlHtml").addEventListener("click", function(){
+  download(baseName() + ".html", standaloneHtml(), "text/html;charset=utf-8");
+  setStatus("Downloaded " + baseName() + ".html");
+});
+function copyText(text, label){
+  function done(){ setStatus(label + " copied to clipboard ✓"); }
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); done(); }
+    catch(e){ setStatus("Copy failed — select and copy manually."); }
+    ta.remove();
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else fallback();
+}
+document.getElementById("copyHtml").addEventListener("click", function(){
+  copyText(parseMarkdown(editor.value), "HTML");
+});
+document.getElementById("copyMd").addEventListener("click", function(){
+  copyText(editor.value, "Markdown");
+});
+document.getElementById("sample").addEventListener("click", function(){
+  if(editor.value.trim() && editor.value !== SAMPLE &&
+     !confirm("Replace the current document with the sample doc?")) return;
+  editor.value = SAMPLE;
+  update(); editor.focus();
+  setStatus("Sample doc loaded");
+});
+document.getElementById("clear").addEventListener("click", function(){
+  if(!editor.value.trim()) return;
+  if(!confirm("Clear the whole document? This cannot be undone.")) return;
+  editor.value = "";
+  update(); editor.focus();
+  setStatus("Cleared");
+});
+</script>
+</body></html>

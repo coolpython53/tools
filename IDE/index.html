@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HTML/CSS/JS IDE · Tools</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--panel:#1a1e27;--panel2:#232936;--line:#2e3648;--muted:#9aa4b2;--accent:#38bdf8;--green:#22c55e}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 50% -10%,#17324a,var(--bg));color:#f2f4f8;display:flex;flex-direction:column}
+header{padding:56px 20px 10px;max-width:1600px;width:100%;margin:0 auto}
+h1{font-size:2rem;margin:0}.sub{color:var(--muted);margin:6px 0 14px}a{color:#7dd3fc}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button,select{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:#eee;font-weight:700;cursor:pointer;font:inherit}
+button:hover,select:hover{border-color:var(--accent)}
+#runBtn{background:var(--green);border-color:var(--green);color:#04150a}
+.toggle{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 14px;font-weight:700;cursor:pointer}
+.toggle input{width:18px;height:18px;accent-color:var(--green)}
+#status{color:var(--muted);font-size:.9rem;margin-left:auto}
+main{flex:1;min-height:0;max-width:1600px;width:100%;margin:0 auto;padding:10px 20px 20px;display:flex}
+#editorPane,#previewPane{min-width:260px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#editorPane{flex:0 0 52%}
+#divider{flex:0 0 12px;cursor:col-resize;display:grid;place-items:center}
+#divider::after{content:"";width:4px;height:64px;border-radius:4px;background:var(--line)}
+#divider:hover::after{background:var(--accent)}
+#previewPane{flex:1}
+.tabs{display:flex;gap:6px;padding:10px 10px 0;align-items:center}
+.tab{border-radius:12px 12px 0 0;border-bottom:0;background:transparent;color:var(--muted)}
+.tab.active{background:#0d1017;color:#fff;border-color:var(--line)}
+.tab .dot{color:#facc15;visibility:hidden}.tab.dirty .dot{visibility:visible}
+.paneHead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:800}
+.paneHead span{color:var(--muted);font-weight:600;font-size:.88rem}
+.paneHead button{margin-left:auto;padding:6px 12px;font-size:.85rem}
+.editorWrap{flex:1;min-height:280px;display:none;background:#0d1017}
+.editorWrap.active{display:flex}
+.gutter{flex:0 0 52px;overflow:hidden;text-align:right;padding:14px 10px 14px 0;color:#5b6577;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;user-select:none;border-right:1px solid #202635}
+textarea{flex:1;min-width:0;resize:none;border:0;outline:none;background:transparent;color:#e6edf3;padding:14px 16px;font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}
+textarea::selection{background:#264f78}
+#preview{flex:1;min-height:220px;border:0;background:#fff;width:100%}
+#consoleBox{flex:0 0 168px;border-top:1px solid var(--line);display:flex;flex-direction:column;background:#0d1017}
+#consoleHead{display:flex;align-items:center;padding:8px 14px;font-weight:800;border-bottom:1px solid #202635}
+#consoleHead button{margin-left:auto;padding:5px 12px;font-size:.82rem}
+#consoleOut{flex:1;overflow:auto;padding:10px 14px;font:12.5px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.log-info{color:#c9d1d9}.log-warn{color:#facc15}.log-error{color:#f87171}.log-debug{color:#a5b4fc}.log-system{color:#64748b;font-style:italic}
+@media(max-width:820px){main{flex-direction:column}#editorPane{flex:none;height:52%}#divider{display:none}#previewPane{min-height:420px}header{padding-top:56px}#status{margin-left:0}}
+</style></head>
+<body>
+<header>
+  <p style="margin:0 0 8px"><a href="/tools/">← Tools</a></p>
+  <h1>💻 HTML / CSS / JS IDE</h1>
+  <p class="sub">Write code, see it live. Auto-saves on this device. Ctrl+Enter to run.</p>
+  <div class="toolbar">
+    <button id="runBtn">▶ Run</button>
+    <label class="toggle"><input type="checkbox" id="autoRun" checked> Auto-run</label>
+    <select id="template" title="Load a template">
+      <option value="">Templates…</option>
+      <option value="blank">Blank page</option>
+      <option value="counter">Counter app</option>
+      <option value="canvas">Canvas animation</option>
+    </select>
+    <button id="downloadBtn">⬇ Download .html</button>
+    <button id="openBtn">↗ Open preview</button>
+    <span id="status">Ready</span>
+  </div>
+</header>
+<main id="split">
+  <section id="editorPane">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="html">🌐 HTML <span class="dot">●</span></button>
+      <button class="tab" data-tab="css">🎨 CSS <span class="dot">●</span></button>
+      <button class="tab" data-tab="js">⚡ JS <span class="dot">●</span></button>
+    </div>
+    <div class="editorWrap active" data-pane="html"><div class="gutter"></div><textarea id="htmlCode" spellcheck="false" aria-label="HTML code"></textarea></div>
+    <div class="editorWrap" data-pane="css"><div class="gutter"></div><textarea id="cssCode" spellcheck="false" aria-label="CSS code"></textarea></div>
+    <div class="editorWrap" data-pane="js"><div class="gutter"></div><textarea id="jsCode" spellcheck="false" aria-label="JavaScript code"></textarea></div>
+  </section>
+  <div id="divider" title="Drag to resize"></div>
+  <section id="previewPane">
+    <div class="paneHead">👀 Preview <span>sandboxed iframe</span><button id="reloadBtn">↻ Reload</button></div>
+    <iframe id="preview" title="Preview" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe>
+    <div id="consoleBox">
+      <div id="consoleHead">🖥 Console <button id="clearConsole">Clear</button></div>
+      <div id="consoleOut"></div>
+    </div>
+  </section>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const editors={html:$("htmlCode"),css:$("cssCode"),js:$("jsCode")};
+const TEMPLATES={
+blank:{html:'<h1>Hello, world! 👋</h1>\n<p>Edit the HTML, CSS and JS tabs.</p>',
+css:'body {\n  font-family: system-ui, sans-serif;\n  margin: 40px;\n  background: #0f1115;\n  color: #f2f4f8;\n}\nh1 { color: #38bdf8; }',
+js:'console.log("Hello from the IDE!");'},
+counter:{html:'<main>\n  <h1>Counter</h1>\n  <div id="count">0</div>\n  <div class="row">\n    <button id="minus">−</button>\n    <button id="plus">+</button>\n    <button id="reset">Reset</button>\n  </div>\n</main>',
+css:'body{font-family:system-ui;background:#0f1115;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0}\nmain{text-align:center}\n#count{font-size:96px;font-weight:800;color:#38bdf8}\nbutton{font-size:24px;padding:10px 26px;margin:6px;border:0;border-radius:999px;background:#22c55e;cursor:pointer;font-weight:800}',
+js:'let n = 0;\nconst el = document.getElementById("count");\nfunction show(){ el.textContent = n; console.log("count =", n); }\ndocument.getElementById("plus").onclick = () => { n++; show(); };\ndocument.getElementById("minus").onclick = () => { n--; show(); };\ndocument.getElementById("reset").onclick = () => { n = 0; show(); };'},
+canvas:{html:'<canvas id="c" width="640" height="400"></canvas>\n<p>Move your mouse over the canvas ✨</p>',
+css:'body{font-family:system-ui;background:#0b0e14;color:#c9d1d9;text-align:center;margin:24px}\ncanvas{max-width:100%;border-radius:16px;background:#111827}',
+js:'const c = document.getElementById("c");\nconst ctx = c.getContext("2d");\nlet mx = 320, my = 200, t = 0;\nc.addEventListener("mousemove", e => {\n  const r = c.getBoundingClientRect();\n  mx = (e.clientX - r.left) * c.width / r.width;\n  my = (e.clientY - r.top) * c.height / r.height;\n});\nfunction frame(){\n  t += 0.02;\n  ctx.fillStyle = "rgba(17,24,39,0.18)";\n  ctx.fillRect(0, 0, c.width, c.height);\n  for (let i = 0; i < 24; i++) {\n    const a = t + i * Math.PI / 12;\n    const x = mx + Math.cos(a) * (40 + 30 * Math.sin(t * 2 + i));\n    const y = my + Math.sin(a) * (40 + 30 * Math.cos(t * 2 + i));\n    ctx.fillStyle = "hsl(" + ((t * 60 + i * 15) % 360) + ",90%,65%)";\n    ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill();\n  }\n  requestAnimationFrame(frame);\n}\nframe();\nconsole.log("Canvas running");'}
+};
+let state={...TEMPLATES.counter,autoRun:true,split:52};
+try{const saved=JSON.parse(localStorage.getItem("tools-ide")||"null");if(saved&&typeof saved.html==="string")state={...state,...saved};}catch(e){}
+Object.keys(editors).forEach(k=>editors[k].value=state[k]||"");
+$("autoRun").checked=state.autoRun!==false;
+if(state.split)$("editorPane").style.flexBasis=state.split+"%";
+
+function save(){
+  state={html:editors.html.value,css:editors.css.value,js:editors.js.value,
+         autoRun:$("autoRun").checked,split:parseFloat($("editorPane").style.flexBasis)||52};
+  try{localStorage.setItem("tools-ide",JSON.stringify(state));}catch(e){}
+  $("status").textContent="Saved ✓ "+new Date().toLocaleTimeString();
+}
+function updateGutter(ta){
+  const gutter=ta.parentElement.querySelector(".gutter");
+  const lines=ta.value.split("\n").length;
+  let html="";for(let i=1;i<=lines;i++)html+=i+"<br>";
+  gutter.innerHTML=html;gutter.scrollTop=ta.scrollTop;
+}
+Object.values(editors).forEach(ta=>{
+  updateGutter(ta);
+  ta.addEventListener("scroll",()=>{ta.parentElement.querySelector(".gutter").scrollTop=ta.scrollTop;});
+  ta.addEventListener("input",()=>{updateGutter(ta);save();scheduleRun();});
+  ta.addEventListener("keydown",e=>{
+    if(e.key==="Tab"){
+      e.preventDefault();
+      const s=ta.selectionStart,en=ta.selectionEnd;
+      if(s===en&&!e.shiftKey){
+        ta.setRangeText("  ",s,en,"end");
+      }else{
+        const start=ta.value.lastIndexOf("\n",s-1)+1;
+        const block=ta.value.slice(start,en);
+        const changed=e.shiftKey?block.replace(/^ {1,2}/gm,""):block.replace(/^/gm,"  ");
+        ta.setRangeText(changed,start,en,"select");
+      }
+      ta.dispatchEvent(new Event("input"));
+    }
+    if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();run();}
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();download();}
+  });
+});
+document.querySelectorAll(".tab").forEach(tab=>{
+  tab.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t===tab));
+    document.querySelectorAll(".editorWrap").forEach(p=>p.classList.toggle("active",p.dataset.pane===tab.dataset.tab));
+    editors[tab.dataset.tab].focus();
+  };
+});
+const CONSOLE_HOOK='<script>(function(){function fmt(a){try{if(a instanceof Error)return a.stack||String(a);if(typeof a==="string")return a;var s=JSON.stringify(a);return s===undefined?String(a):s;}catch(e){return String(a);}}function send(type,args){try{parent.postMessage({source:"tools-ide",type:type,text:[].map.call(args,fmt).join(" ")},"*");}catch(e){}}["log","info","warn","error","debug"].forEach(function(m){var orig=console[m];console[m]=function(){send(m,arguments);orig.apply(console,arguments);};});window.addEventListener("error",function(e){send("error",[(e.message||"Error")+(e.lineno?" (line "+e.lineno+")":"")]);});window.addEventListener("unhandledrejection",function(e){send("error",["Unhandled rejection: "+fmt(e.reason)]);});})();<\/script>';
+function buildDoc(forDownload){
+  return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n'+
+    '<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>My Page</title>\n<style>\n'+
+    editors.css.value+'\n</style></head>\n<body>\n'+editors.html.value+'\n'+
+    (forDownload?"":CONSOLE_HOOK+"\n")+'<script>\n'+editors.js.value+'\n<\/script>\n</body></html>';
+}
+function logLine(type,text){
+  const div=document.createElement("div");
+  div.className="log-"+type;
+  div.textContent=(type==="error"?"✖ ":type==="warn"?"⚠ ":"")+text;
+  const out=$("consoleOut");out.appendChild(div);out.scrollTop=out.scrollHeight;
+}
+addEventListener("message",e=>{
+  if(e.source!==$("preview").contentWindow)return;
+  const d=e.data;
+  if(d&&d.source==="tools-ide")logLine(d.type||"info",String(d.text||""));
+});
+let runTimer=null;
+function run(){
+  $("consoleOut").innerHTML="";
+  logLine("system","▶ Running…");
+  $("preview").srcdoc=buildDoc(false);
+  $("status").textContent="Ran "+new Date().toLocaleTimeString();
+}
+function scheduleRun(){
+  if(!$("autoRun").checked)return;
+  clearTimeout(runTimer);runTimer=setTimeout(run,650);
+}
+$("runBtn").onclick=run;
+$("reloadBtn").onclick=run;
+$("autoRun").onchange=()=>{save();if($("autoRun").checked)run();};
+$("clearConsole").onclick=()=>{$("consoleOut").innerHTML="";};
+$("template").onchange=e=>{
+  const t=TEMPLATES[e.target.value];e.target.value="";
+  if(!t)return;
+  if(!confirm("Replace current code with this template?"))return;
+  Object.keys(editors).forEach(k=>{editors[k].value=t[k];updateGutter(editors[k]);});
+  save();run();
+};
+function download(){
+  const url=URL.createObjectURL(new Blob([buildDoc(true)],{type:"text/html"}));
+  const a=document.createElement("a");a.href=url;a.download="my-page.html";a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+$("downloadBtn").onclick=download;
+$("openBtn").onclick=()=>{
+  const url=URL.createObjectURL(new Blob([buildDoc(true)],{type:"text/html"}));
+  open(url,"_blank");
+};
+/* resizable split */
+(function(){
+  const divider=$("divider"),main=$("split"),pane=$("editorPane");
+  let dragging=false;
+  divider.addEventListener("pointerdown",e=>{dragging=true;divider.setPointerCapture(e.pointerId);});
+  divider.addEventListener("pointermove",e=>{
+    if(!dragging)return;
+    const r=main.getBoundingClientRect();
+    const pct=Math.min(78,Math.max(22,(e.clientX-r.left)/r.width*100));
+    pane.style.flexBasis=pct+"%";
+  });
+  divider.addEventListener("pointerup",()=>{dragging=false;save();});
+})();
+run();
+</script></body></html>

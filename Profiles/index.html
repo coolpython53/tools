@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Profiles · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#12303a,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:1000px;margin:0 auto;padding:64px 20px}
+h1{font-size:2.4rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 20px}a{color:#7dd3fc}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.bar input{flex:1;min-width:180px;padding:12px 14px;border-radius:12px;border:1px solid #2e3648;background:#1a1e27;color:#fff;font:inherit}
+.btn{padding:12px 20px;border:0;border-radius:12px;background:#22d3ee;color:#04222b;font-weight:800;cursor:pointer}
+.btn.alt{background:#232936;color:#eee;border:1px solid #2e3648}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.card{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:20px;text-align:center;cursor:pointer;transition:.15s}
+.card:hover{transform:translateY(-3px);border-color:#22d3ee}
+.avatar{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font-size:2.2rem;margin:0 auto 12px;background:#2e3648}
+.name{font-weight:800;font-size:1.1rem}
+.badges{font-size:.8rem;color:#fcd34d;min-height:1.1em}
+.bio{color:#9aa4b2;font-size:.9rem;line-height:1.5;margin-top:8px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.panel{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:20px;margin-bottom:16px;display:none}
+.panel.open{display:block}
+.panel label{display:block;font-size:.8rem;color:#9aa4b2;margin:14px 0 6px}
+.panel input[type=text],.panel input[type=url],.panel textarea{width:100%;padding:11px 13px;border-radius:10px;border:1px solid #2e3648;background:#11141b;color:#fff;font:inherit}
+.panel textarea{height:90px;resize:vertical}
+.picker{display:flex;flex-wrap:wrap;gap:6px}
+.picker button{font-size:1.4rem;background:#11141b;border:1px solid #2e3648;border-radius:10px;padding:6px 10px;cursor:pointer}
+.picker button.sel{border-color:#22d3ee;box-shadow:0 0 0 1px #22d3ee inset}
+.swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.swatches button{width:34px;height:34px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.swatches button.sel{border-color:#fff}
+#detail .avatar{width:96px;height:96px;font-size:3rem}
+#status{color:#9aa4b2;margin:10px 2px}.empty{color:#9aa4b2;text-align:center;padding:40px 0;grid-column:1/-1}
+.count{color:#9aa4b2;font-size:.8rem;text-align:right}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>👥 Profiles</h1>
+<p class="sub">Everyone on Tools. Sign in to set up your own profile.</p>
+<div class="bar">
+  <input id="search" type="search" placeholder="Search people…" autocomplete="off">
+  <button class="btn" id="editBtn">✏️ Edit my profile</button>
+</div>
+<section class="panel" id="editPanel">
+  <h3 style="margin:0">My profile</h3>
+  <label>Avatar</label><div class="picker" id="avatarPicker"></div>
+  <label>Or type any emoji</label><input type="text" id="avatarCustom" maxlength="8" placeholder="🦊">
+  <label>Color</label><div class="swatches" id="colorPicker"></div>
+  <label>Bio</label><textarea id="bio" maxlength="300" placeholder="Tell people about yourself…"></textarea>
+  <div class="count"><span id="bioCount">0</span>/300</div>
+  <label>Link (optional, https://…)</label><input type="url" id="link" maxlength="300" placeholder="https://github.com/you">
+  <div style="display:flex;gap:10px;margin-top:16px">
+    <button class="btn" id="saveBtn">Save profile</button>
+    <button class="btn alt" id="cancelBtn">Cancel</button>
+  </div>
+</section>
+<section class="panel" id="detail"></section>
+<div id="status">Loading profiles…</div>
+<div class="grid" id="grid"></div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let profiles=[], selAvatar="😀", selColor="#2e3648";
+const AVATARS=["😀","😎","🦊","🐱","🐶","🐼","🦄","🐸","🤖","👾","🎮","🎵","⚡","🔥","🌟","🍕","🚀","🎨","📚","🏀","🐙","🦉","🐢","🍓"];
+const COLORS=["#2e3648","#7c3aed","#2563eb","#0891b2","#059669","#65a30d","#d97706","#dc2626","#db2777","#9333ea"];
+function me(){return window.ToolsAuth&&ToolsAuth.user();}
+function esc(s){const d=document.createElement("div");d.textContent=String(s==null?"":s);return d.innerHTML;}
+function safeColor(c){return /^#[0-9a-f]{6}$/i.test(String(c||""))?c:"#2e3648";}
+function safeLink(l){return /^https?:\/\//i.test(String(l||"").trim())?String(l).trim():"";}
+function badges(p){return (p.role==="admin"?"👑 Admin ":"")+(p.pro?"⭐ Pro":"");}
+function card(p,big){
+  const el=document.createElement(big?"div":"section");
+  if(!big)el.className="card";
+  const av=document.createElement("div");av.className="avatar";
+  av.style.background=safeColor(p.color);av.textContent=p.avatar||"😀";
+  const name=document.createElement("div");name.className="name";name.textContent=p.name||"Someone";
+  const bd=document.createElement("div");bd.className="badges";bd.textContent=badges(p);
+  const bio=document.createElement("div");bio.className="bio";bio.textContent=p.bio||"";
+  el.append(av,name,bd,bio);
+  const link=safeLink(p.link);
+  if(link){
+    const a=document.createElement("a");a.href=link;a.target="_blank";a.rel="noopener noreferrer";
+    a.textContent="🔗 "+link.replace(/^https?:\/\//,"").slice(0,40);
+    a.style.cssText="display:block;margin-top:10px;font-size:.85rem;word-break:break-all";
+    a.onclick=e=>e.stopPropagation();
+    el.appendChild(a);
+  }
+  if(big&&p.updated){
+    const u=document.createElement("div");u.className="bio";
+    u.textContent="Updated "+new Date(Number(p.updated)).toLocaleDateString();
+    el.appendChild(u);
+  }
+  return el;
+}
+function render(){
+  const q=$("search").value.trim().toLowerCase();
+  const shown=profiles.filter(p=>!q||String(p.name||"").toLowerCase().includes(q)||String(p.bio||"").toLowerCase().includes(q));
+  const grid=$("grid");grid.innerHTML="";
+  if(!shown.length){grid.innerHTML='<div class="empty">No profiles found.</div>';return;}
+  shown.forEach(p=>{
+    const c=card(p,false);
+    c.onclick=()=>{
+      const d=$("detail");d.innerHTML="";d.classList.add("open");
+      d.appendChild(card(p,true));
+      const close=document.createElement("button");close.className="btn alt";close.textContent="Close";
+      close.style.marginTop="14px";close.onclick=()=>d.classList.remove("open");
+      d.appendChild(close);
+      d.scrollIntoView({behavior:"smooth",block:"nearest"});
+    };
+    grid.appendChild(c);
+  });
+}
+function buildPickers(){
+  const ap=$("avatarPicker");ap.innerHTML="";
+  AVATARS.forEach(a=>{
+    const b=document.createElement("button");b.type="button";b.textContent=a;
+    if(a===selAvatar)b.className="sel";
+    b.onclick=()=>{selAvatar=a;$("avatarCustom").value="";buildPickers();};
+    ap.appendChild(b);
+  });
+  const cp=$("colorPicker");cp.innerHTML="";
+  COLORS.forEach(c=>{
+    const b=document.createElement("button");b.type="button";b.style.background=c;b.title=c;
+    if(c===selColor)b.className="sel";
+    b.onclick=()=>{selColor=c;buildPickers();};
+    cp.appendChild(b);
+  });
+  const custom=document.createElement("input");custom.type="color";custom.value=safeColor(selColor);
+  custom.title="Custom color";
+  custom.oninput=()=>{selColor=custom.value;};
+  cp.appendChild(custom);
+}
+$("editBtn").onclick=()=>{
+  const my=me();
+  if(!my){alert("Sign in (top-left) to edit your profile.");return;}
+  const mine=profiles.find(p=>p.email===my.email);
+  if(mine){selAvatar=mine.avatar||"😀";selColor=safeColor(mine.color);
+    $("bio").value=mine.bio||"";$("link").value=mine.link||"";$("avatarCustom").value="";}
+  $("bioCount").textContent=$("bio").value.length;
+  buildPickers();
+  $("editPanel").classList.toggle("open");
+};
+$("cancelBtn").onclick=()=>$("editPanel").classList.remove("open");
+$("bio").addEventListener("input",()=>$("bioCount").textContent=$("bio").value.length);
+$("saveBtn").onclick=async()=>{
+  const link=$("link").value.trim();
+  if(link&&!safeLink(link)){alert("Link must start with http:// or https://");return;}
+  const avatar=$("avatarCustom").value.trim()||selAvatar;
+  try{
+    await ToolsAuth.api("saveProfile",{data:{bio:$("bio").value.trim(),avatar,color:safeColor(selColor),link}},"overlay");
+    $("editPanel").classList.remove("open");
+    await load();
+  }catch(e){alert(e.message);}
+};
+async function load(){
+  try{
+    profiles=await ToolsAuth.api("loadProfiles",{},"pill")||[];
+    $("status").textContent=profiles.length+" profile"+(profiles.length===1?"":"s");
+  }catch(e){$("status").textContent="Couldn't load profiles: "+e.message;}
+  render();
+}
+$("search").addEventListener("input",render);
+buildPickers();load();
+</script></body></html>

@@ -37,6 +37,10 @@ footer a{color:var(--accent)}
   <div class="grid" id="grid-arcade"></div>
   <h2 class="section-title">⛏️ Sandbox</h2>
   <div class="grid" id="grid-sandbox"></div>
+  <h2 class="section-title">🛠️ Developer tools</h2>
+  <div class="grid" id="grid-developer"></div>
+  <h2 class="section-title">🤝 Community</h2>
+  <div class="grid" id="grid-community"></div>
 </main>
 <footer><a href="https://github.com/coolpython53/tools">coolpython53/tools</a> on GitHub</footer>
 <script>
@@ -72,10 +76,32 @@ const KNOWN = {
   "Runner": {section:"arcade", icon:"🦊", color:"#fb923c", desc:"Endless Runner — jump, duck, double-jump, day/night."},
   "BubbleShooter": {section:"arcade", icon:"🫧", color:"#67e8f9", desc:"Bubble Shooter — bounce shots, pop clusters."},
   "TowerDefense": {section:"arcade", icon:"🏰", color:"#a78bfa", desc:"Tower Defense — 4 towers, 30 waves, bosses."},
+  "IDE": {section:"developer", icon:"💻", title:"IDE", desc:"HTML/CSS/JS with live preview"},
+  "Python": {section:"developer", icon:"🐍", title:"Python", desc:"Run real Python in browser"},
+  "WebBuilder": {section:"developer", icon:"🌐", title:"Website Builder", desc:"Blocks → export HTML"},
+  "JsonEditor": {section:"developer", icon:"🗂️", title:"JSON Editor", desc:"Tree + code, validate"},
+  "ApiTester": {section:"developer", icon:"📡", title:"API Tester", desc:"Send requests, copy curl"},
+  "GitHubExplorer": {section:"developer", icon:"🐙", title:"GitHub Explorer", desc:"Search repos & files"},
+  "Markdown": {section:"developer", icon:"📝", title:"Markdown", desc:"Edit with live preview"},
+  "SvgEditor": {section:"developer", icon:"🎨", title:"SVG Editor", desc:"Draw vector shapes"},
+  "PixelArt": {section:"developer", icon:"👾", title:"Pixel Art", desc:"Sprite studio, export PNG"},
+  "Algorithms": {section:"developer", icon:"📊", title:"Algorithms", desc:"Sorting & pathfinding"},
+  "Regex": {section:"developer", icon:"🔍", title:"Regex Tester", desc:"Test patterns live"},
+  "Sql": {section:"developer", icon:"🗄️", title:"SQL Playground", desc:"Real SQLite queries"},
+  "Diff": {section:"developer", icon:"🔀", title:"Diff Checker", desc:"Compare code side by side"},
+  "Readme": {section:"developer", icon:"📄", title:"README Generator", desc:"Make a GitHub README"},
+  "Terminal": {section:"developer", icon:"⌨️", title:"Terminal", desc:"Simulated shell"},
+  "Wiki": {section:"community", icon:"📚", title:"Wiki", desc:"Community pages"},
+  "Forum": {section:"community", icon:"💬", title:"Forum", desc:"Threads & replies"},
+  "Chatroom": {section:"community", icon:"🗨️", title:"Chatroom", desc:"Public live chat"},
+  "Guestbook": {section:"community", icon:"📖", title:"Guestbook", desc:"Sign the wall"},
+  "Polls": {section:"community", icon:"🗳️", title:"Polls", desc:"Vote & see results"},
+  "Profiles": {section:"community", icon:"👥", title:"Profiles", desc:"User directory"},
+  "Showcase": {section:"community", icon:"🌟", title:"Showcase", desc:"Share your projects"},
   "Sandbox": {section:"sandbox", icon:"⛏️", color:"#4ade80", desc:"2D Sandbox — mine, build, craft, survive the night. World saves to your Sheet."}
 };
 const COLORS = ["#7dd3fc","#f0abfc","#fda4af","#fcd34d","#86efac","#a5b4fc","#fdba74"];
-const grids = {productivity:document.getElementById("grid-productivity"), arcade:document.getElementById("grid-arcade"), sandbox:document.getElementById("grid-sandbox")};
+const grids = {productivity:document.getElementById("grid-productivity"), arcade:document.getElementById("grid-arcade"), sandbox:document.getElementById("grid-sandbox"), developer:document.getElementById("grid-developer"), community:document.getElementById("grid-community")};
 const statusEl = document.getElementById("status");
 let tools = [];
 function render(filter=""){
@@ -87,9 +113,11 @@ function render(filter=""){
       '<div class="name">'+t.name+'</div>' +
       '<div class="path">/'+t.name+'/</div>' +
       '<div class="desc">'+t.desc+'</div></a>';
-  grids.productivity.innerHTML = shown.filter(t=>t.section!=="arcade"&&t.section!=="sandbox").map(card).join("");
+  grids.productivity.innerHTML = shown.filter(t=>!["arcade","sandbox","developer","community"].includes(t.section)).map(card).join("");
   grids.arcade.innerHTML = shown.filter(t=>t.section==="arcade").map(card).join("");
   grids.sandbox.innerHTML = shown.filter(t=>t.section==="sandbox").map(card).join("");
+  grids.developer.innerHTML = shown.filter(t=>t.section==="developer").map(card).join("");
+  grids.community.innerHTML = shown.filter(t=>t.section==="community").map(card).join("");
   statusEl.textContent = shown.length ? "" : "No tools match.";
 }
 async function load(){

@@ -1,0 +1,142 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regex Tester · Tools</title><style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#2a1a3a,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:960px;margin:0 auto;padding:64px 20px}h1{font-size:2.4rem;margin:0 0 6px}.sub{color:#9aa4b2}a{color:#7dd3fc}
+.panel{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:18px;margin-bottom:16px}
+label{font-weight:700;display:block;margin:12px 0 6px}
+input,textarea,select{width:100%;padding:12px;border-radius:12px;border:1px solid #2e3648;background:#11141b;color:#fff;font:1rem ui-monospace,monospace;outline:none}
+input:focus,textarea:focus{border-color:#a78bfa}textarea{resize:vertical}
+.row{display:flex;gap:10px}.row>*{flex:1}.row .flags{flex:0 0 110px}
+.btn{padding:10px 16px;border-radius:999px;border:1px solid #2e3648;background:#232936;color:#eee;cursor:pointer;font-weight:700}
+.btn.primary{background:#a78bfa;color:#1e1033;border-color:#a78bfa}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{padding:7px 12px;border-radius:999px;background:#11141b;border:1px solid #2e3648;cursor:pointer;font-size:.9rem}
+.chip:hover{border-color:#a78bfa}
+#highlight{white-space:pre-wrap;word-break:break-word;background:#11141b;border:1px solid #2e3648;border-radius:12px;padding:14px;font:1rem/1.6 ui-monospace,monospace;min-height:70px}
+mark{background:#a78bfa;color:#1e1033;border-radius:3px;padding:0 2px}mark:nth-of-type(even){background:#38bdf8}
+#error{color:#f87171;font-weight:700;min-height:1.3em}
+table{width:100%;border-collapse:collapse;font-family:ui-monospace,monospace;font-size:.92rem}
+td,th{border-bottom:1px solid #2e3648;padding:8px;text-align:left;vertical-align:top}
+code{background:#11141b;padding:2px 7px;border-radius:6px}
+pre{background:#11141b;border-radius:12px;padding:14px;overflow:auto}
+.muted{color:#9aa4b2}
+</style></head><body><main>
+<p><a href="/tools/">← Tools</a></p><h1>🔍 Regex Tester</h1>
+<p class="sub">Test patterns live — matches, groups, replace, and a plain-English breakdown.</p>
+
+<section class="panel">
+<label>Common patterns</label>
+<div class="chips" id="library"></div>
+<div class="row">
+<div><label>Pattern</label><input id="pattern" value="\b(\w+)@(\w+)\.com\b" spellcheck="false"></div>
+<div class="flags"><label>Flags</label><input id="flags" value="g" spellcheck="false"></div>
+</div>
+<p id="error"></p>
+<label>Test string</label>
+<textarea id="text" rows="5">Contact jaspy@example.com or admin@tools.com — not an email: hello@world</textarea>
+<label>Highlighted matches · <span id="count"></span></label>
+<div id="highlight"></div>
+</section>
+
+<section class="panel">
+<h3 style="margin-top:0">Matches &amp; groups</h3>
+<div id="matches"><p class="muted">No matches.</p></div>
+<label>Replace with (use $1, $2… for groups)</label>
+<div class="row"><input id="replacement" value="$1 at $2"><button class="btn primary" id="doReplace" style="flex:0 0 auto">Replace</button></div>
+<pre id="replaceOut" class="muted">Replacement preview appears here.</pre>
+</section>
+
+<section class="panel">
+<h3 style="margin-top:0">What does this pattern mean?</h3>
+<div id="explain"></div>
+<label>JavaScript snippet</label>
+<pre id="snippet"></pre>
+<button class="btn" id="copy">📋 Copy snippet</button> <span id="copied" class="muted"></span>
+</section>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const LIBRARY=[
+ ["Email",String.raw`[\w.+-]+@[\w-]+\.[\w.]+`,"g","Mail me at jaspy@example.com please"],
+ ["URL",String.raw`https?:\/\/[^\s]+`,"g","Visit https://coolpython53.github.io/tools/ now"],
+ ["Date (YYYY-MM-DD)",String.raw`\b(\d{4})-(\d{2})-(\d{2})\b`,"g","Due 2026-12-25, started 2026-01-01"],
+ ["Phone",String.raw`\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}`,"g","Call (555) 123-4567 or 555.987.6543"],
+ ["Hex color",String.raw`#[0-9a-fA-F]{6}\b`,"g","Colors: #38bdf8, #a78bfa, not #xyz"],
+ ["IP address",String.raw`\b(?:\d{1,3}\.){3}\d{1,3}\b`,"g","Server 192.168.1.1 and 10.0.0.255"],
+ ["Hashtag",String.raw`#\w+`,"g","Love #coding and #regex today"],
+ ["Number",String.raw`-?\d+(?:\.\d+)?`,"g","Pi is 3.14, temp -5, count 42"],
+ ["Capitalized word",String.raw`\b[A-Z][a-z]+\b`,"g","Jaspy built Tools in December"],
+ ["Duplicate word",String.raw`\b(\w+)\s+\1\b`,"gi","the the quick brown fox fox"],
+];
+$("library").innerHTML=LIBRARY.map((l,i)=>`<button class="chip" data-i="${i}">${l[0]}</button>`).join("");
+document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+ const[,p,f,t]=LIBRARY[+c.dataset.i];$("pattern").value=p;$("flags").value=f;$("text").value=t;update();});
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function getRegex(){
+ let flags=$("flags").value.replace(/[^dgimsuvy]/g,"");
+ if(!flags.includes("g"))flags+="g";
+ return new RegExp($("pattern").value,flags);
+}
+function update(){
+ const text=$("text").value;
+ let re;
+ try{re=getRegex();$("error").textContent="";}
+ catch(e){$("error").textContent="⚠ "+e.message;$("highlight").textContent=text;$("count").textContent="";return;}
+ const matches=[...text.matchAll(re)].filter(m=>m[0].length>0||true);
+ let html="",last=0,shown=0;
+ for(const m of matches){
+  if(m.index<last)continue;
+  html+=esc(text.slice(last,m.index))+"<mark>"+esc(m[0]||"∅")+"</mark>";
+  last=m.index+m[0].length;shown++;
+  if(m[0]==="")last++;
+ }
+ html+=esc(text.slice(last));
+ $("highlight").innerHTML=html||"<span class='muted'>(empty)</span>";
+ $("count").textContent=matches.length+" match"+(matches.length===1?"":"es");
+ if(!matches.length){$("matches").innerHTML="<p class='muted'>No matches.</p>";}
+ else{
+  $("matches").innerHTML="<table><tr><th>#</th><th>Match</th><th>Index</th><th>Groups</th></tr>"+
+   matches.slice(0,50).map((m,i)=>{
+    const groups=m.slice(1).map((g,j)=>`$${j+1}=<code>${esc(g??"—")}</code>`).join(" ");
+    const named=m.groups?Object.entries(m.groups).map(([k,v])=>`${k}=<code>${esc(v??"—")}</code>`).join(" "):"";
+    return `<tr><td>${i+1}</td><td><code>${esc(m[0])}</code></td><td>${m.index}</td><td>${groups} ${named}</td></tr>`;
+   }).join("")+"</table>"+(matches.length>50?"<p class='muted'>Showing first 50.</p>":"");
+ }
+ explain($("pattern").value);
+ $("snippet").textContent=
+`const re = /${$("pattern").value.replace(/\//g,"\\/")}/${$("flags").value};
+const matches = [...text.matchAll(re)];
+for (const m of matches) console.log(m[0], "at", m.index, m.slice(1));`;
+ try{localStorage.setItem("tools-regex",JSON.stringify({p:$("pattern").value,f:$("flags").value,t:text}));}catch(e){}
+}
+const TOKEN_HELP=[
+ [/^\\b/,"word boundary"],[/^\\d/,"a digit 0-9"],[/^\\w/,"a word character (letter/digit/_)"],[/^\\s/,"whitespace"],
+ [/^\\D/,"a non-digit"],[/^\\W/,"a non-word character"],[/^\\S/,"non-whitespace"],[/^\\\./,"a literal dot"],
+ [/^\\(.)/,"escaped character"],[/^\^/,"start of string/line"],[/^\$/,"end of string/line"],[/^\./,"any character"],
+ [/^\*/,"zero or more of the previous"],[/^\+/,"one or more of the previous"],[/^\?/,"zero or one (optional)"],
+ [/^\{(\d+),(\d*)\}/,"repeat previous between $1 and $2 times"],[/^\{(\d+)\}/,"repeat previous exactly $1 times"],
+ [/^\(\?:/,"non-capturing group start"],[/^\(\?<(\w+)>/,"named capturing group '$1'"],[/^\(/,"capturing group start"],
+ [/^\)/,"group end"],[/^\|/,"OR — either side"],[/^\[([^\]]+)\]/,"one character from the set [$1]"],
+ [/^\\(\d)/,"backreference to group $1"],
+];
+function explain(p){
+ const out=[];let i=0;
+ while(i<p.length){
+  let hit=false;
+  for(const[re,desc]of TOKEN_HELP){const m=p.slice(i).match(re);
+   if(m){out.push(`<code>${esc(m[0])}</code> — ${desc.replace(/\$(\d)/g,(_,n)=>m[+n]??"")}`);i+=m[0].length;hit=true;break;}}
+  if(!hit){out.push(`<code>${esc(p[i])}</code> — literal "${esc(p[i])}"`);i++;}
+ }
+ $("explain").innerHTML=out.length?"<ul>"+out.map(o=>"<li>"+o+"</li>").join("")+"</ul>":"<p class='muted'>Empty pattern.</p>";
+}
+$("doReplace").onclick=()=>{
+ try{$("replaceOut").textContent=$("text").value.replace(getRegex(),$("replacement").value);}
+ catch(e){$("replaceOut").textContent="⚠ "+e.message;}};
+$("copy").onclick=async()=>{
+ try{await navigator.clipboard.writeText($("snippet").textContent);$("copied").textContent="Copied ✅";}
+ catch(e){$("copied").textContent="Copy failed — select it manually.";}};
+["pattern","flags","text"].forEach(id=>$(id).addEventListener("input",update));
+try{const saved=JSON.parse(localStorage.getItem("tools-regex")||"null");
+ if(saved){$("pattern").value=saved.p;$("flags").value=saved.f;$("text").value=saved.t;}}catch(e){}
+update();
+</script></body></html>

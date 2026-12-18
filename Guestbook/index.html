@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guestbook · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#3a2a12,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:1000px;margin:0 auto;padding:64px 20px 60px}
+h1{font-size:2.4rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 20px}a{color:#7dd3fc}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.pill{background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:9px 18px;font-weight:800}
+#banner{display:none;background:#3a2410;border:1px solid #92600f;color:#fcd9a0;border-radius:12px;padding:12px 16px;margin-bottom:16px;line-height:1.5}
+#banner button{margin-left:10px;padding:5px 12px;border-radius:999px;border:1px solid #92600f;background:#232936;color:#fcd9a0;cursor:pointer;font-weight:700}
+.panel{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:20px;margin-bottom:22px}
+.panel h2{margin:0 0 4px;font-size:1.3rem}
+.panel .hint{color:#9aa4b2;margin:0 0 16px;font-size:.92rem}
+.emojis{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.emojis button{font-size:1.35rem;padding:6px 9px;border-radius:12px;border:1px solid transparent;background:#11141b;cursor:pointer}
+.emojis button.sel{border-color:#fbbf24;background:#2a2110}
+#customEmoji{width:64px;padding:9px;border-radius:12px;border:1px solid #2e3648;background:#11141b;color:#fff;font:inherit;text-align:center}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+#title{flex:1;min-width:200px;padding:12px 14px;border-radius:12px;border:1px solid #2e3648;background:#11141b;color:#fff;font:inherit;outline:none}
+#message{width:100%;height:96px;resize:vertical;padding:12px 14px;border-radius:12px;border:1px solid #2e3648;background:#11141b;color:#fff;font:inherit;line-height:1.55;outline:none;margin-top:10px}
+#title:focus,#message:focus{border-color:#fbbf24}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;color:#7c8798;font-size:.85rem}
+#sign{padding:12px 26px;border-radius:999px;border:0;background:#fbbf24;color:#2a1800;font-weight:800;cursor:pointer}
+#sign:disabled{opacity:.45;cursor:not-allowed}
+#count.warn{color:#f87171;font-weight:700}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+#search{flex:1;min-width:200px;padding:12px 16px;border-radius:999px;border:1px solid #2e3648;background:#1a1e27;color:#fff;font:inherit;outline:none}
+#search:focus{border-color:#fbbf24}
+.toolbar button{padding:12px 18px;border-radius:999px;border:1px solid #2e3648;background:#232936;color:#eee;cursor:pointer;font-weight:700}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.card{background:linear-gradient(160deg,#232936,#1a1e27);border:1px solid #2e3648;border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:8px}
+.card .big{font-size:2rem;line-height:1}
+.card h3{margin:0;font-size:1.12rem;word-break:break-word}
+.card .body{white-space:pre-wrap;word-break:break-word;line-height:1.55;color:#dbe2ec;flex:1}
+.card .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid #2e3648;padding-top:12px}
+.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#0b0f14;flex:0 0 32px}
+.who{font-weight:800}
+.badge{font-size:.65rem;font-weight:800;padding:2px 8px;border-radius:999px}
+.badge.admin{background:#f59e0b;color:#2a1800}.badge.pro{background:#7c3aed;color:#fff}
+.when{color:#7c8798;font-size:.8rem;margin-left:auto}
+.del{background:none;border:0;color:#5b6678;cursor:pointer;padding:4px 6px;border-radius:6px}
+.del:hover{color:#f87171;background:#232936}
+.empty{color:#9aa4b2;text-align:center;padding:56px 20px;line-height:1.6;grid-column:1/-1}
+</style></head>
+<body><main>
+<p style="margin:0 0 8px"><a href="/tools/">← Tools</a></p>
+<h1>📖 Guestbook</h1>
+<p class="sub">Leave your mark on Tools. Sign in, pick an emoji, say something nice (or funny).</p>
+<div class="stats">
+  <span class="pill">✍️ <span id="statCount">–</span> entries</span>
+  <span class="pill">👥 <span id="statPeople">–</span> signers</span>
+  <span class="pill">🕐 Latest: <span id="statLatest">–</span></span>
+</div>
+<div id="banner"></div>
+
+<section class="panel">
+  <h2>Sign the guestbook</h2>
+  <p class="hint" id="who">Sign in (top-left) to sign — reading is public.</p>
+  <div class="emojis" id="emojis"></div>
+  <div class="row">
+    <input id="title" maxlength="80" placeholder="Title (optional) — e.g. “First!” or “Love the arcade”" autocomplete="off">
+  </div>
+  <textarea id="message" maxlength="1000" placeholder="Your message…"></textarea>
+  <div class="foot">
+    <span id="count">0 / 1000</span>
+    <button id="sign">✍️ Sign guestbook</button>
+  </div>
+</section>
+
+<div class="toolbar">
+  <input id="search" type="search" placeholder="Search entries, names…" autocomplete="off">
+  <button id="sortBtn">Newest first ↓</button>
+</div>
+<div class="wall" id="wall"><div class="empty">Loading entries…</div></div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const LIMIT=1000;
+const EMOJI_CHOICES=["👋","🎉","⭐","🔥","💖","😎","🚀","🎮","🐱","🌈","🍕","🏆","💡","🎵","🌟","🦄"];
+let entries=[], chosenEmoji="👋", newestFirst=true, loaded=false;
+
+function me(){ return window.ToolsAuth ? ToolsAuth.user() : null; }
+function colorFor(seed){
+  let h=0; const s=String(seed||"?");
+  for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0;
+  return "hsl("+(h%360)+",75%,68%)";
+}
+function when(v){ const t=typeof v==="number"?v:Date.parse(v); return isNaN(t)?0:t; }
+function fmtDate(t){
+  if(!t) return "";
+  const d=new Date(t), now=new Date();
+  if(d.toDateString()===now.toDateString())
+    return "Today "+d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+  return d.toLocaleDateString([],{month:"short",day:"numeric",year:d.getFullYear()!==now.getFullYear()?"numeric":undefined});
+}
+/* Entry title is stored as "emoji title" — split the leading emoji back out. */
+function splitTitle(title){
+  const t=String(title||"").trim();
+  const m=t.match(/^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*(.*)$/u);
+  if(m) return {emoji:m[1], title:m[2]};
+  return {emoji:"📖", title:t};
+}
+
+function renderEmojis(){
+  const box=$("emojis"); box.innerHTML="";
+  EMOJI_CHOICES.forEach(e=>{
+    const b=document.createElement("button"); b.type="button"; b.textContent=e;
+    if(e===chosenEmoji) b.className="sel";
+    b.onclick=()=>{ chosenEmoji=e; $("customEmoji").value=""; renderEmojis(); };
+    box.appendChild(b);
+  });
+  const custom=document.createElement("input");
+  custom.id="customEmoji"; custom.maxLength=4; custom.placeholder="＋";
+  custom.title="Or type your own emoji";
+  custom.oninput=()=>{
+    const v=custom.value.trim();
+    if(v){ chosenEmoji=v; box.querySelectorAll("button").forEach(b=>b.classList.remove("sel")); }
+  };
+  box.appendChild(custom);
+}
+
+function renderStats(){
+  $("statCount").textContent=entries.length;
+  $("statPeople").textContent=new Set(entries.map(e=>e.authorEmail||e.author)).size;
+  const latest=entries.reduce((a,e)=>Math.max(a,when(e.created)),0);
+  $("statLatest").textContent=latest?fmtDate(latest):"–";
+}
+function render(){
+  renderStats();
+  const q=$("search").value.trim().toLowerCase();
+  let shown=entries.filter(e=>!q||
+    (e.title||"").toLowerCase().includes(q)||
+    (e.body||"").toLowerCase().includes(q)||
+    (e.author||"").toLowerCase().includes(q));
+  if(!newestFirst) shown=shown.slice().reverse();
+  const wall=$("wall"); wall.innerHTML="";
+  if(!shown.length){
+    const d=document.createElement("div"); d.className="empty";
+    d.textContent=entries.length?"No entries match your search.":"No entries yet — be the first to sign! ✍️";
+    wall.appendChild(d); return;
+  }
+  const user=me();
+  shown.forEach(e=>{
+    const parts=splitTitle(e.title);
+    const card=document.createElement("article"); card.className="card";
+    const big=document.createElement("div"); big.className="big"; big.textContent=parts.emoji;
+    card.appendChild(big);
+    if(parts.title){
+      const h=document.createElement("h3"); h.textContent=parts.title; card.appendChild(h);
+    }
+    const body=document.createElement("div"); body.className="body"; body.textContent=e.body||"";
+    card.appendChild(body);
+    const meta=document.createElement("div"); meta.className="meta";
+    const av=document.createElement("div"); av.className="avatar";
+    av.style.background=colorFor(e.authorEmail||e.author);
+    av.textContent=(e.author||"?").trim().charAt(0).toUpperCase()||"?";
+    const who=document.createElement("span"); who.className="who"; who.textContent=e.author||"Anonymous";
+    meta.append(av,who);
+    if(e.role==="admin"){ const b=document.createElement("span"); b.className="badge admin"; b.textContent="👑 ADMIN"; meta.appendChild(b); }
+    else if(e.pro){ const b=document.createElement("span"); b.className="badge pro"; b.textContent="⭐ PRO"; meta.appendChild(b); }
+    const whenEl=document.createElement("span"); whenEl.className="when";
+    const t=when(e.created);
+    whenEl.textContent=fmtDate(t); whenEl.title=t?new Date(t).toLocaleString():"";
+    meta.appendChild(whenEl);
+    if(user&&(user.role==="admin"||user.email===e.authorEmail)){
+      const del=document.createElement("button"); del.className="del"; del.textContent="🗑";
+      del.title="Delete entry";
+      del.onclick=async()=>{
+        if(!confirm("Delete this guestbook entry?")) return;
+        try{
+          await ToolsAuth.api("communityDelete",{kind:"guestbook",id:e.id,authorEmail:e.authorEmail},"overlay");
+          await refresh();
+        }catch(err){ alert("Couldn't delete: "+err.message); }
+      };
+      meta.appendChild(del);
+    }
+    card.appendChild(meta);
+    wall.appendChild(card);
+  });
+}
+
+function showBanner(msg){
+  const b=$("banner"); b.innerHTML="";
+  b.appendChild(document.createTextNode(msg));
+  const retry=document.createElement("button"); retry.textContent="Retry";
+  retry.onclick=()=>{ b.style.display="none"; refresh(); };
+  b.appendChild(retry);
+  b.style.display="block";
+}
+async function refresh(){
+  try{
+    const items=await ToolsAuth.api("communityList",{kind:"guestbook",limit:200},"pill");
+    $("banner").style.display="none";
+    entries=Array.isArray(items)?items:[];
+    loaded=true; render();
+  }catch(e){
+    if(!loaded){
+      $("wall").innerHTML="";
+      const d=document.createElement("div"); d.className="empty";
+      d.textContent="Couldn't load the guestbook.";
+      $("wall").appendChild(d);
+    }
+    showBanner("⚠️ Guestbook backend unreachable ("+e.message+"). It may not be deployed yet — entries will appear once it is.");
+  }
+}
+
+function updateForm(){
+  const user=me();
+  $("who").textContent=user
+    ? "Signing as "+(user.name||user.email)+(user.role==="admin"?" 👑":user.pro?" ⭐":"")+" — your name comes from your account."
+    : "Sign in (top-left) to sign — reading is public.";
+  $("sign").disabled=!user||!$("message").value.trim();
+  $("title").disabled=!user; $("message").disabled=!user;
+  const n=$("message").value.length;
+  $("count").textContent=n+" / "+LIMIT;
+  $("count").className=n>=LIMIT-80?"warn":"";
+}
+$("message").addEventListener("input",updateForm);
+$("sign").onclick=async()=>{
+  const body=$("message").value.trim();
+  if(!body||!me()) return;
+  const title=(chosenEmoji+" "+$("title").value.trim()).trim();
+  try{
+    await ToolsAuth.api("communityPost",{kind:"guestbook",data:{title:title,body:body.slice(0,LIMIT)}},"overlay");
+    $("title").value=""; $("message").value="";
+    updateForm(); await refresh();
+    window.scrollTo({top:document.body.scrollHeight,behavior:"smooth"});
+  }catch(e){ alert("Couldn't sign: "+e.message); }
+};
+$("search").addEventListener("input",render);
+$("sortBtn").onclick=()=>{
+  newestFirst=!newestFirst;
+  $("sortBtn").textContent=newestFirst?"Newest first ↓":"Oldest first ↑";
+  render();
+};
+
+renderEmojis();
+updateForm();
+refresh();
+</script></body></html>

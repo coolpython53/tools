@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>README Generator · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(900px 500px at 50% -10%,#1d2a44,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:1240px;margin:0 auto;padding:56px 20px 64px}
+a{color:#7dd3fc;text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:2.3rem;margin:8px 0 6px}.sub{color:#9aa4b2;margin:0 0 20px;max-width:760px;line-height:1.5}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 18px}
+.toolbar .lbl{color:#9aa4b2;font-size:.9rem;margin-right:2px}
+button{font:inherit;cursor:pointer}
+.btn{padding:10px 16px;border:1px solid #2e3648;border-radius:12px;background:#1a1e27;color:#f2f4f8;font-weight:700}
+.btn:hover{border-color:#4b5872}
+.btn.primary{background:#22c55e;border-color:#22c55e;color:#04150a}
+.btn.primary:hover{background:#4ade80}
+.btn.danger{color:#f87171}
+.btn[aria-pressed="true"]{background:#2b3a55;border-color:#7dd3fc;color:#fff}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.card{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:20px}
+.card h2{margin:0 0 4px;font-size:1.1rem}
+.card .hint{color:#9aa4b2;font-size:.88rem;margin:0 0 16px;line-height:1.45}
+label{display:block;font-weight:700;font-size:.9rem;margin:16px 0 6px}
+label:first-of-type{margin-top:0}
+label .opt{color:#9aa4b2;font-weight:400}
+input[type=text],input[type=url],textarea,select{width:100%;padding:11px 13px;border-radius:11px;border:1px solid #2e3648;background:#12151d;color:#fff;font:inherit;font-size:.95rem;outline:none}
+textarea{resize:vertical;line-height:1.45}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88rem}
+input:focus,textarea:focus,select:focus{border-color:#86efac}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row label{margin-top:16px}
+.check{display:flex;gap:10px;align-items:center;font-weight:700;font-size:.9rem;margin:18px 0 6px;cursor:pointer}
+.check input{width:19px;height:19px;accent-color:#22c55e;margin:0}
+.preview-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.seg{display:flex;gap:0;border:1px solid #2e3648;border-radius:12px;overflow:hidden}
+.seg button{padding:9px 16px;border:0;background:#12151d;color:#9aa4b2;font-weight:700}
+.seg button[aria-pressed="true"]{background:#2b3a55;color:#fff}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0}
+.stats{color:#9aa4b2;font-size:.86rem;margin:12px 0 0}
+#preview{margin-top:16px;border:1px solid #2e3648;border-radius:12px;background:#12151d;padding:22px 24px;overflow-wrap:break-word;line-height:1.6;min-height:420px}
+#preview h1{font-size:1.9rem;margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid #2e3648}
+#preview h2{font-size:1.35rem;margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid #232a3a}
+#preview h3{font-size:1.12rem;margin:20px 0 8px}
+#preview h4,#preview h5,#preview h6{margin:16px 0 6px}
+#preview p{margin:10px 0}
+#preview ul,#preview ol{margin:10px 0;padding-left:26px}
+#preview li{margin:4px 0}
+#preview blockquote{margin:12px 0;padding:4px 16px;border-left:4px solid #2e3648;color:#9aa4b2}
+#preview hr{border:0;border-top:1px solid #2e3648;margin:22px 0}
+#preview code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:#232a3a;padding:2px 6px;border-radius:6px}
+#preview pre{background:#0b0d12;border:1px solid #232a3a;border-radius:10px;padding:14px 16px;overflow-x:auto}
+#preview pre code{background:transparent;padding:0;font-size:.86rem;line-height:1.5}
+#preview img{max-width:100%;border-radius:10px}
+#preview .badge{display:inline-block;background:#2b3a55;border:1px solid #3d4c6b;color:#dbeafe;font-size:.78rem;font-weight:700;padding:2px 9px;border-radius:999px;margin:2px 2px 2px 0;vertical-align:middle}
+#raw{margin-top:16px;border:1px solid #2e3648;border-radius:12px;background:#0b0d12;padding:18px;overflow:auto;min-height:420px;white-space:pre-wrap;overflow-wrap:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.86rem;line-height:1.55}
+[hidden]{display:none!important}
+@media(max-width:900px){.grid{grid-template-columns:1fr}main{padding-top:44px}}
+@media(max-width:520px){.row{grid-template-columns:1fr}h1{font-size:1.9rem}#preview{padding:18px}}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>📄 README Generator</h1>
+<p class="sub">Fill in the form, watch your README render live, then copy or download the markdown. Everything is saved on this device as you type — nothing is uploaded.</p>
+
+<div class="toolbar" role="group" aria-label="Templates">
+  <span class="lbl">Start from a template:</span>
+  <button class="btn" type="button" data-template="app">🖥️ App</button>
+  <button class="btn" type="button" data-template="library">📚 Library</button>
+  <button class="btn" type="button" data-template="game">🎮 Game</button>
+  <button class="btn danger" type="button" id="clearBtn">Clear form</button>
+</div>
+
+<div class="grid">
+<section class="card" aria-label="README details">
+  <h2>Project details</h2>
+  <p class="hint">Leave anything blank and that section is simply left out of the README.</p>
+
+  <label for="f-name">Project name</label>
+  <input type="text" id="f-name" placeholder="My Awesome Project" autocomplete="off">
+
+  <label for="f-tagline">Tagline / description</label>
+  <textarea id="f-tagline" rows="3" placeholder="A short, punchy description of what this project does and why it exists."></textarea>
+
+  <label for="f-image">Screenshot / logo URL <span class="opt">(optional)</span></label>
+  <input type="url" id="f-image" placeholder="https://example.com/screenshot.png" autocomplete="off">
+
+  <label for="f-features">Features <span class="opt">(one per line)</span></label>
+  <textarea id="f-features" rows="5" placeholder="Fast and lightweight&#10;Works offline&#10;No account needed"></textarea>
+
+  <label for="f-install">Install command / steps</label>
+  <textarea id="f-install" class="mono" rows="4" placeholder="npm install my-project"></textarea>
+
+  <label for="f-usage">Usage <span class="opt">(shown as a code block)</span></label>
+  <textarea id="f-usage" class="mono" rows="5" placeholder="my-project --start"></textarea>
+
+  <div class="row">
+    <div>
+      <label for="f-usageLang">Usage language <span class="opt">(optional)</span></label>
+      <input type="text" id="f-usageLang" placeholder="bash, js, python…" autocomplete="off">
+    </div>
+    <div>
+      <label for="f-tech">Tech stack <span class="opt">(comma list → badges)</span></label>
+      <input type="text" id="f-tech" placeholder="JavaScript, Node.js, CSS" autocomplete="off">
+    </div>
+  </div>
+
+  <div class="row">
+    <div>
+      <label for="f-license">License</label>
+      <select id="f-license">
+        <option value="MIT">MIT</option>
+        <option value="Apache-2.0">Apache 2.0</option>
+        <option value="GPL-3.0">GPL 3.0</option>
+        <option value="None">None</option>
+        <option value="custom">Custom…</option>
+      </select>
+    </div>
+    <div>
+      <label for="f-author">Author / GitHub username</label>
+      <input type="text" id="f-author" placeholder="octocat" autocomplete="off">
+    </div>
+  </div>
+
+  <div id="licenseCustomWrap" hidden>
+    <label for="f-licenseCustom">Custom license text</label>
+    <textarea id="f-licenseCustom" rows="3" placeholder="All rights reserved. Ask before using this code."></textarea>
+  </div>
+
+  <label for="f-repo">Repo URL <span class="opt">(optional — adds star/issue badges for GitHub)</span></label>
+  <input type="url" id="f-repo" placeholder="https://github.com/you/your-project" autocomplete="off">
+
+  <label class="check" for="f-contribToggle"><input type="checkbox" id="f-contribToggle"> Include a Contributing section</label>
+  <div id="contribWrap" hidden>
+    <textarea id="f-contrib" rows="4" aria-label="Contributing text" placeholder="Contributions are welcome! Fork the repo, make your changes, and open a pull request."></textarea>
+  </div>
+
+  <label for="f-ack">Acknowledgements <span class="opt">(optional, one per line)</span></label>
+  <textarea id="f-ack" rows="3" placeholder="Thanks to everyone who tested early builds"></textarea>
+</section>
+
+<section class="card" aria-label="Preview">
+  <div class="preview-head">
+    <div>
+      <h2>Preview</h2>
+      <p class="hint" style="margin:0">Rendered the way GitHub would show it.</p>
+    </div>
+    <div class="seg" role="group" aria-label="Preview mode">
+      <button type="button" id="viewPreview" aria-pressed="true">Preview</button>
+      <button type="button" id="viewRaw" aria-pressed="false">Markdown</button>
+    </div>
+  </div>
+
+  <div id="preview"></div>
+  <pre id="raw" hidden></pre>
+
+  <div class="actions">
+    <button class="btn primary" type="button" id="copyBtn">📋 Copy markdown</button>
+    <button class="btn" type="button" id="downloadBtn">⬇️ Download README.md</button>
+  </div>
+  <p class="stats" id="stats"></p>
+</section>
+</div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+/* ---------- Pure helpers (also exercised by the Node test harness) ---------- */
+
+function escapeHtml(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+                  .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function safeUrl(url){
+  var u = String(url).trim();
+  if (/^(https?:|mailto:)/i.test(u)) return u;
+  if (/^[#\/]/.test(u) || /^\.{1,2}\//.test(u) || /^[A-Za-z0-9_\-.]+\//.test(u)) return u;
+  return null;
+}
+var BADGE_COLORS = {
+  "javascript":"F7DF1E","typescript":"3178C6","python":"3776AB","html":"E34F26","html5":"E34F26",
+  "css":"1572B6","css3":"1572B6","node.js":"339933","node":"339933","react":"61DAFB","vue":"4FC08D",
+  "angular":"DD0031","svelte":"FF3E00","rust":"000000","go":"00ADD8","golang":"00ADD8","java":"ED8B00",
+  "c":"A8B9CC","c++":"00599C","c#":"239120","php":"777BB4","ruby":"CC342D","swift":"F05138",
+  "kotlin":"7F52FF","lua":"2C2D72","scratch":"4D97FF","github":"181717","git":"F05032",
+  "docker":"2496ED","linux":"FCC624","windows":"0078D6","android":"3DDC84","ios":"000000",
+  "unity":"000000","godot":"478CBF","sqlite":"003B57","postgresql":"4169E1","mysql":"4479A1",
+  "mongodb":"47A248","firebase":"FFCA28","tailwind css":"06B6D4","tailwind":"06B6D4","vite":"646CFF",
+  "npm":"CB3837","wasm":"654FF0","webassembly":"654FF0","canvas":"E34F26","webgl":"990000"
+};
+function badgeMarkdown(label){
+  var color = BADGE_COLORS[label.trim().toLowerCase()] || "2b3a55";
+  var encoded = encodeURIComponent(label.trim().replace(/-/g,"--").replace(/_/g,"__").replace(/ /g,"_"));
+  return "![" + label.trim() + "](https://img.shields.io/badge/" + encoded + "-" + color + "?style=flat-square)";
+}
+function linesOf(text){
+  return String(text || "").split(/\r?\n/).map(function(l){return l.trim();}).filter(Boolean);
+}
+function codeBlock(text, lang){
+  var t = String(text || "").trim();
+  if (!t) return "";
+  if (t.indexOf("```") !== -1) return t;               /* user supplied their own fences */
+  var fence = "```";
+  while (t.indexOf(fence) !== -1) fence += "`";        /* never let content break out */
+  return fence + (lang || "") + "\n" + t + "\n" + fence;
+}
+var LICENSE_TEXT = {
+  "MIT": "This project is licensed under the [MIT License](https://opensource.org/licenses/MIT).",
+  "Apache-2.0": "This project is licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).",
+  "GPL-3.0": "This project is licensed under the [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0).",
+  "None": ""
+};
+function buildMarkdown(f){
+  var out = [];
+  var name = (f.name || "").trim() || "My Project";
+  out.push("# " + name);
+  var tech = String(f.tech || "").split(",").map(function(t){return t.trim();}).filter(Boolean);
+  var badges = tech.map(badgeMarkdown);
+  if (f.license && f.license !== "None" && f.license !== "custom")
+    badges.push("![License](https://img.shields.io/badge/License-" +
+      encodeURIComponent(f.license.replace(/-/g,"--")) + "-blue?style=flat-square)");
+  var repoMatch = String(f.repo || "").trim().match(/^https?:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i);
+  if (repoMatch){
+    badges.push("![GitHub stars](https://img.shields.io/github/stars/" + repoMatch[1] + "/" + repoMatch[2] + "?style=flat-square)");
+    badges.push("![GitHub issues](https://img.shields.io/github/issues/" + repoMatch[1] + "/" + repoMatch[2] + "?style=flat-square)");
+  }
+  if (badges.length) out.push(badges.join(" "));
+  if ((f.tagline || "").trim()) out.push(f.tagline.trim());
+  if ((f.image || "").trim() && safeUrl(f.image.trim()))
+    out.push("![" + name + " screenshot](" + f.image.trim() + ")");
+  var features = linesOf(f.features);
+  if (features.length)
+    out.push("## ✨ Features\n\n" + features.map(function(x){return "- " + x.replace(/^[-*]\s*/,"");}).join("\n"));
+  if ((f.install || "").trim())
+    out.push("## 📦 Installation\n\n" + codeBlock(f.install, "bash"));
+  if ((f.usage || "").trim())
+    out.push("## 🚀 Usage\n\n" + codeBlock(f.usage, (f.usageLang || "").trim().replace(/[^\w+#-]/g,"")));
+  if (tech.length)
+    out.push("## 🛠️ Built With\n\n" + tech.map(function(t){return "- " + t;}).join("\n"));
+  if (f.contribToggle && (f.contrib || "").trim())
+    out.push("## 🤝 Contributing\n\n" + f.contrib.trim());
+  var ack = linesOf(f.ack);
+  if (ack.length)
+    out.push("## 🙏 Acknowledgements\n\n" + ack.map(function(x){return "- " + x.replace(/^[-*]\s*/,"");}).join("\n"));
+  var licenseText = f.license === "custom" ? (f.licenseCustom || "").trim()
+                                             : (LICENSE_TEXT[f.license] || "");
+  if (licenseText) out.push("## 📄 License\n\n" + licenseText);
+  var author = (f.author || "").trim();
+  var footer = [];
+  if (author)
+    footer.push(/^[A-Za-z0-9-]+$/.test(author)
+      ? "Made by [@" + author + "](https://github.com/" + author + ")"
+      : "Made by " + author);
+  if ((f.repo || "").trim() && safeUrl(f.repo.trim()))
+    footer.push("[View on GitHub](" + f.repo.trim() + ")");
+  if (footer.length) out.push("---\n\n" + footer.join(" · "));
+  return out.join("\n\n") + "\n";
+}
+
+/* Small safe markdown renderer: HTML is escaped first, then a markdown
+   subset is applied. Only http(s)/mailto/relative URLs become links/images.
+   shields.io badge images render as local pills so the preview itself
+   loads no external assets (the user's screenshot URL excepted). */
+function inlineMd(s){
+  var stash = [];
+  function keep(html){ stash.push(html); return "\u0001" + (stash.length - 1) + "\u0002"; }
+  s = s.replace(/`([^`]+)`/g, function(_, code){ return keep("<code>" + code + "</code>"); });
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function(_, alt, url){
+    var u = safeUrl(url.replace(/&amp;/g,"&"));
+    if (!u) return alt;
+    if (/^https?:\/\/img\.shields\.io\//i.test(u))
+      return keep('<span class="badge">' + (alt || "badge") + "</span>");
+    return keep('<img src="' + escapeHtml(u) + '" alt="' + alt + '" loading="lazy">');
+  });
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function(_, text, url){
+    var u = safeUrl(url.replace(/&amp;/g,"&"));
+    if (!u) return text;
+    return keep('<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener noreferrer">' + text + "</a>");
+  });
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+       .replace(/__([^_]+)__/g, "<strong>$1</strong>")
+       .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
+       .replace(/(^|[^A-Za-z0-9])_([^_\n]+)_/g, "$1<em>$2</em>")
+       .replace(/~~([^~]+)~~/g, "<del>$1</del>");
+  return s.replace(/\u0001(\d+)\u0002/g, function(_, i){ return stash[+i]; });
+}
+function renderMarkdown(md){
+  var lines = escapeHtml(md).split(/\r?\n/);
+  var html = [], para = [], list = null, quote = [], inCode = false, code = [];
+  function flushPara(){ if (para.length){ html.push("<p>" + inlineMd(para.join("<br>")) + "</p>"); para = []; } }
+  function flushList(){ if (list){ html.push("<" + list.type + ">" +
+    list.items.map(function(i){return "<li>" + inlineMd(i) + "</li>";}).join("") +
+    "</" + list.type + ">"); list = null; } }
+  function flushQuote(){ if (quote.length){ html.push("<blockquote><p>" +
+    inlineMd(quote.join("<br>")) + "</p></blockquote>"); quote = []; } }
+  function flushAll(){ flushPara(); flushList(); flushQuote(); }
+  lines.forEach(function(line){
+    if (/^\s*```/.test(line)){
+      if (inCode){ html.push("<pre><code>" + code.join("\n") + "</code></pre>"); code = []; inCode = false; }
+      else { flushAll(); inCode = true; }
+      return;
+    }
+    if (inCode){ code.push(line); return; }
+    var m;
+    if (!line.trim()){ flushAll(); return; }
+    if ((m = line.match(/^(#{1,6})\s+(.*)$/))){
+      flushAll(); html.push("<h" + m[1].length + ">" + inlineMd(m[2]) + "</h" + m[1].length + ">"); return;
+    }
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)){ flushAll(); html.push("<hr>"); return; }
+    if ((m = line.match(/^\s*&gt;\s?(.*)$/))){ flushPara(); flushList(); quote.push(m[1]); return; }
+    if ((m = line.match(/^\s*[-*+]\s+(.*)$/))){
+      flushPara(); flushQuote();
+      if (!list || list.type !== "ul"){ flushList(); list = {type:"ul", items:[]}; }
+      list.items.push(m[1]); return;
+    }
+    if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))){
+      flushPara(); flushQuote();
+      if (!list || list.type !== "ol"){ flushList(); list = {type:"ol", items:[]}; }
+      list.items.push(m[1]); return;
+    }
+    flushList(); flushQuote(); para.push(line.trim());
+  });
+  if (inCode) html.push("<pre><code>" + code.join("\n") + "</code></pre>");
+  flushAll();
+  return html.join("\n");
+}
+
+var TEMPLATES = {
+  app: {
+    name:"My App", tagline:"A fast, friendly app that does one thing really well — right in your browser, no account needed.",
+    image:"", features:"Works offline after first load\nSaves automatically on your device\nKeyboard shortcuts for everything\nDark mode that respects your system setting",
+    install:"git clone https://github.com/you/my-app.git\ncd my-app\nnpm install\nnpm start",
+    usage:"Open http://localhost:3000 and start using it.\n# Press ? anywhere to see keyboard shortcuts", usageLang:"bash",
+    tech:"JavaScript, HTML, CSS", license:"MIT", licenseCustom:"", author:"", repo:"",
+    contribToggle:true, contrib:"Contributions are welcome! Fork the repo, create a branch, make your changes, and open a pull request. Please keep changes small and focused.",
+    ack:"Thanks to everyone who tested early builds and reported bugs"
+  },
+  library: {
+    name:"my-library", tagline:"A tiny, dependency-free library for doing a useful thing in JavaScript — in the browser and in Node.",
+    image:"", features:"Zero dependencies\nTypeScript types included\nTree-shakeable ES modules\nFully tested, 100% coverage of the public API",
+    install:"npm install my-library", usage:"import { doThing } from \"my-library\";\n\nconst result = doThing({ option: true });\nconsole.log(result);",
+    usageLang:"js", tech:"TypeScript, npm", license:"MIT", licenseCustom:"", author:"", repo:"",
+    contribToggle:true, contrib:"Bug reports and pull requests are welcome. Please add a test for any fix or new feature, and run `npm test` before submitting.",
+    ack:"Inspired by the many small, sharp tools in the JavaScript ecosystem"
+  },
+  game: {
+    name:"My Game", tagline:"A bite-size arcade game you can play in your browser. How long can you survive?",
+    image:"", features:"Keyboard, mouse, and touch controls\nHigh scores saved on your device\nRuns at a smooth 60fps\nNo downloads, no sign-up — just play",
+    install:"git clone https://github.com/you/my-game.git\ncd my-game\n# then open index.html in your browser", usage:"Arrow keys / WASD — move\nSpace — jump\nP — pause", usageLang:"",
+    tech:"JavaScript, HTML5, Canvas", license:"MIT", licenseCustom:"", author:"", repo:"",
+    contribToggle:false, contrib:"Found a bug or have a level idea? Open an issue — ideas and playtest feedback are very welcome!",
+    ack:"Playtesters who found every unfair jump before you had to"
+  }
+};
+
+/* ---------- Browser wiring ---------- */
+if (typeof document !== "undefined" && document.getElementById("f-name")){
+  var FIELDS = ["name","tagline","image","features","install","usage","usageLang","tech",
+                "license","licenseCustom","author","repo","contrib","ack"];
+  var KEY = "tools-readme-generator";
+  var view = "preview";
+  var els = {};
+  FIELDS.forEach(function(k){ els[k] = document.getElementById("f-" + k); });
+  els.contribToggle = document.getElementById("f-contribToggle");
+
+  function readForm(){
+    var f = {};
+    FIELDS.forEach(function(k){ f[k] = els[k].value; });
+    f.contribToggle = els.contribToggle.checked;
+    return f;
+  }
+  function writeForm(f){
+    FIELDS.forEach(function(k){ if (typeof f[k] === "string") els[k].value = f[k]; });
+    els.contribToggle.checked = !!f.contribToggle;
+  }
+  function update(){
+    var f = readForm();
+    document.getElementById("licenseCustomWrap").hidden = f.license !== "custom";
+    document.getElementById("contribWrap").hidden = !f.contribToggle;
+    var md = buildMarkdown(f);
+    document.getElementById("preview").innerHTML = renderMarkdown(md);
+    document.getElementById("raw").textContent = md;
+    document.getElementById("preview").hidden = view !== "preview";
+    document.getElementById("raw").hidden = view !== "raw";
+    document.getElementById("viewPreview").setAttribute("aria-pressed", view === "preview");
+    document.getElementById("viewRaw").setAttribute("aria-pressed", view === "raw");
+    var lineCount = md.replace(/\n$/,"").split("\n").length;
+    document.getElementById("stats").textContent =
+      md.length.toLocaleString() + " characters · " + lineCount.toLocaleString() +
+      " lines · saved on this device";
+    try { localStorage.setItem(KEY, JSON.stringify({form:f, view:view})); } catch(e){}
+    return md;
+  }
+  FIELDS.forEach(function(k){ els[k].addEventListener("input", update); });
+  els.license.addEventListener("change", update);
+  els.contribToggle.addEventListener("change", update);
+
+  document.querySelectorAll("[data-template]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var t = TEMPLATES[btn.getAttribute("data-template")];
+      var keep = readForm();               /* keep identity fields the user already typed */
+      writeForm(Object.assign({}, t, {
+        author: keep.author || t.author, repo: keep.repo || t.repo
+      }));
+      update();
+    });
+  });
+  document.getElementById("clearBtn").addEventListener("click", function(){
+    writeForm({name:"",tagline:"",image:"",features:"",install:"",usage:"",usageLang:"",
+      tech:"",license:"MIT",licenseCustom:"",author:"",repo:"",contrib:"",ack:"",contribToggle:false});
+    update();
+  });
+  document.getElementById("viewPreview").addEventListener("click", function(){ view = "preview"; update(); });
+  document.getElementById("viewRaw").addEventListener("click", function(){ view = "raw"; update(); });
+
+  var copyBtn = document.getElementById("copyBtn"), copyTimer;
+  copyBtn.addEventListener("click", function(){
+    var md = buildMarkdown(readForm());
+    function done(ok){
+      copyBtn.textContent = ok ? "✅ Copied!" : "⚠️ Copy failed — use Markdown view";
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(function(){ copyBtn.textContent = "📋 Copy markdown"; }, 2000);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(md).then(function(){ done(true); }, function(){ fallback(); });
+    else fallback();
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = md; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch(e){}
+      ta.remove(); done(ok);
+    }
+  });
+  document.getElementById("downloadBtn").addEventListener("click", function(){
+    var blob = new Blob([buildMarkdown(readForm())], {type:"text/markdown;charset=utf-8"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "README.md";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved && saved.form){ writeForm(saved.form); if (saved.view === "raw") view = "raw"; }
+    else writeForm(TEMPLATES.app);
+  } catch(e){ writeForm(TEMPLATES.app); }
+  update();
+}
+if (typeof module !== "undefined" && module.exports)
+  module.exports = {buildMarkdown:buildMarkdown, renderMarkdown:renderMarkdown,
+                    escapeHtml:escapeHtml, badgeMarkdown:badgeMarkdown, TEMPLATES:TEMPLATES};
+</script></body></html>

@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitHub Explorer · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(1000px 520px at 50% -10%,#1d2a44,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:1080px;margin:0 auto;padding:64px 20px 60px}
+h1{font-size:2.4rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 20px}a{color:#7dd3fc}
+.card{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:18px;margin-bottom:16px}
+.search{display:flex;gap:10px;flex-wrap:wrap}
+select,input{background:#11141b;border:1px solid #2e3648;color:#fff;border-radius:12px;padding:12px;font:inherit;outline:none}
+input{flex:1;min-width:220px}input:focus,select:focus{border-color:#a78bfa}
+button{padding:12px 18px;border-radius:12px;border:1px solid #2e3648;background:#232936;color:#eee;cursor:pointer;font-weight:700}
+button:hover{border-color:#a78bfa}
+#go{background:#a78bfa;border-color:#a78bfa;color:#1e1033}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chips button{padding:8px 14px;border-radius:999px;font-size:.9rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.repo{background:#11141b;border:1px solid #2e3648;border-radius:14px;padding:16px;cursor:pointer;text-align:left;width:100%}
+.repo:hover{border-color:#a78bfa}
+.repo h3{margin:0 0 6px;font-size:1.05rem;color:#c4b5fd;word-break:break-word}
+.repo p{color:#9aa4b2;margin:0 0 12px;line-height:1.45;font-size:.92rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{display:flex;gap:14px;flex-wrap:wrap;color:#cbd5e1;font-size:.88rem}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#a78bfa;margin-right:5px}
+.avatar{width:56px;height:56px;border-radius:50%;vertical-align:middle}
+.userrow{display:flex;gap:14px;align-items:center}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tabs button.active{background:#a78bfa;color:#1e1033;border-color:#a78bfa}
+.tree{display:grid;gap:4px}
+.tree button{text-align:left;padding:10px 14px;font-family:ui-monospace,monospace;font-size:.92rem;display:flex;gap:10px}
+.tree .sz{margin-left:auto;color:#9aa4b2}
+.crumbs{font-family:ui-monospace,monospace;margin-bottom:12px;word-break:break-all}
+.crumbs button{padding:4px 8px;border:0;background:transparent;color:#7dd3fc;font-family:inherit}
+pre{background:#0b0e14;border:1px solid #2e3648;border-radius:12px;padding:16px;overflow:auto;max-height:560px;font:13px/1.55 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word}
+.md{line-height:1.65;word-break:break-word}
+.md h1,.md h2,.md h3{margin:18px 0 8px}.md code{background:#232936;padding:2px 6px;border-radius:6px;font-family:ui-monospace,monospace}
+.md pre code{background:transparent;padding:0}
+.commit{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #2e3648;align-items:flex-start}
+.commit img{width:34px;height:34px;border-radius:50%}
+.commit .msg{flex:1}.commit small{color:#9aa4b2}
+.pills{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.pill{background:#11141b;border:1px solid #2e3648;border-radius:999px;padding:8px 16px;font-weight:700}
+.note{color:#9aa4b2;font-size:.9rem;line-height:1.55}
+.err{background:#2a1313;border:1px solid #7f1d1d;color:#fecaca;border-radius:12px;padding:14px 16px;line-height:1.55}
+.hidden{display:none}
+.topics{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.topic{background:#2e1065;color:#ddd6fe;border-radius:999px;padding:3px 10px;font-size:.8rem}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🐙 GitHub Explorer</h1>
+<p class="sub">Search repos and users, browse files, read READMEs — no login needed.</p>
+
+<div class="card">
+  <div class="search">
+    <select id="kind"><option value="repos">Repositories</option><option value="users">Users</option></select>
+    <input id="q" placeholder="Search… e.g. minecraft, language:python stars:&gt;1000, or user:coolpython53" autocomplete="off" spellcheck="false">
+    <select id="sort"><option value="">Best match</option><option value="stars">Most stars</option><option value="forks">Most forks</option><option value="updated">Recently updated</option></select>
+    <button id="go">Search</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <p class="note" id="rate">GitHub public API: 60 requests/hour per IP without login. <span id="rateLeft"></span></p>
+</div>
+
+<div id="status"></div>
+<div class="grid" id="results"></div>
+<div class="card hidden" id="detail"></div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LANG_COLORS={JavaScript:"#f1e05a",TypeScript:"#3178c6",Python:"#3572A5",HTML:"#e34c26",CSS:"#563d7c",
+ Java:"#b07219",C:"#555555","C++":"#f34b7d","C#":"#178600",Go:"#00ADD8",Rust:"#dea584",Ruby:"#701516",
+ PHP:"#4F5D95",Swift:"#F05138",Kotlin:"#A97BFF",Shell:"#89e051",Lua:"#000080",Dart:"#00B4AB",Vue:"#41b883"};
+let currentRepo=null, currentPath="";
+
+async function gh(path){
+  const res=await fetch("https://api.github.com"+path,{headers:{Accept:"application/vnd.github+json"}});
+  const left=res.headers.get("x-ratelimit-remaining");
+  if(left!==null) $("rateLeft").textContent="("+left+" left this hour)";
+  if(res.status===403||res.status===429)
+    throw new Error("GitHub rate limit hit (60/hour without login). Wait a bit and try again.");
+  if(res.status===404) throw new Error("Not found on GitHub.");
+  if(!res.ok) throw new Error("GitHub API error "+res.status);
+  return res.json();
+}
+function fmtNum(n){ return n>=1000?(n/1000).toFixed(n>=10000?0:1).replace(/\.0$/,"")+"k":String(n); }
+function timeAgo(iso){
+  const s=(Date.now()-new Date(iso))/1000;
+  if(s<3600) return Math.max(1,Math.round(s/60))+"m ago";
+  if(s<86400) return Math.round(s/3600)+"h ago";
+  if(s<86400*30) return Math.round(s/86400)+"d ago";
+  return new Date(iso).toLocaleDateString();
+}
+function setStatus(html){ $("status").innerHTML=html; }
+function loading(msg){ setStatus('<div class="card">⏳ '+esc(msg)+'</div>'); }
+function showError(e){ setStatus('<div class="err">⚠ '+esc(e.message||e)+'</div>'); }
+
+const CHIPS=["coolpython53","minecraft","tetris","language:javascript stars:>5000","topic:game","project sekai"];
+CHIPS.forEach(c=>{
+  const b=document.createElement("button"); b.textContent=c;
+  b.onclick=()=>{ $("q").value=c; $("kind").value="repos"; search(); };
+  $("chips").appendChild(b);
+});
+
+async function search(){
+  const q=$("q").value.trim(); if(!q) return;
+  localStorage.setItem("tools-gh-last",q);
+  $("detail").classList.add("hidden"); $("results").innerHTML="";
+  loading("Searching GitHub…");
+  try{
+    if($("kind").value==="users"){
+      const data=await gh("/search/users?q="+encodeURIComponent(q)+"&per_page=24");
+      setStatus('<p class="note">'+data.total_count.toLocaleString()+' users found</p>');
+      $("results").innerHTML=data.items.map(u=>
+        '<button class="repo" data-user="'+esc(u.login)+'"><div class="userrow">'+
+        '<img class="avatar" src="'+esc(u.avatar_url)+'" alt="">'+
+        '<div><h3>'+esc(u.login)+'</h3><div class="meta"><span>'+esc(u.type)+'</span></div></div></div></button>').join("");
+      $("results").querySelectorAll("[data-user]").forEach(b=>b.onclick=()=>showUser(b.dataset.user));
+    }else{
+      const sort=$("sort").value;
+      const data=await gh("/search/repositories?q="+encodeURIComponent(q)+"&per_page=24"+(sort?"&sort="+sort+"&order=desc":""));
+      setStatus('<p class="note">'+data.total_count.toLocaleString()+' repositories found</p>');
+      renderRepos(data.items);
+    }
+  }catch(e){ showError(e); }
+}
+function renderRepos(items){
+  $("results").innerHTML=items.map(r=>
+    '<button class="repo" data-repo="'+esc(r.full_name)+'">'+
+    '<h3>'+esc(r.full_name)+'</h3>'+
+    '<p>'+esc(r.description||"No description")+'</p>'+
+    '<div class="meta">'+
+      (r.language?'<span><span class="dot" style="background:'+(LANG_COLORS[r.language]||"#a78bfa")+'"></span>'+esc(r.language)+'</span>':"")+
+      '<span>⭐ '+fmtNum(r.stargazers_count)+'</span><span>🍴 '+fmtNum(r.forks_count)+'</span>'+
+      '<span>🕐 '+timeAgo(r.updated_at)+'</span>'+
+    '</div>'+
+    (r.topics&&r.topics.length?'<div class="topics">'+r.topics.slice(0,5).map(t=>'<span class="topic">'+esc(t)+'</span>').join("")+'</div>':"")+
+    '</button>').join("")||'<p class="note">No results.</p>';
+  $("results").querySelectorAll("[data-repo]").forEach(b=>b.onclick=()=>showRepo(b.dataset.repo));
+}
+$("go").onclick=search;
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter")search();});
+
+async function showUser(login){
+  loading("Loading "+login+"…"); $("results").innerHTML="";
+  try{
+    const [u,repos]=await Promise.all([
+      gh("/users/"+encodeURIComponent(login)),
+      gh("/users/"+encodeURIComponent(login)+"/repos?per_page=30&sort=updated")
+    ]);
+    setStatus("");
+    $("detail").classList.remove("hidden");
+    $("detail").innerHTML=
+      '<div class="userrow"><img class="avatar" src="'+esc(u.avatar_url)+'" alt="">'+
+      '<div><h2 style="margin:0">'+esc(u.name||u.login)+'</h2><div class="note">@'+esc(u.login)+
+      (u.bio?" · "+esc(u.bio):"")+'</div></div></div>'+
+      '<div class="pills"><span class="pill">📦 '+u.public_repos+' repos</span>'+
+      '<span class="pill">👥 '+fmtNum(u.followers)+' followers</span>'+
+      '<span class="pill">➕ '+fmtNum(u.following)+' following</span>'+
+      (u.location?'<span class="pill">📍 '+esc(u.location)+'</span>':"")+
+      '<a class="pill" href="'+esc(u.html_url)+'" target="_blank" rel="noopener">Open on GitHub ↗</a></div>'+
+      '<h3>Repositories</h3><div class="grid" id="userRepos"></div>';
+    const grid=$("userRepos");
+    grid.innerHTML=repos.map(r=>
+      '<button class="repo" data-repo="'+esc(r.full_name)+'"><h3>'+esc(r.name)+'</h3>'+
+      '<p>'+esc(r.description||"No description")+'</p>'+
+      '<div class="meta">'+(r.language?'<span><span class="dot" style="background:'+(LANG_COLORS[r.language]||"#a78bfa")+'"></span>'+esc(r.language)+'</span>':"")+
+      '<span>⭐ '+fmtNum(r.stargazers_count)+'</span><span>🍴 '+fmtNum(r.forks_count)+'</span></div></button>').join("");
+    grid.querySelectorAll("[data-repo]").forEach(b=>b.onclick=()=>showRepo(b.dataset.repo));
+    $("detail").scrollIntoView({behavior:"smooth"});
+  }catch(e){ showError(e); }
+}
+
+async function showRepo(full){
+  loading("Loading "+full+"…");
+  try{
+    const r=await gh("/repos/"+full.split("/").map(encodeURIComponent).join("/"));
+    currentRepo=r; currentPath="";
+    setStatus("");
+    $("detail").classList.remove("hidden");
+    $("detail").innerHTML=
+      '<h2 style="margin:0 0 6px">'+esc(r.full_name)+'</h2>'+
+      '<p class="note" style="font-size:1rem">'+esc(r.description||"No description")+'</p>'+
+      '<div class="pills">'+
+      '<span class="pill">⭐ '+r.stargazers_count.toLocaleString()+'</span>'+
+      '<span class="pill">🍴 '+r.forks_count.toLocaleString()+'</span>'+
+      '<span class="pill">👀 '+r.watchers_count.toLocaleString()+'</span>'+
+      '<span class="pill">🐛 '+r.open_issues_count+' issues</span>'+
+      (r.language?'<span class="pill"><span class="dot" style="background:'+(LANG_COLORS[r.language]||"#a78bfa")+'"></span>'+esc(r.language)+'</span>':"")+
+      '<span class="pill">🌿 '+esc(r.default_branch)+'</span>'+
+      (r.license?'<span class="pill">⚖ '+esc(r.license.spdx_id||r.license.name)+'</span>':"")+
+      '<a class="pill" href="'+esc(r.html_url)+'" target="_blank" rel="noopener">Open on GitHub ↗</a></div>'+
+      (r.topics&&r.topics.length?'<div class="topics">'+r.topics.map(t=>'<span class="topic">'+esc(t)+'</span>').join("")+'</div>':"")+
+      '<div class="tabs">'+
+      '<button data-dtab="readme" class="active">📖 README</button>'+
+      '<button data-dtab="files">📁 Files</button>'+
+      '<button data-dtab="commits">🕐 Commits</button></div>'+
+      '<div id="dtab-body">⏳ Loading…</div>';
+    $("detail").querySelectorAll("[data-dtab]").forEach(b=>{
+      b.onclick=()=>{
+        $("detail").querySelectorAll("[data-dtab]").forEach(x=>x.classList.toggle("active",x===b));
+        if(b.dataset.dtab==="readme") loadReadme();
+        if(b.dataset.dtab==="files") loadFiles("");
+        if(b.dataset.dtab==="commits") loadCommits();
+      };
+    });
+    $("detail").scrollIntoView({behavior:"smooth"});
+    loadReadme();
+  }catch(e){ showError(e); }
+}
+
+/* tiny markdown renderer (headings, bold/italic, code, links, images, lists, quotes) */
+function md(src,repo,branch){
+  let html=esc(src);
+  html=html.replace(/```(\w*)\n([\s\S]*?)```/g,(m,l,c)=>"<pre><code>"+c+"</code></pre>");
+  html=html.replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g,(m,alt,src)=>{
+    let url=src;
+    if(!/^https?:/.test(url)) url="https://raw.githubusercontent.com/"+repo+"/"+branch+"/"+url.replace(/^\.\//,"");
+    return '<img alt="'+alt+'" src="'+url+'" style="max-width:100%;border-radius:10px">';
+  });
+  html=html.replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g,(m,t,href)=>{
+    let url=href;
+    if(!/^https?:|^#|^mailto:/.test(url)) url="https://github.com/"+repo+"/blob/"+branch+"/"+url.replace(/^\.\//,"");
+    return '<a href="'+url+'" target="_blank" rel="noopener">'+t+"</a>";
+  });
+  html=html.replace(/^#{6}\s+(.*)$/gm,"<h4>$1</h4>").replace(/^#{3}\s+(.*)$/gm,"<h3>$1</h3>")
+           .replace(/^#{2}\s+(.*)$/gm,"<h2>$1</h2>").replace(/^#\s+(.*)$/gm,"<h1>$1</h1>");
+  html=html.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>");
+  html=html.replace(/`([^`\n]+)`/g,"<code>$1</code>");
+  html=html.replace(/^&gt;\s?(.*)$/gm,"<blockquote>$1</blockquote>");
+  html=html.replace(/^\s*[-*]\s+(.*)$/gm,"<li>$1</li>").replace(/(<li>[\s\S]*?<\/li>)/g,"<ul>$1</ul>");
+  html=html.replace(/^\s*\d+\.\s+(.*)$/gm,"<li>$1</li>");
+  html=html.replace(/^---+$/gm,"<hr>");
+  html=html.split(/\n{2,}/).map(block=>{
+    if(/^<(h\d|ul|pre|blockquote|hr|img)/.test(block.trim())) return block;
+    return "<p>"+block.replace(/\n/g,"<br>")+"</p>";
+  }).join("");
+  return html;
+}
+async function loadReadme(){
+  const body=$("dtab-body"); body.innerHTML="⏳ Loading README…";
+  try{
+    const r=await gh("/repos/"+currentRepo.full_name+"/readme");
+    const text=decodeURIComponent(escape(atob(r.content.replace(/\n/g,""))));
+    body.innerHTML='<div class="md">'+md(text,currentRepo.full_name,currentRepo.default_branch)+'</div>';
+  }catch(e){
+    body.innerHTML='<p class="note">No README found for this repo.</p>';
+  }
+}
+async function loadFiles(path){
+  currentPath=path;
+  const body=$("dtab-body"); body.innerHTML="⏳ Loading files…";
+  try{
+    const items=await gh("/repos/"+currentRepo.full_name+"/contents/"+path.split("/").filter(Boolean).map(encodeURIComponent).join("/"));
+    if(!Array.isArray(items)){ showFile(items); return; }
+    const sorted=items.sort((a,b)=>(a.type===b.type?a.name.localeCompare(b.name):a.type==="dir"?-1:1));
+    const crumbs=['<button data-crumb="">'+esc(currentRepo.name)+'</button>'];
+    let acc="";
+    path.split("/").filter(Boolean).forEach(part=>{
+      acc+=(acc?"/":"")+part;
+      crumbs.push('<button data-crumb="'+esc(acc)+'">'+esc(part)+'</button>');
+    });
+    body.innerHTML='<div class="crumbs">'+crumbs.join(" / ")+'</div><div class="tree">'+
+      sorted.map(i=>'<button data-path="'+esc(i.path)+'" data-type="'+i.type+'">'+
+        '<span>'+(i.type==="dir"?"📁":/\.(png|jpg|jpeg|gif|svg|webp)$/i.test(i.name)?"🖼":"📄")+'</span>'+
+        '<span>'+esc(i.name)+'</span>'+
+        (i.type==="file"?'<span class="sz">'+(i.size<1024?i.size+" B":(i.size/1024).toFixed(1)+" KB")+'</span>':"")+
+        '</button>').join("")+'</div>';
+    body.querySelectorAll("[data-crumb]").forEach(b=>b.onclick=()=>loadFiles(b.dataset.crumb));
+    body.querySelectorAll("[data-path]").forEach(b=>b.onclick=()=>{
+      if(b.dataset.type==="dir") loadFiles(b.dataset.path);
+      else openFile(b.dataset.path);
+    });
+  }catch(e){ body.innerHTML='<div class="err">⚠ '+esc(e.message)+'</div>'; }
+}
+async function openFile(path){
+  const body=$("dtab-body"); body.innerHTML="⏳ Loading "+esc(path)+"…";
+  try{
+    const f=await gh("/repos/"+currentRepo.full_name+"/contents/"+path.split("/").map(encodeURIComponent).join("/"));
+    showFile(f);
+  }catch(e){ body.innerHTML='<div class="err">⚠ '+esc(e.message)+'</div>'; }
+}
+function showFile(f){
+  const body=$("dtab-body");
+  const parent=f.path.includes("/")?f.path.slice(0,f.path.lastIndexOf("/")):"";
+  let content="";
+  if(/\.(png|jpg|jpeg|gif|webp|svg)$/i.test(f.name)&&f.download_url){
+    content='<img src="'+esc(f.download_url)+'" style="max-width:100%;border-radius:12px">';
+  }else if(f.content){
+    let text="";
+    try{ text=decodeURIComponent(escape(atob(f.content.replace(/\n/g,"")))); }
+    catch(e){ text="(binary file — can't preview)"; }
+    if(/\.md$/i.test(f.name)) content='<div class="md">'+md(text,currentRepo.full_name,currentRepo.default_branch)+'</div>';
+    else content="<pre>"+esc(text.slice(0,60000))+"</pre>";
+  }else{
+    content='<p class="note">Too large to preview here. <a href="'+esc(f.html_url)+'" target="_blank" rel="noopener">Open on GitHub ↗</a></p>';
+  }
+  body.innerHTML='<div class="crumbs"><button id="backFiles">← '+esc(parent||currentRepo.name)+'</button> / '+esc(f.name)+
+    ' · <a href="'+esc(f.html_url)+'" target="_blank" rel="noopener">GitHub ↗</a></div>'+content;
+  $("backFiles").onclick=()=>loadFiles(parent);
+}
+async function loadCommits(){
+  const body=$("dtab-body"); body.innerHTML="⏳ Loading commits…";
+  try{
+    const commits=await gh("/repos/"+currentRepo.full_name+"/commits?per_page=20");
+    body.innerHTML=commits.map(c=>
+      '<div class="commit">'+
+      (c.author?'<img src="'+esc(c.author.avatar_url)+'" alt="">':'<span style="font-size:28px">👤</span>')+
+      '<div class="msg"><div>'+esc(c.commit.message.split("\n")[0])+'</div>'+
+      '<small>'+esc(c.commit.author.name)+' · '+timeAgo(c.commit.author.date)+
+      ' · <a href="'+esc(c.html_url)+'" target="_blank" rel="noopener">'+esc(c.sha.slice(0,7))+'</a></small></div></div>'
+    ).join("")||'<p class="note">No commits.</p>';
+  }catch(e){ body.innerHTML='<div class="err">⚠ '+esc(e.message)+'</div>'; }
+}
+
+const last=localStorage.getItem("tools-gh-last");
+if(last) $("q").value=last;
+$("q").value=$("q").value||"coolpython53/tools";
+search();
+</script></body></html>

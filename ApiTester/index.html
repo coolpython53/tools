@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API Tester · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(1000px 520px at 50% -10%,#12303a,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:1080px;margin:0 auto;padding:64px 20px 60px}
+h1{font-size:2.4rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 20px}a{color:#7dd3fc}
+.card{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:18px;margin-bottom:16px}
+.req{display:flex;gap:10px;flex-wrap:wrap}
+select,input[type=text],textarea{background:#11141b;border:1px solid #2e3648;color:#fff;border-radius:12px;padding:12px;font:inherit;outline:none}
+select:focus,input:focus,textarea:focus{border-color:#22d3ee}
+#method{font-weight:800;color:#22d3ee}
+#url{flex:1;min-width:260px;font-family:ui-monospace,monospace}
+button{padding:12px 18px;border-radius:12px;border:1px solid #2e3648;background:#232936;color:#eee;cursor:pointer;font-weight:700}
+button:hover{border-color:#22d3ee}
+#send{background:#22d3ee;border-color:#22d3ee;color:#04222b}
+#send:disabled{opacity:.55;cursor:wait}
+.tabs{display:flex;gap:8px;margin:16px 0 12px;flex-wrap:wrap}
+.tabs button.active{background:#22d3ee;color:#04222b;border-color:#22d3ee}
+.kv{display:grid;grid-template-columns:24px 1fr 1.4fr 36px;gap:8px;margin-bottom:8px;align-items:center}
+.kv input[type=checkbox]{width:18px;height:18px;accent-color:#22d3ee}
+.kv .del{background:transparent;border:0;color:#f87171;font-size:1.1rem;padding:4px}
+textarea{width:100%;min-height:150px;font-family:ui-monospace,monospace;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row .spacer{flex:1}
+label{color:#9aa4b2}
+.pills{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.pill{background:#11141b;border:1px solid #2e3648;border-radius:999px;padding:8px 16px;font-weight:800}
+.pill.ok{color:#4ade80;border-color:#166534}.pill.warn{color:#facc15;border-color:#854d0e}.pill.err{color:#f87171;border-color:#7f1d1d}
+pre{background:#0b0e14;border:1px solid #2e3648;border-radius:12px;padding:16px;overflow:auto;max-height:520px;font:13px/1.55 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;margin:0}
+.k{color:#7dd3fc}.s{color:#86efac}.n{color:#fca5a5}.b{color:#f0abfc}.null{color:#9aa4b2}
+.hist{display:grid;gap:8px}
+.hist button{text-align:left;font-family:ui-monospace,monospace;font-size:.85rem;display:flex;gap:10px;align-items:center}
+.hist .m{font-weight:800;color:#22d3ee;min-width:52px}.hist .u{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist .st{color:#9aa4b2}
+.presets{display:flex;gap:8px;flex-wrap:wrap}
+.note{background:#2a2113;border:1px solid #854d0e;color:#fde68a;border-radius:12px;padding:14px 16px;line-height:1.55}
+.hidden{display:none}
+h3{margin:0 0 12px}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>📡 API Tester</h1>
+<p class="sub">Send HTTP requests from your browser. History saves on this device.</p>
+
+<div class="card">
+  <div class="presets" id="presets"></div>
+</div>
+
+<div class="card">
+  <div class="req">
+    <select id="method">
+      <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option>
+      <option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+    </select>
+    <input type="text" id="url" placeholder="https://api.example.com/users" spellcheck="false" autocomplete="off">
+    <button id="send">Send ▶</button>
+    <button id="curl">Copy as curl</button>
+  </div>
+  <div class="tabs">
+    <button data-tab="params" class="active">Query params</button>
+    <button data-tab="headers">Headers</button>
+    <button data-tab="body">Body</button>
+  </div>
+  <div id="tab-params">
+    <div id="paramRows"></div>
+    <button id="addParam">＋ Add param</button>
+  </div>
+  <div id="tab-headers" class="hidden">
+    <div id="headerRows"></div>
+    <button id="addHeader">＋ Add header</button>
+    <div class="row" style="margin-top:12px">
+      <label>Auth:</label>
+      <select id="authType"><option value="">None</option><option value="bearer">Bearer token</option><option value="basic">Basic</option><option value="apikey">API key header</option></select>
+      <input type="text" id="authValue" placeholder="token / user:pass / key value" style="flex:1;min-width:200px" autocomplete="off">
+    </div>
+  </div>
+  <div id="tab-body" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <label>Body type:</label>
+      <select id="bodyType"><option value="json">JSON</option><option value="text">Text</option><option value="form">Form URL-encoded</option><option value="none">None</option></select>
+      <button id="formatJson">✨ Format JSON</button>
+      <span id="bodyMsg" style="color:#f87171"></span>
+    </div>
+    <textarea id="body" placeholder='{"name": "Jaspy"}' spellcheck="false"></textarea>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Response</h3>
+  <div class="pills" id="respPills"><span class="pill">No request yet</span></div>
+  <div id="respNote"></div>
+  <pre id="respBody">Hit Send and the response shows here.</pre>
+  <div class="row" style="margin-top:12px">
+    <button id="copyResp">Copy response</button>
+    <button id="toggleRaw">View raw</button>
+    <span class="spacer"></span>
+    <span id="respType" style="color:#9aa4b2"></span>
+  </div>
+  <h3 style="margin-top:18px">Response headers</h3>
+  <pre id="respHeaders" style="max-height:200px">—</pre>
+</div>
+
+<div class="card">
+  <div class="row"><h3 style="margin:0">History</h3><span class="spacer"></span><button id="clearHist">Clear</button></div>
+  <div class="hist" id="history" style="margin-top:12px"></div>
+</div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let history=[];
+try{history=JSON.parse(localStorage.getItem("tools-api-history")||"[]");}catch(e){}
+let lastRaw="", lastPretty="", rawMode=false;
+
+const PRESETS=[
+ {name:"JSONPlaceholder · users",method:"GET",url:"https://jsonplaceholder.typicode.com/users"},
+ {name:"JSONPlaceholder · create post",method:"POST",url:"https://jsonplaceholder.typicode.com/posts",
+  body:JSON.stringify({title:"hello",body:"from Tools API Tester",userId:1},null,2)},
+ {name:"GitHub · repo",method:"GET",url:"https://api.github.com/repos/coolpython53/tools"},
+ {name:"httpbin · echo",method:"POST",url:"https://httpbin.org/post",body:JSON.stringify({hello:"world"},null,2)},
+ {name:"PokéAPI · pikachu",method:"GET",url:"https://pokeapi.co/api/v2/pokemon/pikachu"},
+ {name:"Cat fact",method:"GET",url:"https://catfact.ninja/fact"}
+];
+PRESETS.forEach(p=>{
+  const b=document.createElement("button"); b.textContent=p.name;
+  b.onclick=()=>{ $("method").value=p.method; $("url").value=p.url;
+    if(p.body){$("body").value=p.body;$("bodyType").value="json";} syncUrlParams(); };
+  $("presets").appendChild(b);
+});
+
+function kvRow(container,key="",val="",on=true){
+  const row=document.createElement("div"); row.className="kv";
+  const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=on;
+  const k=document.createElement("input"); k.type="text"; k.placeholder="key"; k.value=key; k.spellcheck=false;
+  const v=document.createElement("input"); v.type="text"; v.placeholder="value"; v.value=val; v.spellcheck=false;
+  const del=document.createElement("button"); del.className="del"; del.textContent="×";
+  del.onclick=()=>{row.remove(); if(container.id==="paramRows")applyParamsToUrl();};
+  [cb,k,v].forEach(el=>el.addEventListener("input",()=>{ if(container.id==="paramRows")applyParamsToUrl(); }));
+  row.append(cb,k,v,del); container.appendChild(row);
+  return row;
+}
+function readKv(container){
+  const out=[];
+  container.querySelectorAll(".kv").forEach(row=>{
+    const [cb,k,v]=row.children;
+    if(cb.checked&&k.value.trim()) out.push([k.value.trim(),v.value]);
+  });
+  return out;
+}
+$("addParam").onclick=()=>kvRow($("paramRows"));
+$("addHeader").onclick=()=>kvRow($("headerRows"));
+kvRow($("paramRows")); kvRow($("headerRows"),"Accept","application/json");
+
+function applyParamsToUrl(){
+  try{
+    const u=new URL($("url").value);
+    u.search="";
+    readKv($("paramRows")).forEach(([k,v])=>u.searchParams.append(k,v));
+    $("url").value=u.toString();
+  }catch(e){}
+}
+function syncUrlParams(){
+  try{
+    const u=new URL($("url").value);
+    $("paramRows").innerHTML="";
+    u.searchParams.forEach((v,k)=>kvRow($("paramRows"),k,v));
+    if(!$("paramRows").children.length) kvRow($("paramRows"));
+  }catch(e){}
+}
+$("url").addEventListener("change",syncUrlParams);
+
+document.querySelectorAll(".tabs button").forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));
+    ["params","headers","body"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
+  };
+});
+
+$("formatJson").onclick=()=>{
+  try{ $("body").value=JSON.stringify(JSON.parse($("body").value),null,2); $("bodyMsg").textContent=""; }
+  catch(e){ $("bodyMsg").textContent="Invalid JSON: "+e.message; }
+};
+
+function buildRequest(){
+  const method=$("method").value;
+  let url=$("url").value.trim();
+  if(!url) throw new Error("Enter a URL first.");
+  if(!/^https?:\/\//i.test(url)) url="https://"+url;
+  const headers={};
+  readKv($("headerRows")).forEach(([k,v])=>headers[k]=v);
+  const auth=$("authType").value, av=$("authValue").value.trim();
+  if(auth==="bearer"&&av) headers["Authorization"]="Bearer "+av;
+  if(auth==="basic"&&av) headers["Authorization"]="Basic "+btoa(av);
+  if(auth==="apikey"&&av) headers["X-API-Key"]=av;
+  let body;
+  const bt=$("bodyType").value;
+  if(!["GET","HEAD"].includes(method)&&bt!=="none"&&$("body").value){
+    body=$("body").value;
+    if(bt==="json"&&!Object.keys(headers).some(h=>h.toLowerCase()==="content-type"))
+      headers["Content-Type"]="application/json";
+    if(bt==="form"&&!Object.keys(headers).some(h=>h.toLowerCase()==="content-type"))
+      headers["Content-Type"]="application/x-www-form-urlencoded";
+  }
+  return {method,url,headers,body};
+}
+
+function highlightJson(text){
+  return String(text).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/("(\\u[a-f0-9]{4}|\\[^u]|[^\\"])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,m=>{
+    if(m.startsWith('"')) return m.endsWith(":")||/:\s*$/.test(m)?'<span class="k">'+m+'</span>':'<span class="s">'+m+'</span>';
+    if(m==="true"||m==="false") return '<span class="b">'+m+'</span>';
+    if(m==="null") return '<span class="null">'+m+'</span>';
+    return '<span class="n">'+m+'</span>';
+  });
+}
+function fmtSize(n){ return n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB"; }
+
+async function send(){
+  let req;
+  try{ req=buildRequest(); }catch(e){ alert(e.message); return; }
+  if($("bodyType").value==="json"&&req.body){
+    try{ JSON.parse(req.body); $("bodyMsg").textContent=""; }
+    catch(e){ $("bodyMsg").textContent="⚠ Body is not valid JSON (sending anyway)"; }
+  }
+  $("send").disabled=true; $("send").textContent="Sending…";
+  $("respNote").innerHTML="";
+  const t0=performance.now();
+  try{
+    const res=await fetch(req.url,{method:req.method,headers:req.headers,body:req.body});
+    const ms=Math.round(performance.now()-t0);
+    const text=await res.text();
+    lastRaw=text;
+    const size=new Blob([text]).size;
+    const ct=res.headers.get("content-type")||"";
+    let pretty=text, isJson=false;
+    try{ pretty=JSON.stringify(JSON.parse(text),null,2); isJson=true; }catch(e){}
+    lastPretty=pretty; rawMode=false; $("toggleRaw").textContent="View raw";
+    $("respBody").innerHTML=isJson?highlightJson(pretty):esc(pretty||"(empty body)");
+    $("respType").textContent=ct;
+    const cls=res.status<300?"ok":res.status<500?"warn":"err";
+    $("respPills").innerHTML=
+      '<span class="pill '+cls+'">'+res.status+" "+esc(res.statusText||"")+'</span>'+
+      '<span class="pill">⏱ '+ms+' ms</span>'+
+      '<span class="pill">📦 '+fmtSize(size)+'</span>'+
+      '<span class="pill">'+req.method+'</span>';
+    const hdrs=[]; res.headers.forEach((v,k)=>hdrs.push(k+": "+v));
+    $("respHeaders").textContent=hdrs.join("\n")||"—";
+    pushHistory(req,res.status,ms);
+  }catch(e){
+    const ms=Math.round(performance.now()-t0);
+    $("respPills").innerHTML='<span class="pill err">Request failed</span><span class="pill">⏱ '+ms+' ms</span>';
+    $("respBody").textContent=String(e.message||e);
+    $("respHeaders").textContent="—";
+    $("respNote").innerHTML='<div class="note" style="margin-bottom:12px"><b>Probably CORS.</b> '+
+      'Browsers block reading responses from APIs that don\'t send <code>Access-Control-Allow-Origin</code>. '+
+      'The request may still have reached the server. Fixes: use an API that allows CORS (JSONPlaceholder, GitHub, PokéAPI do), '+
+      'add CORS headers on your own server, or test with the curl command below (Copy as curl) in a terminal — curl has no CORS.</div>';
+    pushHistory(req,"ERR",ms);
+  }finally{
+    $("send").disabled=false; $("send").textContent="Send ▶";
+  }
+}
+$("send").onclick=send;
+$("url").addEventListener("keydown",e=>{if(e.key==="Enter")send();});
+document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==="Enter") send();
+});
+
+$("toggleRaw").onclick=()=>{
+  rawMode=!rawMode;
+  $("toggleRaw").textContent=rawMode?"View pretty":"View raw";
+  if(rawMode) $("respBody").textContent=lastRaw;
+  else{ try{ $("respBody").innerHTML=highlightJson(lastPretty); }catch(e){ $("respBody").textContent=lastPretty; } }
+};
+$("copyResp").onclick=async()=>{
+  await navigator.clipboard.writeText(rawMode?lastRaw:lastPretty);
+  $("copyResp").textContent="Copied ✓"; setTimeout(()=>$("copyResp").textContent="Copy response",1200);
+};
+$("curl").onclick=async()=>{
+  let req; try{ req=buildRequest(); }catch(e){ alert(e.message); return; }
+  const q=s=>"'"+String(s).replace(/'/g,"'\\''")+"'";
+  let cmd="curl -X "+req.method+" "+q(req.url);
+  Object.entries(req.headers).forEach(([k,v])=>cmd+=" \\\n  -H "+q(k+": "+v));
+  if(req.body) cmd+=" \\\n  -d "+q(req.body);
+  await navigator.clipboard.writeText(cmd);
+  $("curl").textContent="Copied ✓"; setTimeout(()=>$("curl").textContent="Copy as curl",1200);
+};
+
+function pushHistory(req,status,ms){
+  history.unshift({method:req.method,url:req.url,status:status,ms:ms,
+    headers:req.headers,body:req.body||"",at:Date.now()});
+  history=history.slice(0,30);
+  localStorage.setItem("tools-api-history",JSON.stringify(history));
+  renderHistory();
+}
+function renderHistory(){
+  const box=$("history"); box.innerHTML="";
+  if(!history.length){ box.innerHTML='<span style="color:#9aa4b2">No requests yet.</span>'; return; }
+  history.forEach(h=>{
+    const b=document.createElement("button");
+    b.innerHTML='<span class="m">'+esc(h.method)+'</span><span class="u">'+esc(h.url)+'</span><span class="st">'+esc(h.status)+" · "+h.ms+'ms</span>';
+    b.onclick=()=>{
+      $("method").value=h.method; $("url").value=h.url; $("body").value=h.body||"";
+      $("headerRows").innerHTML="";
+      Object.entries(h.headers||{}).forEach(([k,v])=>kvRow($("headerRows"),k,v));
+      if(!$("headerRows").children.length) kvRow($("headerRows"));
+      syncUrlParams(); window.scrollTo({top:0,behavior:"smooth"});
+    };
+    box.appendChild(b);
+  });
+}
+$("clearHist").onclick=()=>{ history=[]; localStorage.removeItem("tools-api-history"); renderHistory(); };
+renderHistory();
+$("url").value="https://jsonplaceholder.typicode.com/users/1";
+</script></body></html>

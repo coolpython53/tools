@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Python Editor · Tools</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--panel:#1a1e27;--panel2:#232936;--line:#2e3648;--muted:#9aa4b2;--accent:#facc15;--blue:#38bdf8;--green:#22c55e}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 50% -10%,#2a2a12,var(--bg));color:#f2f4f8;display:flex;flex-direction:column}
+header{padding:56px 20px 10px;max-width:1500px;width:100%;margin:0 auto}
+h1{font-size:2rem;margin:0}.sub{color:var(--muted);margin:6px 0 14px}a{color:#7dd3fc}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button,select{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:#eee;font-weight:700;cursor:pointer;font:inherit}
+button:hover:not(:disabled),select:hover{border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:wait}
+#runBtn{background:var(--green);border-color:var(--green);color:#04150a}
+#status{color:var(--muted);font-size:.92rem;margin-left:auto}
+#progressWrap{display:none;margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:999px;height:14px;overflow:hidden}
+#progressBar{height:100%;width:8%;background:linear-gradient(90deg,var(--blue),var(--accent));border-radius:999px;transition:width .4s}
+main{flex:1;min-height:0;max-width:1500px;width:100%;margin:0 auto;padding:10px 20px 20px;display:flex;gap:14px}
+section{flex:1;min-width:280px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.paneHead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:800}
+.paneHead span{color:var(--muted);font-weight:600;font-size:.88rem}
+.paneHead button{margin-left:auto;padding:6px 12px;font-size:.85rem}
+.editorWrap{flex:1;min-height:300px;display:flex;background:#0d1017}
+.gutter{flex:0 0 52px;overflow:hidden;text-align:right;padding:14px 10px 14px 0;color:#5b6577;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;user-select:none;border-right:1px solid #202635}
+#code{flex:1;min-width:0;resize:none;border:0;outline:none;background:transparent;color:#e6edf3;padding:14px 16px;font:13.5px/1.55 ui-monospace,Menlo,Consolas,monospace;tab-size:4;white-space:pre;overflow:auto}
+#code::selection{background:#264f78}
+#stdinBox{border-top:1px solid var(--line);padding:10px 14px;background:#11141b}
+#stdinBox label{font-weight:800;font-size:.9rem;color:var(--muted)}
+#stdin{width:100%;margin-top:8px;height:58px;resize:vertical;border-radius:10px;border:1px solid var(--line);background:#0d1017;color:#fff;padding:10px 12px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;outline:none}
+#output{flex:1;min-height:240px;overflow:auto;padding:14px 16px;background:#0d1017;font:13px/1.65 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.out{color:#d6deeb}.err{color:#f87171}.sys{color:#64748b;font-style:italic}.result{color:#a5b4fc}
+@media(max-width:820px){main{flex-direction:column}section{min-height:420px}#status{margin-left:0}}
+</style></head>
+<body>
+<header>
+  <p style="margin:0 0 8px"><a href="/tools/">← Tools</a></p>
+  <h1>🐍 Python Code Editor</h1>
+  <p class="sub">Real Python (Pyodide) running in your browser. First run downloads the Python runtime (~10 MB), then it's cached. Ctrl+Enter to run.</p>
+  <div class="toolbar">
+    <button id="runBtn">▶ Run</button>
+    <select id="examples" title="Load an example">
+      <option value="">Examples…</option>
+      <option value="hello">Hello, Python</option>
+      <option value="fib">Fibonacci</option>
+      <option value="input">Input / guessing game</option>
+      <option value="drawing">ASCII drawing</option>
+      <option value="data">Data &amp; statistics</option>
+      <option value="classes">Classes</option>
+    </select>
+    <button id="clearBtn">Clear output</button>
+    <button id="downloadBtn">⬇ Download .py</button>
+    <span id="status">Python not loaded yet — press Run</span>
+  </div>
+  <div id="progressWrap"><div id="progressBar"></div></div>
+</header>
+<main>
+  <section>
+    <div class="paneHead">📝 main.py <span id="lineInfo"></span></div>
+    <div class="editorWrap"><div class="gutter" id="gutter"></div><textarea id="code" spellcheck="false" aria-label="Python code"></textarea></div>
+    <div id="stdinBox">
+      <label for="stdin">⌨️ Input for input() — one answer per line (blank = it will ask with a popup)</label>
+      <textarea id="stdin" placeholder="e.g.&#10;Jaspy&#10;42" spellcheck="false"></textarea>
+    </div>
+  </section>
+  <section>
+    <div class="paneHead">🖥 Output <button id="copyBtn">Copy</button></div>
+    <div id="output"><span class="sys">Output will appear here. Press ▶ Run.</span></div>
+  </section>
+</main>
+<script src="/tools/auth.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const EXAMPLES={
+hello:'# Hello, Python! 🐍\nname = "Jaspy"\nprint(f"Hello, {name}!")\nprint("Python is running in your browser.")\n\nfor i in range(1, 6):\n    print(i, "squared is", i * i)\n',
+fib:'def fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        yield a\n        a, b = b, a + b\n\nnums = list(fib(20))\nprint(nums)\nprint("Sum:", sum(nums))\nprint("Golden ratio ≈", nums[-1] / nums[-2])\n',
+input:'# Put answers in the Input box below the editor,\n# or leave it blank and answer the popup.\nname = input("What is your name? ")\nage = int(input("How old are you? "))\nprint(f"Hi {name}! Next year you will be {age + 1}.")\n',
+drawing:'# Drawing with print() 🎨\nimport math\n\nfor y in range(-10, 11):\n    row = ""\n    for x in range(-30, 31):\n        d = math.sqrt((x / 3) ** 2 + y ** 2)\n        row += "██" if abs(d - 9) < 1.2 else "  "\n    print(row)\n\nprint("A circle, drawn with math!")\n',
+data:'from statistics import mean, median, stdev\nfrom collections import Counter\n\nscores = [88, 92, 75, 92, 100, 64, 88, 91, 92, 77]\nprint("Scores:", scores)\nprint("Average:", round(mean(scores), 2))\nprint("Median:", median(scores))\nprint("Std dev:", round(stdev(scores), 2))\nprint("Most common:", Counter(scores).most_common(1))\nprint("Sorted:", sorted(scores))\n',
+classes:'class Pet:\n    def __init__(self, name, kind):\n        self.name = name\n        self.kind = kind\n        self.happiness = 50\n\n    def play(self):\n        self.happiness = min(100, self.happiness + 20)\n        print(f"{self.name} the {self.kind} plays! Happiness: {self.happiness}")\n\npets = [Pet("Mochi", "cat"), Pet("Biscuit", "dog")]\nfor pet in pets:\n    pet.play()\n    pet.play()\n'
+};
+let saved=null;
+try{saved=JSON.parse(localStorage.getItem("tools-python")||"null");}catch(e){}
+$("code").value=(saved&&saved.code)||EXAMPLES.hello;
+$("stdin").value=(saved&&saved.stdin)||"";
+function save(){
+  try{localStorage.setItem("tools-python",JSON.stringify({code:$("code").value,stdin:$("stdin").value}));}catch(e){}
+}
+function updateGutter(){
+  const ta=$("code"),lines=ta.value.split("\n").length;
+  let html="";for(let i=1;i<=lines;i++)html+=i+"<br>";
+  $("gutter").innerHTML=html;$("gutter").scrollTop=ta.scrollTop;
+  $("lineInfo").textContent=lines+" lines · "+ta.value.length+" chars";
+}
+$("code").addEventListener("scroll",()=>{$("gutter").scrollTop=$("code").scrollTop;});
+$("code").addEventListener("input",()=>{updateGutter();save();});
+$("stdin").addEventListener("input",save);
+$("code").addEventListener("keydown",e=>{
+  const ta=$("code");
+  if(e.key==="Tab"){
+    e.preventDefault();
+    const s=ta.selectionStart,en=ta.selectionEnd;
+    if(s===en&&!e.shiftKey){
+      ta.setRangeText("    ",s,en,"end");
+    }else{
+      const start=ta.value.lastIndexOf("\n",s-1)+1;
+      const block=ta.value.slice(start,en);
+      const changed=e.shiftKey?block.replace(/^ {1,4}/gm,""):block.replace(/^/gm,"    ");
+      ta.setRangeText(changed,start,en,"select");
+    }
+    ta.dispatchEvent(new Event("input"));
+  }
+  if(e.key==="Enter"&&!e.ctrlKey&&!e.metaKey){
+    /* keep indentation, add one level after a colon */
+    const s=ta.selectionStart;
+    const lineStart=ta.value.lastIndexOf("\n",s-1)+1;
+    const line=ta.value.slice(lineStart,s);
+    const indent=(line.match(/^\s*/)||[""])[0]+(/:\s*$/.test(line)?"    ":"");
+    if(indent){
+      e.preventDefault();
+      ta.setRangeText("\n"+indent,s,ta.selectionEnd,"end");
+      ta.dispatchEvent(new Event("input"));
+    }
+  }
+  if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();run();}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();download();}
+});
+updateGutter();
+
+function printOut(text,cls){
+  const out=$("output");
+  if(out.querySelector(".sys")&&out.children.length===1)out.innerHTML="";
+  const span=document.createElement("span");
+  span.className=cls||"out";span.textContent=text;
+  out.appendChild(span);out.scrollTop=out.scrollHeight;
+}
+let pyodide=null,loadingPromise=null,running=false;
+let stdinQueue=[];
+window.__toolsPyInput=function(promptText){
+  if(stdinQueue.length)return stdinQueue.shift();
+  const answer=prompt(promptText||"Input:");
+  return answer===null?"":answer;
+};
+function setProgress(pct,text){
+  $("progressWrap").style.display=pct>=100?"none":"block";
+  $("progressBar").style.width=pct+"%";
+  if(text)$("status").textContent=text;
+}
+async function loadPyodideOnce(){
+  if(pyodide)return pyodide;
+  if(loadingPromise)return loadingPromise;
+  loadingPromise=(async()=>{
+    if(typeof loadPyodide!=="function")throw new Error("Pyodide CDN script did not load. Check your connection and reload.");
+    setProgress(15,"Downloading Python runtime… (first time only)");
+    const tick=setInterval(()=>{
+      const bar=$("progressBar");
+      const w=parseFloat(bar.style.width)||15;
+      if(w<88)bar.style.width=(w+4)+"%";
+    },450);
+    try{
+      pyodide=await loadPyodide({indexURL:"https://cdn.jsdelivr.net/pyodide/v0.26.4/full/"});
+    }finally{clearInterval(tick);}
+    pyodide.setStdout({batched:s=>printOut(s+"\n","out")});
+    pyodide.setStderr({batched:s=>printOut(s+"\n","err")});
+    setProgress(100,"Python ready 🐍");
+    return pyodide;
+  })();
+  try{return await loadingPromise;}
+  catch(e){loadingPromise=null;setProgress(0,"Failed to load Python");throw e;}
+}
+async function run(){
+  if(running)return;
+  running=true;
+  const btn=$("runBtn");btn.disabled=true;btn.textContent="⏳ Running…";
+  const started=performance.now();
+  try{
+    const py=await loadPyodideOnce();
+    $("output").innerHTML="";
+    stdinQueue=$("stdin").value.length?$("stdin").value.split("\n"):[];
+    $("status").textContent="Running…";
+    try{await py.loadPackagesFromImports($("code").value);}catch(e){/* stdlib only */}
+    await py.runPythonAsync(
+      "import builtins, js\n"+
+      "def __tools_input(prompt=''):\n"+
+      "    value = js.__toolsPyInput(str(prompt))\n"+
+      "    print(str(prompt) + str(value))\n"+
+      "    return str(value)\n"+
+      "builtins.input = __tools_input\n");
+    const globals=py.toPy({__name__:"__main__"});
+    let result;
+    try{result=await py.runPythonAsync($("code").value,{globals:globals});}
+    finally{globals.destroy&&globals.destroy();}
+    if(result!==undefined&&result!==null){
+      printOut(String(result)+"\n","result");
+      if(result&&result.destroy)result.destroy();
+    }
+    const secs=((performance.now()-started)/1000).toFixed(2);
+    printOut("\n— finished in "+secs+"s —\n","sys");
+    $("status").textContent="Done in "+secs+"s ✓";
+  }catch(e){
+    printOut(String(e&&e.message||e)+"\n","err");
+    $("status").textContent="Error — see output";
+  }finally{
+    running=false;btn.disabled=false;btn.textContent="▶ Run";
+  }
+}
+$("runBtn").onclick=run;
+$("clearBtn").onclick=()=>{$("output").innerHTML='<span class="sys">Output cleared.</span>';};
+$("copyBtn").onclick=async()=>{
+  try{await navigator.clipboard.writeText($("output").innerText);$("status").textContent="Output copied ✓";}
+  catch(e){$("status").textContent="Copy failed";}
+};
+$("examples").onchange=e=>{
+  const ex=EXAMPLES[e.target.value];e.target.value="";
+  if(!ex)return;
+  if($("code").value.trim()&&!confirm("Replace current code with this example?"))return;
+  $("code").value=ex;updateGutter();save();$("code").focus();
+};
+function download(){
+  const url=URL.createObjectURL(new Blob([$("code").value],{type:"text/x-python"}));
+  const a=document.createElement("a");a.href=url;a.download="main.py";a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+$("downloadBtn").onclick=download;
+</script></body></html>

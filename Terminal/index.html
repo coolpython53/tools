@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terminal · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(1000px 520px at 50% -10%,#14301c,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:980px;margin:0 auto;padding:56px 16px 34px}
+h1{font-size:2.4rem;margin:0 0 4px}.sub{color:#9aa4b2;margin:0 0 14px}a{color:#7dd3fc}
+.badge{display:inline-block;background:#14532d;border:1px solid #22c55e66;color:#86efac;border-radius:999px;padding:3px 11px;font-size:.8rem;font-weight:800;vertical-align:middle;margin-left:8px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.controls button{padding:8px 14px;border-radius:999px;border:1px solid #2e3648;background:#1a1e27;color:#e5e7eb;cursor:pointer;font-weight:700;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem}
+.controls button:hover{border-color:#22c55e;color:#86efac}
+.controls .spacer{flex:1}
+#term{--bg:#0a0f0a;--fg:#c8f7c5;--dim:#6b8f6b;--accent:#4ade80;--prompt:#4ade80;--path:#7dd3fc;--dir:#60a5fa;--err:#f87171;--warn:#facc15;--border:#1f3d24;
+ background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 18px 50px #000a;position:relative}
+#term[data-theme=amber]{--bg:#140d02;--fg:#fde68a;--dim:#a16207;--accent:#f59e0b;--prompt:#fbbf24;--path:#fde68a;--dir:#f59e0b;--border:#453008}
+#term[data-theme=blue]{--bg:#040b1a;--fg:#bfdbfe;--dim:#5b7ba8;--accent:#38bdf8;--prompt:#38bdf8;--path:#a5b4fc;--dir:#60a5fa;--border:#12305e}
+#term[data-theme=matrix]{--bg:#000;--fg:#00ff41;--dim:#008f2a;--accent:#00ff41;--prompt:#00ff41;--path:#7dff9a;--dir:#00e5ff;--border:#003b10}
+#term[data-theme=dracula]{--bg:#282a36;--fg:#f8f8f2;--dim:#6272a4;--accent:#50fa7b;--prompt:#50fa7b;--path:#8be9fd;--dir:#bd93f9;--err:#ff5555;--warn:#f1fa8c;--border:#44475a}
+.titlebar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#ffffff10;border-bottom:1px solid var(--border);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem;color:var(--dim);user-select:none}
+.dot{width:12px;height:12px;border-radius:50%}.dot.r{background:#ef4444}.dot.y{background:#eab308}.dot.g{background:#22c55e}
+.titlebar .t{margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#screen{height:min(64vh,620px);min-height:400px;overflow-y:auto;padding:14px 16px 18px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:clamp(12.5px,2.9vw,15px);line-height:1.55;cursor:text;word-break:break-word}
+.line{white-space:pre-wrap;min-height:1.55em}
+.line .dir{color:var(--dir);font-weight:700}.line .err{color:var(--err)}.line .warn{color:var(--warn)}
+.line .dim{color:var(--dim)}.line .accent{color:var(--accent)}.line .path{color:var(--path)}
+.line .exec{color:var(--accent);font-weight:700}.line .hidden-f{color:var(--dim)}
+#inputline{display:flex;align-items:baseline;gap:0;white-space:pre-wrap}
+#prompt{color:var(--prompt);font-weight:700;white-space:pre}
+#prompt .ppath{color:var(--path)}
+#cmd{flex:1;min-width:60px;background:transparent;border:0;outline:0;color:var(--fg);caret-color:var(--accent);
+ font:inherit;padding:0;margin:0;letter-spacing:inherit}
+#cmd::selection{background:var(--accent);color:#000}
+#matrixCanvas{position:absolute;inset:0;width:100%;height:100%;display:none;background:#000;z-index:5}
+.hint{color:#9aa4b2;font-size:.88rem;margin:12px 2px 0;line-height:1.6}
+.hint code{background:#1a1e27;border:1px solid #2e3648;border-radius:6px;padding:1px 6px;font-size:.85em}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>💻 Terminal<span class="badge">simulator — nothing runs on a real machine</span></h1>
+<p class="sub">A fake little Linux in your browser. Explore the filesystem, make files, break things — it all saves on this device.</p>
+<div class="controls">
+  <button data-run="help">help</button>
+  <button data-run="ls -la">ls -la</button>
+  <button data-run="neofetch">neofetch</button>
+  <button data-run="cowsay moo">cowsay</button>
+  <button data-run="matrix">matrix</button>
+  <span class="spacer"></span>
+  <button id="resetBtn" title="Wipe the fake filesystem back to factory settings">↺ Reset filesystem</button>
+</div>
+<div id="term" data-theme="green">
+  <div class="titlebar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="t">user@tools: ~ — jsh (simulator)</span></div>
+  <div id="screen">
+    <div id="output"></div>
+    <div id="inputline"><span id="prompt"></span><input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Terminal command input"></div>
+  </div>
+  <canvas id="matrixCanvas"></canvas>
+</div>
+<p class="hint">Try <code>ls</code>, <code>cd Documents</code>, <code>cat readme.txt</code>, <code>echo hello &gt; note.txt</code> then <code>cat note.txt</code>. Keys: <code>Tab</code> completes, <code>↑</code>/<code>↓</code> history, <code>Ctrl+L</code> clear, <code>Ctrl+C</code> cancel. Type <code>help</code> for everything, <code>theme dracula</code> to redecorate.</p>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+/* ================= fake filesystem (pure logic) ================= */
+var HOME="/home/user";
+function dir(children){return{type:"dir",children:children||{}};}
+function file(content){return{type:"file",content:content||""};}
+function defaultFS(){
+  return dir({home:dir({user:dir({
+    "readme.txt":file("Welcome to ToolsOS! 🐧\n\nThis is a pretend computer that lives in your browser tab.\nNothing you type here runs on a real machine — but your files\nDO save on this device, so go ahead and make a mess.\n\nThings to try:\n  ls -la            see everything (including hidden files)\n  cd Projects       look around\n  neofetch          show off\n  cowsay hello      wisdom\n  matrix            you know what this does\n  theme amber       redecorate\n  banner HELLO      big letters\n  open snake        launch a Tools app\n\nType `help` for the full command list.\n"),
+    ".secret":file("🤫 You found the secret file!\n\nThe password is: hunter2\n(Not really. There is no password. This terminal trusts you completely.)\n\nAchievement unlocked: Curious Explorer 🏆\n"),
+    "todo.txt":file("[x] Build a fake terminal\n[x] Hide a secret file\n[ ] Take over the world\n[ ] Remember where I put the secret file\n"),
+    Documents:dir({
+      "notes.txt":file("Meeting notes:\n- The cake is a lie (unconfirmed)\n- Buy more RAM (downloadable?)\n- Ask why `ls` isn't called `look`\n"),
+      "poem.txt":file("Roses are #ff0000,\nViolets are #0000ff,\nAll my base\nAre belong to you.\n"),
+      "passwords.txt":file("Nice try. 😏\nReal passwords don't live in a file called passwords.txt.\n...right?\n")
+    }),
+    Projects:dir({
+      "hello.js":file('console.log("Hello, Tools!");\n// TODO: write the rest of the app\n'),
+      "webdroid.txt":file("WebDroid: Android, but in a browser tab.\nStatus: booting, dashboarding, persisting. 🚀\n"),
+      "sekai.txt":file("Project Sekai charts, Scratch converters,\nand an unreasonable number of rhythm games. 🎵\n")
+    }),
+    Pictures:dir({
+      "cat.txt":file("  /\\_/\\\n ( o.o )\n  > ^ <\nThis is a picture of a cat. In text form. You're welcome.\n"),
+      "sunset.txt":file("      \\  |  /\n    `.  \\ | /  ,'\n  --    ( ☀ )    --\n    ,'  / | \\  `.\n      /  |  \\\n   ~~~~~~~~~~~~~~~  the sea, probably\n")
+    }),
+    "run-me.sh":file("#!/bin/sh\necho \"You can't actually run me. I'm a text file in a simulator.\"\necho \"But I appreciate the enthusiasm.\"\n")
+  })}),
+  etc:dir({"motd":file("Welcome to ToolsOS — now with 100% less real computer.\n"),"hostname":file("tools\n")}),
+  usr:dir({bin:dir({"README":file("All the commands live in your imagination.\n")})}),
+  tmp:dir({})
+  });
+}
+function resolvePath(cwd,arg){
+  if(!arg||arg==="~")return HOME;
+  var p=arg;
+  if(p.indexOf("~/")===0)p=HOME+p.slice(1);
+  else if(p[0]!=="/")p=(cwd==="/"?"/":cwd+"/")+p;
+  var parts=p.split("/"),out=[];
+  for(var i=0;i<parts.length;i++){
+    var s=parts[i];
+    if(!s||s===".")continue;
+    if(s==="..")out.pop();else out.push(s);
+  }
+  return "/"+out.join("/");
+}
+function getNode(fs,path){
+  if(path==="/")return fs;
+  var parts=path.split("/").filter(Boolean),node=fs;
+  for(var i=0;i<parts.length;i++){
+    if(!node||node.type!=="dir")return null;
+    node=node.children[parts[i]];
+  }
+  return node||null;
+}
+function getParent(fs,path){
+  var idx=path.lastIndexOf("/");
+  var parentPath=idx<=0?"/":path.slice(0,idx);
+  return{parent:getNode(fs,parentPath),name:path.slice(idx+1),parentPath:parentPath};
+}
+function displayPath(path){
+  if(path===HOME)return "~";
+  if(path.indexOf(HOME+"/")===0)return "~"+path.slice(HOME.length);
+  return path;
+}
+function countNodes(node){
+  if(node.type==="file")return 1;
+  var n=1;for(var k in node.children)n+=countNodes(node.children[k]);
+  return n;
+}
+/* ================= parsing ================= */
+function tokenize(line){
+  var tokens=[],cur="",quote=null,has=false;
+  for(var i=0;i<line.length;i++){
+    var c=line[i];
+    if(quote){
+      if(c===quote)quote=null;
+      else if(c==="\\"&&quote==='"'&&i+1<line.length)cur+=line[++i];
+      else cur+=c;
+    }else if(c==='"'||c==="'"){quote=c;has=true;}
+    else if(c==="\\"&&i+1<line.length){cur+=line[++i];has=true;}
+    else if(c===">" ){
+      if(cur||has){tokens.push(cur);cur="";has=false;}
+      if(line[i+1]===">"){tokens.push(">>");i++;}else tokens.push(">");
+    }
+    else if(/\s/.test(c)){if(cur||has){tokens.push(cur);cur="";has=false;}}
+    else{cur+=c;has=true;}
+  }
+  if(cur||has)tokens.push(cur);
+  return tokens;
+}
+function levenshtein(a,b){
+  var m=a.length,n=b.length,d=[],i,j;
+  for(i=0;i<=m;i++)d[i]=[i];
+  for(j=0;j<=n;j++)d[0][j]=j;
+  for(i=1;i<=m;i++)for(j=1;j<=n;j++)
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  return d[m][n];
+}
+/* ================= banner font (3x5) ================= */
+var FONT={
+A:[" # ","# #","###","# #","# #"],B:["## ","# #","## ","# #","## "],C:[" ##","#  ","#  ","#  "," ##"],
+D:["## ","# #","# #","# #","## "],E:["###","#  ","## ","#  ","###"],F:["###","#  ","## ","#  ","#  "],
+G:[" ##","#  ","# #","# #"," ##"],H:["# #","# #","###","# #","# #"],I:["###"," # "," # "," # ","###"],
+J:["  #","  #","  #","# #"," # "],K:["# #","# #","## ","# #","# #"],L:["#  ","#  ","#  ","#  ","###"],
+M:["# #","###","# #","# #","# #"],N:["# #","###","###","# #","# #"],O:[" # ","# #","# #","# #"," # "],
+P:["## ","# #","## ","#  ","#  "],Q:[" # ","# #","# #","## "," ##"],R:["## ","# #","## ","# #","# #"],
+S:[" ##","#  "," # ","  #","## "],T:["###"," # "," # "," # "," # "],U:["# #","# #","# #","# #"," # "],
+V:["# #","# #","# #","# #"," # "],W:["# #","# #","###","###","# #"],X:["# #","# #"," # ","# #","# #"],
+Y:["# #","# #"," # "," # "," # "],Z:["###","  #"," # ","#  ","###"],
+"0":["###","# #","# #","# #","###"],"1":[" # ","## "," # "," # ","###"],"2":["## ","  #"," # ","#  ","###"],
+"3":["## ","  #"," # ","  #","## "],"4":["# #","# #","###","  #","  #"],"5":["###","#  ","## ","  #","## "],
+"6":[" ##","#  ","## ","# #"," # "],"7":["###","  #"," # "," # "," # "],"8":[" # ","# #"," # ","# #"," # "],
+"9":[" # ","# #"," ##","  #","## "]," ":["   ","   ","   ","   ","   "],"!":[" # "," # "," # ","   "," # "],
+"?":["## ","  #"," # ","   "," # "],".":["   ","   ","   ","   "," # "],"-":["   ","   ","###","   ","   "],
+"'":[" # "," # ","   ","   ","   "]};
+function bannerLines(word){
+  word=word.toUpperCase().slice(0,14);
+  var rows=["","","","",""];
+  for(var i=0;i<word.length;i++){
+    var g=FONT[word[i]]||FONT["?"];
+    for(var r=0;r<5;r++)rows[r]+=g[r].replace(/#/g,"██").replace(/ /g,"  ")+"  ";
+  }
+  return rows.map(function(s){return s.replace(/\s+$/,"");});
+}
+/* ================= commands ================= */
+var APPS={gpt:"GPT",todo:"Todo",notepad:"Notepad",calendar:"Calendar",meetings:"Meetings",
+snake:"Snake",tetris:"Tetris",pong:"Pong",breakout:"Breakout",minesweeper:"Minesweeper",
+sudoku:"Sudoku",wordle:"Wordle",hangman:"Hangman",asteroids:"Asteroids",invaders:"Invaders",
+flappy:"Flappy",sandbox:"Sandbox",rhythm:"Rhythm","2048":"Game2048",game2048:"Game2048"};
+var THEMES=["green","amber","blue","matrix","dracula"];
+var COMMANDS=["help","ls","cd","pwd","cat","echo","mkdir","touch","rm","clear","whoami","hostname",
+"date","history","neofetch","cowsay","matrix","theme","banner","open","sudo","exit","tree","uname","reset","about"];
+function createState(fs){return{fs:fs||defaultFS(),cwd:HOME,prevCwd:HOME,history:[],theme:"green",bootTime:Date.now()};}
+function L(text,cls){return{text:text||"",cls:cls||""};}
+function err(text){return L(text,"err");}
+function seg(parts){return{segments:parts};}
+
+function helpLines(){
+  return [
+  L("Available commands:","accent"),
+  L("  help                 this list"),
+  L("  ls [-a] [-l] [path]  list files  (-a hidden, -l details)"),
+  L("  cd <dir>             change directory  (cd .., cd ~, cd /, cd -)"),
+  L("  pwd                  where am I?"),
+  L("  cat <file>           read a file"),
+  L("  echo <text>          say something   (echo hi > file.txt writes it)"),
+  L("  mkdir [-p] <dir>     make a folder"),
+  L("  touch <file>         make an empty file"),
+  L("  rm [-r] <path>       delete a file (or folder with -r)"),
+  L("  tree [path]          draw the folder tree"),
+  L("  clear                wipe the screen  (Ctrl+L)"),
+  L("  history              commands you've typed"),
+  L("  whoami / hostname    identity crisis helpers"),
+  L("  date / uname         time & system info"),
+  L("  neofetch             fancy system summary"),
+  L("  cowsay <text>        a cow says it"),
+  L("  banner <word>        BIG letters"),
+  L("  matrix               follow the white rabbit"),
+  L("  theme <name>         "+THEMES.join(" · ")),
+  L("  open <app>           launch a Tools app (open = list)"),
+  L("  reset                factory-reset the fake filesystem"),
+  L("  sudo / exit          try them and see","dim"),
+  L("Tab completes · ↑/↓ history · Ctrl+C cancels a line","dim")];
+}
+function lsLines(state,args){
+  var flags="",targets=[];
+  args.forEach(function(a){if(a[0]==="-"&&a.length>1)flags+=a.slice(1);else targets.push(a);});
+  var showAll=flags.indexOf("a")>=0,long=flags.indexOf("l")>=0;
+  var path=targets.length?resolvePath(state.cwd,targets[0]):state.cwd;
+  var node=getNode(state.fs,path);
+  if(!node)return[err("ls: cannot access '"+(targets[0]||path)+"': No such file or directory")];
+  if(node.type==="file")return[seg([{text:targets[0],cls:targets[0].endsWith(".sh")?"exec":""}])];
+  var names=Object.keys(node.children).sort(function(a,b){
+    var da=node.children[a].type==="dir",db=node.children[b].type==="dir";
+    if(da!==db)return da?-1:1;return a.toLowerCase()<b.toLowerCase()?-1:1;});
+  if(!showAll)names=names.filter(function(n){return n[0]!==".";});
+  if(!names.length)return[L("(empty)","dim")];
+  if(long){
+    var out=[L("total "+names.length,"dim")];
+    names.forEach(function(n){
+      var c=node.children[n],isDir=c.type==="dir";
+      var size=isDir?Object.keys(c.children).length+" items":(c.content.length+" B");
+      var perms=isDir?"drwxr-xr-x":(n.endsWith(".sh")?"-rwxr-xr-x":"-rw-r--r--");
+      out.push(seg([{text:perms+"  user  "+size.padStart(8)+"  ",cls:"dim"},
+        {text:n+(isDir?"/":""),cls:isDir?"dir":(n.endsWith(".sh")?"exec":(n[0]==="."?"hidden-f":""))}]));
+    });
+    return out;
+  }
+  var parts=[];
+  names.forEach(function(n,i){
+    var c=node.children[n],isDir=c.type==="dir";
+    parts.push({text:n+(isDir?"/":""),cls:isDir?"dir":(n.endsWith(".sh")?"exec":(n[0]==="."?"hidden-f":""))});
+    if(i<names.length-1)parts.push({text:"   ",cls:""});
+  });
+  return[seg(parts)];
+}
+function treeLines(state,args){
+  var path=args.length?resolvePath(state.cwd,args[0]):state.cwd;
+  var node=getNode(state.fs,path);
+  if(!node)return[err("tree: '"+args[0]+"': No such file or directory")];
+  if(node.type==="file")return[L(args[0])];
+  var out=[seg([{text:displayPath(path),cls:"dir"}])],dirs=0,files=0;
+  (function walk(n,prefix){
+    var names=Object.keys(n.children).filter(function(x){return x[0]!==".";}).sort();
+    names.forEach(function(name,i){
+      var last=i===names.length-1,c=n.children[name],isDir=c.type==="dir";
+      if(isDir)dirs++;else files++;
+      out.push(seg([{text:prefix+(last?"└── ":"├── "),cls:"dim"},
+        {text:name+(isDir?"/":""),cls:isDir?"dir":""}]));
+      if(isDir)walk(c,prefix+(last?"    ":"│   "));
+    });
+  })(node,"");
+  out.push(L(dirs+" directories, "+files+" files","dim"));
+  return out;
+}
+function cowsayLines(text){
+  text=text||"moo";
+  var words=text.split(/\s+/),lines=[],cur="";
+  words.forEach(function(w){
+    if((cur+" "+w).trim().length>38&&cur){lines.push(cur);cur=w;}else cur=(cur+" "+w).trim();
+  });
+  if(cur)lines.push(cur);
+  var w=Math.max.apply(null,lines.map(function(s){return s.length;}));
+  var out=[L(" "+"_".repeat(w+2))];
+  lines.forEach(function(s,i){
+    var l,r;
+    if(lines.length===1){l="<";r=">";}
+    else if(i===0){l="/";r="\\";}
+    else if(i===lines.length-1){l="\\";r="/";}
+    else{l="|";r="|";}
+    out.push(L(l+" "+s.padEnd(w)+" "+r));
+  });
+  out.push(L(" "+"-".repeat(w+2)));
+  ["        \\   ^__^","         \\  (oo)\\_______","            (__)\\       )\\/\\",
+   "                ||----w |","                ||     ||"].forEach(function(s){out.push(L(s));});
+  return out;
+}
+function neofetchLines(state){
+  var up=Math.max(1,Math.round((Date.now()-state.bootTime)/1000));
+  var upStr=up<60?up+"s":Math.floor(up/60)+"m "+(up%60)+"s";
+  var art=["  _______          "," |  >_   |         "," |_______|         ",
+           "  _|___|_          "," |_______|         ","   ToolsOS         "];
+  var info=[
+    ["user@tools","accent"],["─────────────────","dim"],
+    ["OS: ","ToolsOS 1.0 (browser edition)"],
+    ["Host: ","this very tab"],
+    ["Shell: ","jsh — Jaspy Shell"],
+    ["Theme: ",state.theme],
+    ["Files: ",countNodes(state.fs)+" in the fake filesystem"],
+    ["Uptime: ",upStr],
+    ["CPU: ","Imagination™ 9000 (∞ cores)"],
+    ["Memory: ","as much as localStorage allows"],
+    ["Real machine: ","none. It's a simulator. 🙂"]];
+  var out=[];
+  for(var i=0;i<Math.max(art.length,info.length);i++){
+    var parts=[{text:(art[i]||"").padEnd(22),cls:"accent"}];
+    var inf=info[i];
+    if(inf){
+      if(inf.length===2&&inf[0].indexOf(":")===-1)parts.push({text:inf[0],cls:inf[1]});
+      else parts.push({text:inf[0],cls:"accent"},{text:inf[1],cls:""});
+    }
+    out.push(seg(parts));
+  }
+  out.push(seg([{text:"● ",cls:"err"},{text:"● ",cls:"warn"},{text:"● ",cls:"accent"},
+    {text:"● ",cls:"dir"},{text:"● ",cls:"path"},{text:"●",cls:"dim"}]));
+  return out;
+}
+function execute(state,rawLine){
+  var line=(rawLine||"").trim();
+  var result={lines:[],clear:false,action:null,actionArg:null,fsChanged:false};
+  if(!line)return result;
+  state.history.push(line);
+  if(state.history.length>200)state.history.shift();
+  var tokens=tokenize(line);
+  var cmd=tokens[0].toLowerCase(),args=tokens.slice(1);
+  var i,path,node;
+  switch(cmd){
+    case "help":result.lines=helpLines();break;
+    case "ls":result.lines=lsLines(state,args);break;
+    case "pwd":result.lines=[L(state.cwd)];break;
+    case "cd":{
+      var target=args[0]||"~";
+      if(target==="-"){var t=state.cwd;state.cwd=state.prevCwd;state.prevCwd=t;
+        result.lines=[L(state.cwd,"dim")];break;}
+      path=resolvePath(state.cwd,target);node=getNode(state.fs,path);
+      if(!node)result.lines=[err("cd: no such file or directory: "+target)];
+      else if(node.type!=="dir")result.lines=[err("cd: not a directory: "+target)];
+      else{state.prevCwd=state.cwd;state.cwd=path;}
+      break;}
+    case "cat":{
+      if(!args.length){result.lines=[err("cat: missing file operand (try: cat readme.txt)")];break;}
+      args.forEach(function(a){
+        var n=getNode(state.fs,resolvePath(state.cwd,a));
+        if(!n)result.lines.push(err("cat: "+a+": No such file or directory"));
+        else if(n.type==="dir")result.lines.push(err("cat: "+a+": Is a directory"));
+        else n.content.replace(/\n$/,"").split("\n").forEach(function(s){result.lines.push(L(s));});
+      });
+      break;}
+    case "echo":{
+      var ri=args.findIndex(function(a){return a===">"||a===">>";});
+      if(ri===-1){result.lines=[L(args.join(" "))];break;}
+      var text=args.slice(0,ri).join(" "),dest=args[ri+1];
+      if(!dest){result.lines=[err("echo: syntax error near unexpected token `newline'")];break;}
+      path=resolvePath(state.cwd,dest);
+      var gp=getParent(state.fs,path);
+      if(!gp.parent||gp.parent.type!=="dir"){result.lines=[err("echo: "+dest+": No such file or directory")];break;}
+      var existing=gp.parent.children[gp.name];
+      if(existing&&existing.type==="dir"){result.lines=[err("echo: "+dest+": Is a directory")];break;}
+      if(args[ri]===">>"&&existing)existing.content+=text+"\n";
+      else gp.parent.children[gp.name]=file(text+"\n");
+      result.fsChanged=true;
+      break;}
+    case "mkdir":{
+      var parents=false,names=[];
+      args.forEach(function(a){if(a==="-p")parents=true;else names.push(a);});
+      if(!names.length){result.lines=[err("mkdir: missing operand")];break;}
+      names.forEach(function(name){
+        var p=resolvePath(state.cwd,name);
+        if(getNode(state.fs,p)){result.lines.push(err("mkdir: cannot create directory '"+name+"': File exists"));return;}
+        var parts=p.split("/").filter(Boolean),cur=state.fs,ok=true;
+        for(var j=0;j<parts.length;j++){
+          var child=cur.children[parts[j]];
+          if(!child){
+            if(j<parts.length-1&&!parents){result.lines.push(err("mkdir: cannot create directory '"+name+"': No such file or directory"));ok=false;break;}
+            child=dir({});cur.children[parts[j]]=child;
+          }else if(child.type!=="dir"){result.lines.push(err("mkdir: '"+name+"': Not a directory"));ok=false;break;}
+          cur=child;
+        }
+        if(ok)result.fsChanged=true;
+      });
+      break;}
+    case "touch":{
+      if(!args.length){result.lines=[err("touch: missing file operand")];break;}
+      args.forEach(function(a){
+        var p=resolvePath(state.cwd,a),g=getParent(state.fs,p);
+        if(!g.parent||g.parent.type!=="dir"){result.lines.push(err("touch: cannot touch '"+a+"': No such file or directory"));return;}
+        if(!g.parent.children[g.name]){g.parent.children[g.name]=file("");result.fsChanged=true;}
+      });
+      break;}
+    case "rm":{
+      var flags="",targets=[];
+      args.forEach(function(a){if(a[0]==="-"&&a.length>1)flags+=a.slice(1);else targets.push(a);});
+      if(!targets.length){result.lines=[err("rm: missing operand")];break;}
+      targets.forEach(function(a){
+        var p=resolvePath(state.cwd,a);
+        if(p==="/"||p===HOME){
+          result.lines.push(L("rm: nice try. 😏 The simulator refuses to delete "+(p==="/"?"the entire universe":"your home")+".","warn"));return;}
+        var g=getParent(state.fs,p),n=g.parent&&g.parent.children[g.name];
+        if(!n){result.lines.push(err("rm: cannot remove '"+a+"': No such file or directory"));return;}
+        if(n.type==="dir"&&flags.indexOf("r")===-1){
+          result.lines.push(err("rm: cannot remove '"+a+"': Is a directory (use rm -r)"));return;}
+        delete g.parent.children[g.name];result.fsChanged=true;
+        if(state.cwd===p||state.cwd.indexOf(p+"/")===0)state.cwd=HOME;
+      });
+      break;}
+    case "clear":result.clear=true;break;
+    case "whoami":result.lines=[L("user (simulated, but with real feelings)")];break;
+    case "hostname":result.lines=[L("tools")];break;
+    case "date":result.lines=[L(new Date().toString())];break;
+    case "uname":result.lines=[L(args.indexOf("-a")>=0?
+      "ToolsOS tools 1.0.0-browser #1 SMP PRETEND x86_64 GNU/Imaginary":"ToolsOS")];break;
+    case "history":
+      result.lines=state.history.map(function(h,idx){return L("  "+(idx+1)+"  "+h);});
+      break;
+    case "neofetch":result.lines=neofetchLines(state);break;
+    case "cowsay":result.lines=cowsayLines(args.join(" "));break;
+    case "banner":case "figlet":{
+      if(!args.length){result.lines=[err("banner: give me a word (banner HELLO)")];break;}
+      result.lines=bannerLines(args.join(" ")).map(function(s){return L(s,"accent");});
+      break;}
+    case "matrix":
+      result.lines=[L("Wake up, Neo... (any key or click to stop)","accent")];
+      result.action="matrix";break;
+    case "theme":{
+      if(!args.length){result.lines=[L("Current theme: "+state.theme+"  ·  options: "+THEMES.join(", "))];break;}
+      var th=args[0].toLowerCase();
+      if(THEMES.indexOf(th)===-1){result.lines=[err("theme: unknown theme '"+args[0]+"' — try: "+THEMES.join(", "))];break;}
+      state.theme=th;result.action="theme";result.actionArg=th;
+      result.lines=[L("Theme set to "+th+" 🎨","accent")];
+      break;}
+    case "open":{
+      if(!args.length){
+        result.lines=[L("Apps you can open:","accent"),L("  "+Object.keys(APPS).join("  "))];
+        break;}
+      var key=args[0].toLowerCase().replace(/[^a-z0-9]/g,"");
+      if(!APPS[key]){result.lines=[err("open: no app called '"+args[0]+"' — type `open` for the list")];break;}
+      result.lines=[L("Opening "+APPS[key]+"… 🚀","accent")];
+      result.action="open";result.actionArg="/tools/"+APPS[key]+"/";
+      break;}
+    case "tree":result.lines=treeLines(state,args);break;
+    case "reset":
+      state.fs=defaultFS();state.cwd=HOME;state.prevCwd=HOME;result.fsChanged=true;
+      result.lines=[L("Filesystem factory-reset. Fresh start! 🌱","accent")];
+      break;
+    case "about":
+      result.lines=[L("Tools Terminal — a simulator. No real machine, no real shell,","dim"),
+        L("just JavaScript pretending really hard. Your fake files save","dim"),
+        L("in this browser (localStorage). Type `reset` to start over.","dim")];
+      break;
+    case "sudo":{
+      var rest=args.join(" ");
+      if(/make me a sandwich/i.test(rest))result.lines=[L("Okay. 🥪","accent")];
+      else if(/rm\s+-rf\s+\//.test(rest))result.lines=[L("sudo: absolutely not. Even pretend computers have limits. 🙅","warn")];
+      else if(!rest)result.lines=[err("usage: sudo <command>  (spoiler: it won't work)")];
+      else result.lines=[L("user is not in the sudoers file. This incident will be reported.","err"),
+        L("(Reported to whom? Nobody. It's a simulator.)","dim")];
+      break;}
+    case "exit":case "logout":case "quit":
+      result.lines=[L("logout"),L("...just kidding. There's no escape. 😈","warn")];
+      result.action="exit";break;
+    default:{
+      var best=null,bestD=99;
+      COMMANDS.forEach(function(c){var d=levenshtein(cmd,c);if(d<bestD){bestD=d;best=c;}});
+      result.lines=[err("jsh: command not found: "+tokens[0])];
+      if(bestD<=2)result.lines.push(L("Did you mean '"+best+"'?","warn"));
+      else result.lines.push(L("Type `help` to see what I can do.","dim"));
+    }
+  }
+  return result;
+}
+/* ================= tab completion ================= */
+function complete(state,input){
+  var endsSpace=/\s$/.test(input);
+  var parts=input.split(/\s+/).filter(Boolean);
+  var current=endsSpace?"":(parts[parts.length-1]||"");
+  var isFirst=parts.length===0||(parts.length===1&&!endsSpace);
+  var candidates=[];
+  if(isFirst){
+    candidates=COMMANDS.filter(function(c){return c.indexOf(current.toLowerCase())===0;});
+  }else{
+    var slash=current.lastIndexOf("/");
+    var dirPart=slash>=0?current.slice(0,slash+1):"";
+    var base=slash>=0?current.slice(slash+1):current;
+    var dirNode=getNode(state.fs,resolvePath(state.cwd,dirPart||"."));
+    if(dirNode&&dirNode.type==="dir"){
+      candidates=Object.keys(dirNode.children)
+        .filter(function(n){return n.indexOf(base)===0&&(base[0]==="."||n[0]!==".");})
+        .map(function(n){return dirPart+n+(dirNode.children[n].type==="dir"?"/":"");});
+    }
+    if(parts[0]==="theme"&&parts.length<=2)
+      candidates=THEMES.filter(function(t){return t.indexOf(current)===0;});
+    if(parts[0]==="open"&&parts.length<=2)
+      candidates=Object.keys(APPS).filter(function(a){return a.indexOf(current)===0;});
+  }
+  if(!candidates.length)return{value:input,candidates:[]};
+  var prefix=candidates[0];
+  candidates.forEach(function(c){
+    var j=0;while(j<prefix.length&&j<c.length&&prefix[j]===c[j])j++;
+    prefix=prefix.slice(0,j);
+  });
+  var head=endsSpace?input:input.slice(0,input.length-current.length);
+  var value=head+prefix;
+  if(candidates.length===1&&!value.endsWith("/"))value+=" ";
+  return{value:value,candidates:candidates};
+}
+/* ================= browser UI ================= */
+function initUI(){
+  var FS_KEY="tools-terminal-fs-v1",THEME_KEY="tools-terminal-theme",HIST_KEY="tools-terminal-history";
+  var savedFS=null;
+  try{savedFS=JSON.parse(localStorage.getItem(FS_KEY)||"null");}catch(e){}
+  var state=createState(savedFS&&savedFS.type==="dir"?savedFS:null);
+  try{
+    var th=localStorage.getItem(THEME_KEY);
+    if(th&&THEMES.indexOf(th)>=0)state.theme=th;
+    var hist=JSON.parse(localStorage.getItem(HIST_KEY)||"[]");
+    if(Array.isArray(hist))state.history=hist.slice(-200);
+  }catch(e){}
+  var term=document.getElementById("term"),screen=document.getElementById("screen"),
+      output=document.getElementById("output"),input=document.getElementById("cmd"),
+      promptEl=document.getElementById("prompt"),canvas=document.getElementById("matrixCanvas");
+  term.dataset.theme=state.theme;
+  var histIdx=null,savedDraft="";
+  function saveFS(){try{localStorage.setItem(FS_KEY,JSON.stringify(state.fs));}catch(e){}}
+  function saveMeta(){try{
+    localStorage.setItem(THEME_KEY,state.theme);
+    localStorage.setItem(HIST_KEY,JSON.stringify(state.history.slice(-200)));
+  }catch(e){}}
+  function renderPrompt(){
+    promptEl.innerHTML="";
+    var a=document.createElement("span");a.textContent="user@tools:";
+    var b=document.createElement("span");b.className="ppath";b.textContent=displayPath(state.cwd);
+    var c=document.createElement("span");c.textContent="$ ";
+    promptEl.append(a,b,c);
+    document.querySelector(".titlebar .t").textContent="user@tools: "+displayPath(state.cwd)+" — jsh (simulator)";
+  }
+  function printLines(lines){
+    (lines||[]).forEach(function(ln){
+      var div=document.createElement("div");div.className="line";
+      if(ln.segments){
+        ln.segments.forEach(function(s){
+          var sp=document.createElement("span");
+          if(s.cls)sp.className=s.cls;
+          sp.textContent=s.text;div.appendChild(sp);
+        });
+      }else{
+        if(ln.cls){var sp2=document.createElement("span");sp2.className=ln.cls;sp2.textContent=ln.text;div.appendChild(sp2);}
+        else div.textContent=ln.text;
+      }
+      output.appendChild(div);
+    });
+    screen.scrollTop=screen.scrollHeight;
+  }
+  function printEcho(line){
+    var div=document.createElement("div");div.className="line";
+    var p=document.createElement("span");
+    p.innerHTML="";
+    var a=document.createElement("span");a.style.color="var(--prompt)";a.style.fontWeight="700";a.textContent="user@tools:";
+    var b=document.createElement("span");b.style.color="var(--path)";b.style.fontWeight="700";b.textContent=displayPath(state.cwd);
+    var c=document.createElement("span");c.style.color="var(--prompt)";c.style.fontWeight="700";c.textContent="$ ";
+    p.append(a,b,c);
+    div.append(p,document.createTextNode(line));
+    output.appendChild(div);
+  }
+  function boot(){
+    printLines([
+      L("ToolsOS 1.0 (browser edition) — jsh","accent"),
+      L("Simulator: nothing here runs on a real machine.","dim"),
+      L("Type `help` for commands, `ls` to look around. There's a hidden file somewhere… 👀","dim"),
+      L("")
+    ]);
+  }
+  /* matrix overlay */
+  var matrixTimer=null;
+  function stopMatrix(){
+    if(matrixTimer){clearInterval(matrixTimer);matrixTimer=null;}
+    canvas.style.display="none";input.focus();
+  }
+  function startMatrix(){
+    var ctx=canvas.getContext("2d");
+    canvas.width=term.clientWidth;canvas.height=term.clientHeight;
+    canvas.style.display="block";
+    var chars="アイウエオカキクケコサシスセソタチツテト0123456789ABCDEF<>/\\|+=*";
+    var fontSize=16,cols=Math.floor(canvas.width/fontSize),drops=[];
+    for(var i=0;i<cols;i++)drops[i]=Math.random()*-40;
+    ctx.fillStyle="#000";ctx.fillRect(0,0,canvas.width,canvas.height);
+    var started=Date.now();
+    matrixTimer=setInterval(function(){
+      ctx.fillStyle="rgba(0,0,0,0.08)";ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.font=fontSize+"px monospace";
+      for(var j=0;j<cols;j++){
+        var ch=chars[Math.floor(Math.random()*chars.length)];
+        ctx.fillStyle=Math.random()<0.06?"#c8ffd4":"#00ff41";
+        ctx.fillText(ch,j*fontSize,drops[j]*fontSize);
+        if(drops[j]*fontSize>canvas.height&&Math.random()>0.976)drops[j]=0;
+        drops[j]++;
+      }
+      if(Date.now()-started>15000)stopMatrix();
+    },50);
+  }
+  canvas.addEventListener("click",stopMatrix);
+  document.addEventListener("keydown",function(e){
+    if(matrixTimer){e.preventDefault();stopMatrix();}
+  },true);
+  function run(line){
+    printEcho(line);
+    var res=execute(state,line);
+    if(res.clear)output.innerHTML="";
+    printLines(res.lines);
+    if(res.fsChanged)saveFS();
+    saveMeta();renderPrompt();
+    screen.scrollTop=screen.scrollHeight;
+    if(res.action==="theme")term.dataset.theme=res.actionArg;
+    else if(res.action==="open")setTimeout(function(){window.open(res.actionArg,"_blank");},350);
+    else if(res.action==="matrix")setTimeout(startMatrix,60);
+    else if(res.action==="exit")setTimeout(function(){
+      output.innerHTML="";state.cwd=HOME;renderPrompt();boot();
+    },1400);
+  }
+  input.addEventListener("keydown",function(e){
+    if(e.key==="Enter"){
+      var line=input.value;input.value="";histIdx=null;
+      run(line);
+    }else if(e.key==="Tab"){
+      e.preventDefault();
+      var r=complete(state,input.value);
+      if(r.candidates.length>1&&r.value===input.value){
+        printEcho(input.value);
+        printLines([L(r.candidates.join("   "),"dim")]);
+      }
+      input.value=r.value;
+    }else if(e.key==="ArrowUp"){
+      e.preventDefault();
+      if(!state.history.length)return;
+      if(histIdx===null){savedDraft=input.value;histIdx=state.history.length-1;}
+      else if(histIdx>0)histIdx--;
+      input.value=state.history[histIdx];
+      requestAnimationFrame(function(){input.setSelectionRange(input.value.length,input.value.length);});
+    }else if(e.key==="ArrowDown"){
+      e.preventDefault();
+      if(histIdx===null)return;
+      if(histIdx<state.history.length-1){histIdx++;input.value=state.history[histIdx];}
+      else{histIdx=null;input.value=savedDraft;}
+    }else if(e.ctrlKey&&e.key.toLowerCase()==="l"){
+      e.preventDefault();output.innerHTML="";
+    }else if(e.ctrlKey&&e.key.toLowerCase()==="c"){
+      if(!window.getSelection().toString()){
+        e.preventDefault();
+        printEcho(input.value+"^C");
+        input.value="";histIdx=null;
+        screen.scrollTop=screen.scrollHeight;
+      }
+    }else if(e.ctrlKey&&e.key.toLowerCase()==="u"){
+      e.preventDefault();input.value="";
+    }
+  });
+  screen.addEventListener("click",function(){
+    if(!window.getSelection().toString())input.focus();
+  });
+  term.addEventListener("click",function(){input.focus();});
+  document.querySelectorAll("[data-run]").forEach(function(btn){
+    btn.addEventListener("click",function(){run(btn.dataset.run);input.focus();});
+  });
+  document.getElementById("resetBtn").addEventListener("click",function(){
+    run("reset");input.focus();
+  });
+  renderPrompt();boot();input.focus();
+}
+if(typeof document!=="undefined"&&document.getElementById&&document.getElementById("term"))initUI();
+</script></body></html>

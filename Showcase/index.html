@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project Showcase · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#3a2a12,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:1100px;margin:0 auto;padding:64px 20px}
+h1{font-size:2.4rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 20px}a{color:#7dd3fc}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.bar input,.bar select{flex:1;min-width:160px;padding:12px 14px;border-radius:12px;border:1px solid #2e3648;background:#1a1e27;color:#fff;font:inherit}
+.btn{padding:12px 20px;border:0;border-radius:12px;background:#fbbf24;color:#2b1d02;font-weight:800;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.card{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;overflow:hidden;transition:.15s}
+.card:hover{transform:translateY(-3px);border-color:#fbbf24}
+.thumb{height:150px;display:grid;place-items:center;font-size:3rem;font-weight:800;color:#fff8;text-transform:uppercase}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.body{padding:16px}
+.body h3{margin:0 0 6px}
+.chip{display:inline-block;background:#4a3510;color:#fcd34d;border-radius:999px;padding:2px 10px;font-size:.75rem;font-weight:700}
+.desc{color:#c6cdd8;font-size:.92rem;line-height:1.55;margin:10px 0;white-space:pre-wrap;word-break:break-word}
+.meta{color:#9aa4b2;font-size:.85rem}
+.visit{display:inline-block;margin-top:12px;background:#fbbf24;color:#2b1d02;font-weight:800;text-decoration:none;padding:9px 16px;border-radius:999px}
+.del{background:none;border:0;color:#f87171;cursor:pointer;font-size:.85rem;padding:0;margin-left:12px}
+form.card{display:none;padding:20px;margin-bottom:16px}form.card.open{display:block}
+form label{display:block;font-size:.8rem;color:#9aa4b2;margin:12px 0 4px}
+form input,form select,form textarea{width:100%;padding:11px 13px;border-radius:10px;border:1px solid #2e3648;background:#11141b;color:#fff;font:inherit}
+form textarea{height:100px;resize:vertical}
+#status{color:#9aa4b2;margin:10px 2px}.empty{color:#9aa4b2;text-align:center;padding:40px 0;grid-column:1/-1}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🌟 Project Showcase</h1>
+<p class="sub">Things people built. Sign in to show off your project.</p>
+<div class="bar">
+  <input id="search" type="search" placeholder="Search projects…" autocomplete="off">
+  <select id="catFilter"><option value="">All categories</option></select>
+  <button class="btn" id="newBtn">＋ Submit project</button>
+</div>
+<form class="card" id="submitForm">
+  <h3 style="margin:0">Submit a project</h3>
+  <label>Title</label><input id="title" maxlength="120" placeholder="My awesome game">
+  <label>Description</label><textarea id="desc" maxlength="1000" placeholder="What is it? How does it work?"></textarea>
+  <label>Category</label>
+  <select id="cat"><option>Game</option><option>Website</option><option>Tool</option><option>Art</option><option>Music</option><option>Other</option></select>
+  <label>Project link (https://…)</label><input id="link" type="url" maxlength="500" placeholder="https://…">
+  <label>Image URL (optional, https://…)</label><input id="image" type="url" maxlength="500" placeholder="https://…/screenshot.png">
+  <div style="margin-top:16px"><button type="submit" class="btn">Publish project</button></div>
+</form>
+<div id="status">Loading projects…</div>
+<div class="grid" id="grid"></div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let projects=[];
+function me(){return window.ToolsAuth&&ToolsAuth.user();}
+function esc(s){const d=document.createElement("div");d.textContent=String(s==null?"":s);return d.innerHTML;}
+function safeLink(l){return /^https?:\/\//i.test(String(l||"").trim())?String(l).trim():"";}
+function when(ts){const d=new Date(Number(ts)||0);return isNaN(d)?"":d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});}
+function gradient(title){
+  let h=0;const s=String(title||"?");
+  for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;
+  return "linear-gradient(135deg,hsl("+h+",70%,38%),hsl("+((h+70)%360)+",70%,24%))";
+}
+function render(){
+  const q=$("search").value.trim().toLowerCase(),cat=$("catFilter").value;
+  const shown=projects.filter(p=>(!cat||p.category===cat)&&(!q||
+    String(p.title||"").toLowerCase().includes(q)||String(p.body||"").toLowerCase().includes(q)||
+    String(p.author||"").toLowerCase().includes(q)));
+  const grid=$("grid");grid.innerHTML="";
+  if(!shown.length){grid.innerHTML='<div class="empty">No projects yet. Submit the first one! 🌟</div>';return;}
+  const my=me();
+  shown.forEach(p=>{
+    const card=document.createElement("section");card.className="card";
+    const thumb=document.createElement("div");thumb.className="thumb";
+    thumb.style.background=gradient(p.title);
+    thumb.textContent=String(p.title||"?").trim().slice(0,1)||"?";
+    const imgUrl=safeLink(p.image);
+    if(imgUrl){
+      const img=document.createElement("img");img.src=imgUrl;img.alt="";img.loading="lazy";
+      img.onerror=()=>img.remove();
+      thumb.textContent="";thumb.appendChild(img);
+    }
+    const body=document.createElement("div");body.className="body";
+    const h=document.createElement("h3");h.textContent=p.title||"Untitled project";
+    const chip=document.createElement("span");chip.className="chip";chip.textContent=p.category||"Other";
+    const desc=document.createElement("div");desc.className="desc";desc.textContent=p.body||"";
+    const meta=document.createElement("div");meta.className="meta";
+    meta.textContent="by "+(p.author||"Someone")+(p.role==="admin"?" 👑":"")+(p.pro?" ⭐":"")+" · "+when(p.created);
+    body.append(h,chip,desc,meta);
+    const link=safeLink(p.link);
+    if(link){
+      const a=document.createElement("a");a.className="visit";a.href=link;
+      a.target="_blank";a.rel="noopener noreferrer";a.textContent="Visit project ↗";
+      body.appendChild(a);
+    }
+    if(my&&(my.email===p.authorEmail||my.role==="admin")){
+      const del=document.createElement("button");del.className="del";del.textContent="🗑 Delete";
+      del.onclick=async()=>{if(!confirm("Delete this project?"))return;
+        try{await ToolsAuth.api("communityDelete",{kind:"showcase",id:p.id,authorEmail:p.authorEmail},"overlay");
+          projects=projects.filter(x=>x.id!==p.id);syncCats();render();}catch(e){alert(e.message);}};
+      body.appendChild(del);
+    }
+    card.append(thumb,body);
+    grid.appendChild(card);
+  });
+}
+function syncCats(){
+  const cats=[...new Set(projects.map(p=>p.category).filter(Boolean))].sort();
+  const cur=$("catFilter").value;
+  $("catFilter").innerHTML='<option value="">All categories</option>'+cats.map(c=>'<option>'+esc(c)+'</option>').join("");
+  $("catFilter").value=cats.includes(cur)?cur:"";
+}
+$("newBtn").onclick=()=>{
+  if(!me()){alert("Sign in (top-left) to submit a project.");return;}
+  $("submitForm").classList.toggle("open");$("title").focus();
+};
+$("submitForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const title=$("title").value.trim(),link=$("link").value.trim(),image=$("image").value.trim();
+  if(!title){alert("Give your project a title.");return;}
+  if(link&&!safeLink(link)){alert("Project link must start with http:// or https://");return;}
+  if(image&&!safeLink(image)){alert("Image URL must start with http:// or https://");return;}
+  try{
+    const item=await ToolsAuth.api("communityPost",{kind:"showcase",data:{
+      title,body:$("desc").value.trim(),category:$("cat").value,link,image}},"overlay");
+    if(item&&item.id)projects.unshift(item);else await load();
+    e.target.reset();$("submitForm").classList.remove("open");syncCats();render();
+  }catch(err){alert(err.message);}
+});
+async function load(){
+  try{
+    projects=await ToolsAuth.api("communityList",{kind:"showcase",limit:200},"pill")||[];
+    $("status").textContent=projects.length+" project"+(projects.length===1?"":"s");
+  }catch(e){$("status").textContent="Couldn't load projects: "+e.message;}
+  syncCats();render();
+}
+$("search").addEventListener("input",render);
+$("catFilter").addEventListener("change",render);
+load();
+</script></body></html>

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Polls · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#2a1a3a,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:900px;margin:0 auto;padding:64px 20px}
+h1{font-size:2.4rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 20px}a{color:#7dd3fc}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.bar input,.bar select{flex:1;min-width:160px;padding:12px 14px;border-radius:12px;border:1px solid #2e3648;background:#1a1e27;color:#fff;font:inherit}
+.btn{padding:12px 20px;border:0;border-radius:12px;background:#a78bfa;color:#1e1033;font-weight:800;cursor:pointer}
+.btn.alt{background:#232936;color:#eee;border:1px solid #2e3648}
+.card{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:18px;margin-bottom:14px}
+.card h3{margin:0 0 4px;font-size:1.15rem}
+.meta{color:#9aa4b2;font-size:.85rem;margin-bottom:12px}
+.chip{display:inline-block;background:#3b2d5c;color:#e9e2ff;border-radius:999px;padding:2px 10px;font-size:.75rem;font-weight:700;margin-right:6px}
+.opt{position:relative;display:block;width:100%;text-align:left;background:#11141b;border:1px solid #2e3648;border-radius:12px;padding:12px 14px;margin:8px 0;color:#eee;cursor:pointer;overflow:hidden;font:inherit}
+.opt:hover{border-color:#a78bfa}
+.opt .fill{position:absolute;inset:0;width:0;background:rgba(167,139,250,.22);transition:width .5s}
+.opt.mine{border-color:#a78bfa;box-shadow:0 0 0 1px #a78bfa inset}
+.opt .row{position:relative;display:flex;gap:8px;align-items:center}
+.opt .label{flex:1}.opt .pct{font-weight:800;color:#c4b5fd}
+.del{background:none;border:0;color:#f87171;cursor:pointer;font-size:.85rem;padding:0}
+form.card{display:none}form.card.open{display:block}
+form label{display:block;font-size:.8rem;color:#9aa4b2;margin:12px 0 4px}
+form input,form select{width:100%;padding:11px 13px;border-radius:10px;border:1px solid #2e3648;background:#11141b;color:#fff;font:inherit}
+.optrow{display:flex;gap:8px;margin-bottom:8px}.optrow button{background:#232936;color:#f87171;border:1px solid #2e3648;border-radius:10px;padding:0 14px;cursor:pointer}
+#status{color:#9aa4b2;margin:10px 2px}.empty{color:#9aa4b2;text-align:center;padding:40px 0}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🗳 Polls</h1>
+<p class="sub">Vote on community polls — you can change your vote anytime. Sign in to create and vote.</p>
+<div class="bar">
+  <input id="search" type="search" placeholder="Search polls…" autocomplete="off">
+  <select id="catFilter"><option value="">All categories</option></select>
+  <button class="btn" id="newBtn">＋ New poll</button>
+</div>
+<form class="card" id="createForm">
+  <h3>Create a poll</h3>
+  <label>Question</label><input id="q" maxlength="200" placeholder="What should we build next?">
+  <label>Category</label>
+  <select id="cat"><option>General</option><option>Games</option><option>Tools</option><option>Fun</option><option>Ideas</option></select>
+  <label>Options (2–10)</label>
+  <div id="optInputs"></div>
+  <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+    <button type="button" class="btn alt" id="addOpt">＋ Add option</button>
+    <button type="submit" class="btn">Publish poll</button>
+  </div>
+</form>
+<div id="status">Loading polls…</div>
+<div id="list"></div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let polls=[];
+function me(){return window.ToolsAuth&&ToolsAuth.user();}
+function esc(s){const d=document.createElement("div");d.textContent=String(s==null?"":s);return d.innerHTML;}
+function when(ts){const d=new Date(Number(ts)||0);return isNaN(d)?"":d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});}
+function counts(p){
+  const c=(p.options||[]).map(()=>0); let total=0;
+  Object.values(p.votes||{}).forEach(v=>{const i=Number(v);if(i>=0&&i<c.length){c[i]++;total++;}});
+  return {c,total};
+}
+function render(){
+  const q=$("search").value.trim().toLowerCase(), cat=$("catFilter").value;
+  const shown=polls.filter(p=>(!cat||p.category===cat)&&(!q||String(p.title||"").toLowerCase().includes(q)||String(p.author||"").toLowerCase().includes(q)));
+  const list=$("list"); list.innerHTML="";
+  if(!shown.length){list.innerHTML='<div class="empty">No polls yet. Create the first one! 🗳</div>';return;}
+  const my=me();
+  shown.forEach(p=>{
+    const {c,total}=counts(p);
+    const myVote=my&&p.votes?p.votes[my.email]:undefined;
+    const card=document.createElement("section");card.className="card";
+    const h=document.createElement("h3");h.textContent=p.title||"Untitled poll";card.appendChild(h);
+    const meta=document.createElement("div");meta.className="meta";
+    meta.innerHTML='<span class="chip">'+esc(p.category||"General")+'</span>by '+esc(p.author||"Someone")+
+      (p.role==="admin"?" 👑":"")+(p.pro?" ⭐":"")+" · "+esc(when(p.created))+" · "+total+" vote"+(total===1?"":"s");
+    card.appendChild(meta);
+    (p.options||[]).forEach((opt,i)=>{
+      const pct=total?Math.round(c[i]/total*100):0;
+      const b=document.createElement("button");b.className="opt"+(Number(myVote)===i?" mine":"");
+      b.innerHTML='<span class="fill" style="width:'+pct+'%"></span><span class="row"><span class="label"></span>'+
+        (Number(myVote)===i?"<span>✔ your vote</span>":"")+'<span class="pct">'+pct+"% · "+c[i]+"</span></span>";
+      b.querySelector(".label").textContent=opt;
+      b.onclick=()=>vote(p,i);
+      card.appendChild(b);
+    });
+    if(my&&(my.email===p.authorEmail||my.role==="admin")){
+      const del=document.createElement("button");del.className="del";del.textContent="🗑 Delete poll";
+      del.onclick=async()=>{if(!confirm("Delete this poll?"))return;
+        try{await ToolsAuth.api("communityDelete",{kind:"poll",id:p.id,authorEmail:p.authorEmail},"overlay");
+          polls=polls.filter(x=>x.id!==p.id);render();}catch(e){alert(e.message);}};
+      card.appendChild(del);
+    }
+    list.appendChild(card);
+  });
+}
+async function vote(p,i){
+  if(!me()){alert("Sign in (top-left) to vote.");return;}
+  try{
+    const updated=await ToolsAuth.api("communityVote",{id:p.id,authorEmail:p.authorEmail,option:i},"overlay");
+    if(updated&&updated.id){const ix=polls.findIndex(x=>x.id===p.id);if(ix>=0)polls[ix]=updated;}
+    render();
+  }catch(e){alert(e.message);}
+}
+function optInput(val){
+  const row=document.createElement("div");row.className="optrow";
+  const inp=document.createElement("input");inp.maxLength=100;inp.placeholder="Option";inp.value=val||"";
+  const rm=document.createElement("button");rm.type="button";rm.textContent="×";rm.title="Remove option";
+  rm.onclick=()=>{if($("optInputs").children.length>2)row.remove();};
+  row.append(inp,rm);return row;
+}
+function resetForm(){
+  $("q").value="";$("optInputs").innerHTML="";
+  $("optInputs").append(optInput(""),optInput(""));
+}
+$("addOpt").onclick=()=>{if($("optInputs").children.length<10)$("optInputs").appendChild(optInput(""));};
+$("newBtn").onclick=()=>{
+  if(!me()){alert("Sign in (top-left) to create a poll.");return;}
+  $("createForm").classList.toggle("open");$("q").focus();
+};
+$("createForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const title=$("q").value.trim();
+  const options=[...$("optInputs").querySelectorAll("input")].map(i=>i.value.trim()).filter(Boolean);
+  if(!title){alert("Write a question first.");return;}
+  if(options.length<2){alert("Add at least 2 options.");return;}
+  try{
+    const item=await ToolsAuth.api("communityPost",{kind:"poll",data:{title,category:$("cat").value,options}},"overlay");
+    if(item&&item.id)polls.unshift(item);else await load();
+    resetForm();$("createForm").classList.remove("open");syncCats();render();
+  }catch(err){alert(err.message);}
+});
+function syncCats(){
+  const cats=[...new Set(polls.map(p=>p.category).filter(Boolean))].sort();
+  const cur=$("catFilter").value;
+  $("catFilter").innerHTML='<option value="">All categories</option>'+cats.map(c=>'<option>'+esc(c)+'</option>').join("");
+  $("catFilter").value=cats.includes(cur)?cur:"";
+}
+async function load(){
+  try{
+    polls=await ToolsAuth.api("communityList",{kind:"poll",limit:200},"pill")||[];
+    $("status").textContent=polls.length+" poll"+(polls.length===1?"":"s");
+  }catch(e){$("status").textContent="Couldn't load polls: "+e.message;}
+  syncCats();render();
+}
+$("search").addEventListener("input",render);
+$("catFilter").addEventListener("change",render);
+resetForm();load();
+</script></body></html>
