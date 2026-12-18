@@ -32,7 +32,7 @@ a{color:#7dd3fc}
  <section class="editor">
   <input id="title" placeholder="Meeting title" autocomplete="off">
   <div class="controls">
-    <button id="record">● Start recording</button>
+    <button id="record">🔒 Speech-to-text (Pro)</button>
     <button id="timestamp">⏱ Timestamp</button>
     <button id="format">✨ Auto-format</button>
     <button id="summarize">🧠 Summarize</button>
@@ -96,7 +96,9 @@ function save(){
 }
 $("title").addEventListener("input",()=>{const a=active();a.title=$("title").value;a.updated=Date.now();save();render();});
 $("body").addEventListener("input",()=>{const a=active();a.body=$("body").value;a.updated=Date.now();save();renderActions();});
-$("newMeeting").onclick=()=>{const m={id:uid(),title:"Untitled meeting",body:"",summary:"",updated:Date.now()};
+$("newMeeting").onclick=()=>{
+  const u=window.ToolsAuth&&ToolsAuth.user();
+  if(meetings.length>=50 && !(u&&(u.pro||u.role==="admin"))){ alert("Free limit reached: 50 meetings. Delete some or get Tools Pro ⭐"); return; }const m={id:uid(),title:"Untitled meeting",body:"",summary:"",updated:Date.now()};
   meetings.unshift(m);activeId=m.id;save();render();$("title").focus();$("title").select();};
 $("timestamp").onclick=()=>{
   const mins=startedAt?Math.floor((Date.now()-startedAt)/60000):0;
@@ -141,6 +143,8 @@ $("exportBtn").onclick=()=>{
   URL.revokeObjectURL(url);
 };
 $("record").onclick=()=>{
+  const u=window.ToolsAuth&&ToolsAuth.user();
+  if(!(u&&(u.pro||u.role==="admin"))){ alert("Speech-to-text is a Tools Pro ⭐ feature. Sign in and redeem a Pro code to unlock recording. Typing, auto-format, and summaries are free."); return; }
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){$("status").textContent="Speech-to-text needs Chrome or Edge.";return;}
   if(recording){recognition.stop();return;}
@@ -172,6 +176,7 @@ $("record").onclick=()=>{
   $("record").onclick=()=>{ $("record").dataset.stopping="1"; recording=false; recognition.stop(); };
 };
 render(); save();
+(function(){const u=window.ToolsAuth&&ToolsAuth.user(); if(u&&(u.pro||u.role==="admin")) $("record").textContent="● Start recording";})();
 (async()=>{
   if(window.ToolsAuth&&ToolsAuth.user()){
     $("sub").textContent="Synced to your Tools account. Record, auto-format, summarize.";
