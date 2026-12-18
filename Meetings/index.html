@@ -211,8 +211,8 @@ async function formatWithAI(){
     try{
       const chunks=await engine.chat.completions.create({
         messages:[
-          {role:"system",content:"You format meeting transcripts into clean notes. Output ONLY markdown with these sections when relevant: ## Summary, ## Key points, ## Decisions, ## Action items (as - [ ] checkboxes with owner and due date if mentioned). Fix punctuation and capitalization, remove filler words (um, uh, like), keep every fact, name, number and date. Do not invent anything."},
-          {role:"user",content:"Format this meeting transcript:\n\n"+raw.slice(0,12000)}
+          {role:"system",content:"You clean up and format meeting transcripts that came from speech-to-text, which often makes mistakes. First silently fix transcription errors using context: wrong homophones (their/there, to/too, right/write), misheard words that do not fit the sentence, garbled names of people, companies, products and technical terms, wrong numbers/dates/times, missing or wrong punctuation, repeated words, and sentences split or merged incorrectly. If a word is clearly a mishearing, replace it with the word the speaker almost certainly said. Only keep a strange word if it could genuinely be a name or technical term. Then output ONLY markdown with these sections when relevant: ## Summary, ## Key points, ## Decisions, ## Action items (as - [ ] checkboxes with owner and due date if mentioned). Remove filler words (um, uh, like). Keep every fact, name, number and date. Do not invent anything that was not said."},
+          {role:"user",content:"Fix the speech-to-text errors in this meeting transcript and format it:\n\n"+raw.slice(0,12000)}
         ],
         temperature:0.2, max_tokens:1500, stream:true
       });
