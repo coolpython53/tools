@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snake · Tools Arcade</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#12351f,#0f1115);color:#f2f4f8;min-height:100vh;text-align:center}
+main{max-width:640px;margin:0 auto;padding:64px 20px}
+h1{font-size:2.6rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 18px}a{color:#7dd3fc}
+.scores{display:flex;justify-content:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.pill{background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:9px 18px;font-weight:800}
+canvas{background:#0b1a10;border:2px solid #2e7d46;border-radius:16px;max-width:100%;height:auto;touch-action:none}
+.controls{display:flex;justify-content:center;gap:10px;margin:16px 0;flex-wrap:wrap}
+.controls button{padding:11px 20px;border-radius:999px;border:0;background:#22c55e;color:#04150a;font-weight:800;cursor:pointer}
+.controls button.alt{background:#232936;color:#eee;border:1px solid #2e3648}
+.pad{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin-top:8px}
+.pad button{height:56px;border-radius:14px;border:1px solid #2e3648;background:#1a1e27;color:#fff;font-size:1.3rem;cursor:pointer}
+.pad .empty{visibility:hidden}
+#msg{font-weight:800;min-height:1.4em}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🐍 Snake</h1>
+<p class="sub">Arrow keys / WASD / swipe. Eat apples, don't bite yourself.</p>
+<div class="scores"><span class="pill">Score: <span id="score">0</span></span>
+<span class="pill">🏆 Best: <span id="best">0</span></span>
+<span class="pill">Length: <span id="len">3</span></span></div>
+<canvas id="game" width="480" height="480"></canvas>
+<p id="msg">Press Start or hit Space</p>
+<div class="controls">
+  <button id="start">▶ Start</button>
+  <button id="pause" class="alt">⏸ Pause</button>
+  <button id="speed" class="alt">Speed: Normal</button>
+</div>
+<div class="pad">
+  <span class="empty"></span><button data-dir="up">↑</button><span class="empty"></span>
+  <button data-dir="left">←</button><button data-dir="down">↓</button><button data-dir="right">→</button>
+</div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+const c=document.getElementById("game"), ctx=c.getContext("2d");
+const N=24, S=c.width/N;
+let snake, dir, nextDir, food, score, timer=null, speedMs=130, speedName="Normal";
+let best=+localStorage.getItem("tools-snake-best")||0;
+document.getElementById("best").textContent=best;
+function reset(){
+  snake=[{x:11,y:12},{x:10,y:12},{x:9,y:12}];
+  dir={x:1,y:0}; nextDir=dir; score=0; placeFood(); draw(); update();
+}
+function placeFood(){
+  do{ food={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}; }
+  while(snake.some(s=>s.x===food.x&&s.y===food.y));
+}
+function update(){
+  document.getElementById("score").textContent=score;
+  document.getElementById("len").textContent=snake.length;
+  document.getElementById("best").textContent=best;
+}
+function draw(){
+  ctx.fillStyle="#0b1a10"; ctx.fillRect(0,0,c.width,c.height);
+  ctx.strokeStyle="rgba(255,255,255,.045)";
+  for(let i=1;i<N;i++){ctx.beginPath();ctx.moveTo(i*S,0);ctx.lineTo(i*S,c.height);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,i*S);ctx.lineTo(c.width,i*S);ctx.stroke();}
+  ctx.font=(S-2)+"px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText("🍎",food.x*S+S/2,food.y*S+S/2+1);
+  snake.forEach((s,i)=>{
+    ctx.fillStyle=i===0?"#4ade80":"hsl(140,70%,"+(52-i*0.7)+"%)";
+    const pad=i===0?1:2;
+    ctx.beginPath();
+    ctx.roundRect(s.x*S+pad,s.y*S+pad,S-pad*2,S-pad*2,6);
+    ctx.fill();
+  });
+  const h=snake[0];
+  ctx.fillStyle="#04150a";
+  ctx.beginPath();ctx.arc(h.x*S+S/2+dir.x*4-4,h.y*S+S/2+dir.y*4-4,2.4,0,7);ctx.fill();
+  ctx.beginPath();ctx.arc(h.x*S+S/2+dir.x*4+4,h.y*S+S/2+dir.y*4+4,2.4,0,7);ctx.fill();
+}
+function step(){
+  dir=nextDir;
+  const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+  if(head.x<0||head.y<0||head.x>=N||head.y>=N||snake.some(s=>s.x===head.x&&s.y===head.y)){
+    gameOver(); return;
+  }
+  snake.unshift(head);
+  if(head.x===food.x&&head.y===food.y){ score+=10; placeFood(); }
+  else snake.pop();
+  draw(); update();
+}
+function gameOver(){
+  stop();
+  if(score>best){best=score;localStorage.setItem("tools-snake-best",best);}
+  document.getElementById("msg").textContent="💀 Game over! Score "+score+(score>=best&&score>0?" — new best! 🏆":"");
+  document.getElementById("start").textContent="▶ Play again";
+  update();
+}
+function start(){
+  reset(); stop();
+  timer=setInterval(step,speedMs);
+  document.getElementById("msg").textContent="Go! 🐍";
+  document.getElementById("start").textContent="↻ Restart";
+}
+function stop(){ if(timer){clearInterval(timer);timer=null;} }
+function setDir(x,y){
+  if(dir.x===-x&&dir.y===-y) return;
+  nextDir={x,y};
+  if(!timer) start();
+}
+document.getElementById("start").onclick=start;
+document.getElementById("pause").onclick=()=>{
+  if(timer){stop();document.getElementById("msg").textContent="⏸ Paused";}
+  else if(snake){timer=setInterval(step,speedMs);document.getElementById("msg").textContent="Go! 🐍";}
+};
+document.getElementById("speed").onclick=e=>{
+  const speeds=[["Slow",180],["Normal",130],["Fast",85],["Insane",55]];
+  const i=speeds.findIndex(s=>s[0]===speedName);
+  [speedName,speedMs]=speeds[(i+1)%speeds.length];
+  e.target.textContent="Speed: "+speedName;
+  if(timer){stop();timer=setInterval(step,speedMs);}
+};
+const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+document.querySelectorAll(".pad button").forEach(b=>b.onclick=()=>setDir(...DIRS[b.dataset.dir]));
+addEventListener("keydown",e=>{
+  const k=e.key.toLowerCase();
+  const map={arrowup:"up",w:"up",arrowdown:"down",s:"down",arrowleft:"left",a:"left",arrowright:"right",d:"right"};
+  if(map[k]){e.preventDefault();setDir(...DIRS[map[k]]);}
+  if(k===" "){e.preventDefault(); timer?document.getElementById("pause").click():start();}
+});
+let tx=0,ty=0;
+c.addEventListener("touchstart",e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
+c.addEventListener("touchend",e=>{
+  const dx=e.changedTouches[0].clientX-tx, dy=e.changedTouches[0].clientY-ty;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<24) return;
+  if(Math.abs(dx)>Math.abs(dy)) setDir(dx>0?1:-1,0); else setDir(0,dy>0?1:-1);
+},{passive:true});
+reset();
+</script></body></html>

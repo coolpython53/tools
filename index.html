@@ -32,31 +32,36 @@ footer a{color:var(--accent)}
 <main>
   <div id="status">Loading…</div>
   <h2 class="section-title">Productivity apps</h2>
-  <div class="grid" id="grid"></div>
+  <div class="grid" id="grid-productivity"></div>
+  <h2 class="section-title">🕹 Arcade games</h2>
+  <div class="grid" id="grid-arcade"></div>
 </main>
 <footer><a href="https://github.com/coolpython53/tools">coolpython53/tools</a> on GitHub</footer>
 <script>
 const REPO = "coolpython53/tools";
 const KNOWN = {
-  "GPT": {icon:"🤖", color:"#10a37f", desc:"BrowserGPT — local AI chat that runs in your browser."},
-  "Todo": {icon:"✅", color:"#86efac", desc:"To-do List — tasks that sync to your account."},
-  "Notepad": {icon:"📝", color:"#fcd34d", desc:"Notepad — auto-saves and syncs to your account."},
-  "Meetings": {icon:"🎙", color:"#2dd4bf", desc:"Meeting Notes — speech-to-text, auto-format, action items, summary."},
-  "Calendar": {icon:"📅", color:"#a78bfa", desc:"Calendar — free with no limits, syncs to your account."}
+  "GPT": {section:"productivity", icon:"🤖", color:"#10a37f", desc:"BrowserGPT — local AI chat that runs in your browser."},
+  "Todo": {section:"productivity", icon:"✅", color:"#86efac", desc:"To-do List — tasks that sync to your account."},
+  "Notepad": {section:"productivity", icon:"📝", color:"#fcd34d", desc:"Notepad — auto-saves and syncs to your account."},
+  "Meetings": {section:"productivity", icon:"🎙", color:"#2dd4bf", desc:"Meeting Notes — speech-to-text, auto-format, action items, summary."},
+  "Calendar": {section:"productivity", icon:"📅", color:"#a78bfa", desc:"Calendar — free with no limits, syncs to your account."},
+  "Snake": {section:"arcade", icon:"🐍", color:"#4ade80", desc:"Snake — eat apples, grow long, don't bite yourself."}
 };
 const COLORS = ["#7dd3fc","#f0abfc","#fda4af","#fcd34d","#86efac","#a5b4fc","#fdba74"];
-const grid = document.getElementById("grid");
+const grids = {productivity:document.getElementById("grid-productivity"), arcade:document.getElementById("grid-arcade")};
 const statusEl = document.getElementById("status");
 let tools = [];
 function render(filter=""){
   const q = filter.trim().toLowerCase();
   const shown = tools.filter(t => !q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q));
-  grid.innerHTML = shown.map(t =>
+  const card = t =>
     '<a class="card" href="'+'/tools/'+encodeURIComponent(t.name)+'/">' +
       '<div class="icon" style="background:'+t.color+'">'+t.icon+'</div>' +
       '<div class="name">'+t.name+'</div>' +
       '<div class="path">/'+t.name+'/</div>' +
-      '<div class="desc">'+t.desc+'</div></a>').join("");
+      '<div class="desc">'+t.desc+'</div></a>';
+  grids.productivity.innerHTML = shown.filter(t=>t.section!=="arcade").map(card).join("");
+  grids.arcade.innerHTML = shown.filter(t=>t.section==="arcade").map(card).join("");
   statusEl.textContent = shown.length ? "" : "No tools match.";
 }
 async function load(){
@@ -75,7 +80,7 @@ async function load(){
         if(!files.some(x => x.type === "file" && x.name.toLowerCase() === "index.html")) return null;
       }catch(e){ return null; }
       const known = KNOWN[f.name] || {};
-      return {name:f.name, icon:known.icon||f.name.slice(0,1).toUpperCase(),
+      return {name:f.name, section:known.section||"productivity", icon:known.icon||f.name.slice(0,1).toUpperCase(),
               color:known.color||COLORS[idx%COLORS.length], desc:known.desc||"Open this tool."};
     }));
     const found = checks.filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
