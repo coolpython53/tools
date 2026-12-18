@@ -144,12 +144,14 @@ $("exportBtn").onclick=()=>{
   const link=document.createElement("a"); link.href=url; link.download=(a.title||"meeting").replace(/[^\w-]+/g,"-")+".md"; link.click();
   URL.revokeObjectURL(url);
 };
+let stopping=false;
 $("record").onclick=()=>{
   const u=window.ToolsAuth&&ToolsAuth.user();
   if(!(u&&(u.pro||u.role==="admin"))){ alert("Speech-to-text is a Tools Pro ⭐ feature. Sign in and redeem a Pro code to unlock recording. Typing, auto-format, and summaries are free."); return; }
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){$("status").textContent="Speech-to-text needs Chrome or Edge.";return;}
-  if(recording){recognition.stop();return;}
+  if(recording){ stopping=true; recording=false; recognition.stop(); return; }
+  stopping=false;
   recognition=new SR();
   recognition.continuous=true; recognition.interimResults=true; recognition.lang=navigator.language||"en-US";
   let finalText="";
@@ -162,20 +164,22 @@ $("record").onclick=()=>{
     $("status").textContent=interim?"🎙 "+interim:"🎙 Listening…";
     if(finalText){ insertText(finalText); finalText=""; }
   };
-  recognition.onend=()=>{ if(recording) recognition.start(); };
-  recognition.onerror=e=>{ $("status").textContent="Mic error: "+e.error; };
+  recognition.onend=()=>{
+    if(recording){ try{ recognition.start(); }catch(e){} return; }
+    if(stopping){ stopping=false;
+      $("record").textContent="● Start recording"; $("record").classList.remove("recording");
+      $("status").textContent="Stopped. Formatting with local AI…"; formatWithAI(); }
+  };
+  recognition.onerror=e=>{
+    $("status").textContent="Mic error: "+e.error;
+    if(["not-allowed","service-not-allowed","audio-capture"].includes(e.error)){
+      recording=false; stopping=false;
+      $("record").textContent="● Start recording"; $("record").classList.remove("recording");
+    }
+  };
   recognition.start(); recording=true; startedAt=Date.now();
   $("record").textContent="■ Stop recording"; $("record").classList.add("recording");
   $("status").textContent="🎙 Listening…";
-  const stopCheck=setInterval(()=>{
-    if(!recording){clearInterval(stopCheck);return;}
-  },500);
-  recognition.addEventListener("end",()=>{
-    if($("record").dataset.stopping){ recording=false; delete $("record").dataset.stopping;
-      $("record").textContent="● Start recording"; $("record").classList.remove("recording");
-      $("status").textContent="Stopped. Formatting with local AI…"; formatWithAI(); }
-  });
-  $("record").onclick=()=>{ $("record").dataset.stopping="1"; recording=false; recognition.stop(); };
 };
 
 /* Local AI formatting with WebLLM (same model as Tools GPT, cached in browser) */
