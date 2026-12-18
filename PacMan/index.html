@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pac-Man · Tools Arcade</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#1b2350,#0f1115);color:#f2f4f8;min-height:100vh;text-align:center}
+main{max-width:640px;margin:0 auto;padding:64px 20px}
+h1{font-size:2.6rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 18px}a{color:#7dd3fc}
+.scores{display:flex;justify-content:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.pill{background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:9px 18px;font-weight:800}
+canvas{background:#05060f;border:2px solid #2b3bff;border-radius:16px;max-width:100%;height:auto;touch-action:none;box-shadow:0 0 34px rgba(43,59,255,.35)}
+.controls{display:flex;justify-content:center;gap:10px;margin:16px 0;flex-wrap:wrap}
+.controls button{padding:11px 20px;border-radius:999px;border:0;background:#facc15;color:#231a00;font-weight:800;cursor:pointer}
+.controls button.alt{background:#232936;color:#eee;border:1px solid #2e3648}
+.pad{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin-top:8px}
+.pad button{height:56px;border-radius:14px;border:1px solid #2e3648;background:#1a1e27;color:#fff;font-size:1.3rem;cursor:pointer;touch-action:none}
+.pad .empty{visibility:hidden}
+#msg{font-weight:800;min-height:1.4em}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🟡 Pac-Man</h1>
+<p class="sub">Arrow keys / WASD / swipe. Eat every pellet, dodge the ghosts — grab a power pellet to hunt them back!</p>
+<div class="scores"><span class="pill">Score: <span id="score">0</span></span>
+<span class="pill">🏆 Best: <span id="best">0</span></span>
+<span class="pill">Level: <span id="level">1</span></span>
+<span class="pill">Lives: <span id="lives">🟡🟡🟡</span></span></div>
+<canvas id="game" width="504" height="552"></canvas>
+<p id="msg">Press Start or hit Space</p>
+<div class="controls">
+  <button id="start">▶ Start</button>
+  <button id="pause" class="alt">⏸ Pause</button>
+  <button id="sound" class="alt">🔊 Sound</button>
+</div>
+<div class="pad">
+  <span class="empty"></span><button data-dir="up">↑</button><span class="empty"></span>
+  <button data-dir="left">←</button><button data-dir="down">↓</button><button data-dir="right">→</button>
+</div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+const c = document.getElementById("game"), ctx = c.getContext("2d");
+const COLS = 21, ROWS = 23, T = 24; // tile size in px; canvas is 504x552
+
+// Original maze layout. # wall · . pellet · o power pellet · - ghost-house door
+// H ghost-house interior · P player start · space = open floor / side tunnel
+const MAZE = [
+"#####################",
+"#.........#.........#",
+"#.###.###.#.###.###.#",
+"#o###.###.#.###.###o#",
+"#...................#",
+"#.###.#.#####.#.###.#",
+"#.....#...#...#.....#",
+"#####.###.#.###.#####",
+"#.....#...#...#.....#",
+"#.......#...#.......#",
+"#.#####.##-##.#####.#",
+"        #HHH#        ",
+"#.#####.#####.#####.#",
+"#.......#...#.......#",
+"#.....#...#...#.....#",
+"#.###.###.#.###.###.#",
+"#...................#",
+"#.###.#.#####.#.###.#",
+"#.....#...#...#.....#",
+"#o..#.....P.....#..o#",
+"#.###.###.#.###.###.#",
+"#...................#",
+"#####################"
+];
+const TUNNEL_ROW = 11, DOOR = {x:10, y:9}, HOUSE_Y = 11;
+const FRUITS = ["🍒","🍓","🍊","🍎","🍈","🍇","🔔","🔑"];
+const FRUIT_POINTS = [100,300,500,700,1000,2000,3000,5000];
+// Scatter/chase alternation: [seconds, mode]
+const MODE_SCHEDULE = [[7,"scatter"],[20,"chase"],[7,"scatter"],[20,"chase"],
+                       [5,"scatter"],[20,"chase"],[5,"scatter"],[Infinity,"chase"]];
+
+let pellets = [];          // 2D array: 0 none, 1 pellet, 2 power pellet
+let pelletsLeft = 0, pelletsEaten = 0;
+let score = 0, lives = 3, level = 1, extraLifeGiven = false;
+let best = +localStorage.getItem("tools-pacman-best") || 0;
+let state = "idle";        // idle | ready | playing | dying | levelclear | gameover
+let paused = false;
+let stateTimer = 0, freezeTimer = 0, time = 0;
+let modeIndex = 0, modeTimer = 0, mode = "scatter";
+let frightTimer = 0, ghostChain = 0;
+let fruit = null, fruitSpawned = [false, false];
+let popups = [];
+
+const player = {x:10, y:19, dir:{x:-1,y:0}, queue:null, queueUntil:0, moving:true, mouth:0};
+const GHOST_DEFS = [
+  {name:"Chaser",   color:"#ff3b30", scatter:{x:19,y:1},  startOut:true},
+  {name:"Ambusher", color:"#ff9ff3", scatter:{x:1,y:1},   houseX:10, release:0.5},
+  {name:"Flanker",  color:"#00e5ff", scatter:{x:19,y:21}, houseX:9,  release:3},
+  {name:"Shy",      color:"#ffb84d", scatter:{x:1,y:21},  houseX:11, release:6}
+];
+let ghosts = [];
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+function tileChar(x, y){
+  if (y === TUNNEL_ROW) x = ((x % COLS) + COLS) % COLS; // tunnel wraps
+  if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return "#";
+  return MAZE[y][x];
+}
+function walkable(x, y){
+  const ch = tileChar(x, y);
+  return ch !== "#" && ch !== "-" && ch !== "H";
+}
+function tileOf(e){ return {x: ((Math.round(e.x) % COLS) + COLS) % COLS, y: Math.round(e.y)}; }
+// BFS distance from every tile to the ghost-house door, so eaten ghosts'
+// eyes always find their way home (greedy targeting can loop around walls).
+const DOOR_DIST = (() => {
+  const dist = Array.from({length: ROWS}, () => Array(COLS).fill(Infinity));
+  const queue = [DOOR]; dist[DOOR.y][DOOR.x] = 0;
+  while (queue.length){
+    const {x, y} = queue.shift();
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      let nx = x + dx; const ny = y + dy;
+      if (ny === TUNNEL_ROW) nx = ((nx % COLS) + COLS) % COLS;
+      if (walkable(nx, ny) && dist[ny][nx] === Infinity){
+        dist[ny][nx] = dist[y][x] + 1;
+        queue.push({x: nx, y: ny});
+      }
+    }
+  }
+  return dist;
+})();
+function atCenter(e){
+  return Math.abs(e.x - Math.round(e.x)) < 1e-6 && Math.abs(e.y - Math.round(e.y)) < 1e-6;
+}
+function updateHUD(){
+  $("score").textContent = score;
+  $("best").textContent = best;
+  $("level").textContent = level;
+  $("lives").textContent = lives > 0 ? "🟡".repeat(lives) : "—";
+}
+function addScore(n){
+  score += n;
+  if (score > best){ best = score; localStorage.setItem("tools-pacman-best", best); }
+  if (!extraLifeGiven && score >= 10000){
+    extraLifeGiven = true; lives++;
+    popups.push({x:player.x, y:player.y - 1, text:"1UP!", t:1.4, color:"#4ade80"});
+    sfx(660, .12, "square", .05); setTimeout(() => sfx(990, .18, "square", .05), 110);
+  }
+  updateHUD();
+}
+
+// ---------- sound (tiny WebAudio blips, no assets) ----------
+let audio = null, muted = localStorage.getItem("tools-pacman-muted") === "1", lastWaka = 0, wakaFlip = false;
+function sfx(freq, dur, type, vol, slideTo){
+  if (muted) return;
+  try{
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") audio.resume();
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.type = type || "square"; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+    g.gain.setValueAtTime(vol || .04, t);
+    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+  }catch(e){ /* sound is optional */ }
+}
+function waka(){
+  const now = performance.now();
+  if (now - lastWaka < 75) return;
+  lastWaka = now; wakaFlip = !wakaFlip;
+  sfx(wakaFlip ? 540 : 380, .07, "square", .025, wakaFlip ? 380 : 540);
+}
+
+// ---------- setup ----------
+function loadPellets(){
+  pellets = MAZE.map(row => [...row].map(ch => ch === "." ? 1 : ch === "o" ? 2 : 0));
+  pelletsLeft = pellets.flat().filter(v => v > 0).length;
+  pelletsEaten = 0;
+  fruit = null; fruitSpawned = [false, false];
+}
+function resetPositions(){
+  player.x = 10; player.y = 19; player.dir = {x:-1, y:0};
+  player.queue = null; player.moving = true;
+  ghosts = GHOST_DEFS.map((d, i) => {
+    const g = {def:d, i, x:10, y:DOOR.y, dir:{x:-1,y:0}, state:"active",
+               releaseTimer:0, waypoints:[], bobPhase: i * 1.7};
+    if (!d.startOut){
+      g.x = d.houseX; g.y = HOUSE_Y; g.state = "inhouse";
+      g.releaseTimer = d.release;
+    }
+    return g;
+  });
+  modeIndex = 0; modeTimer = 0; mode = "scatter";
+  frightTimer = 0; ghostChain = 0; freezeTimer = 0; popups = [];
+  fruit = null;
+}
+function startLevel(){
+  loadPellets(); resetPositions();
+  state = "ready"; stateTimer = 1.5; paused = false;
+  $("msg").textContent = "Level " + level + " — ready!";
+  updateHUD();
+}
+function startGame(){
+  score = 0; lives = 3; level = 1; extraLifeGiven = false;
+  $("start").textContent = "↻ Restart";
+  startLevel();
+}
+
+// ---------- movement ----------
+function speeds(){
+  return {
+    player: 7.6,
+    ghost: Math.min(7.0 + (level - 1) * 0.3, 8.8),
+    frightened: 4.3,
+    eyes: 13,
+    tunnel: 4.0,
+    house: 4.5
+  };
+}
+// Move an entity smoothly tile-center to tile-center. decide(e) is called at
+// every tile center and may change e.dir / e.moving.
+function moveEntity(e, speed, dt, decide){
+  let remaining = speed * dt, guard = 0;
+  while (remaining > 1e-9 && guard++ < 8){
+    if (atCenter(e)){
+      e.x = Math.round(e.x); e.y = Math.round(e.y);
+      decide(e);
+      if (!e.moving) return;
+    }
+    // distance to the next tile center along current direction
+    let dist;
+    if (e.dir.x > 0) dist = Math.floor(e.x) + 1 - e.x;
+    else if (e.dir.x < 0) dist = e.x - (Math.ceil(e.x) - 1);
+    else if (e.dir.y > 0) dist = Math.floor(e.y) + 1 - e.y;
+    else dist = e.y - (Math.ceil(e.y) - 1);
+    if (dist < 1e-9) dist = 1;
+    const step = Math.min(remaining, dist);
+    e.x += e.dir.x * step; e.y += e.dir.y * step;
+    remaining -= step;
+    // side tunnel wrap-around
+    if (Math.round(e.y) === TUNNEL_ROW){
+      if (e.x < -0.5) e.x += COLS;
+      else if (e.x > COLS - 0.5) e.x -= COLS;
+    }
+  }
+}
+function moveWaypoints(g, speed, dt){
+  let remaining = speed * dt;
+  while (remaining > 0 && g.waypoints.length){
+    const w = g.waypoints[0];
+    const dx = w.x - g.x, dy = w.y - g.y, d = Math.hypot(dx, dy);
+    if (d < 1e-6){ g.waypoints.shift(); continue; }
+    const step = Math.min(remaining, d);
+    g.dir = {x: Math.sign(dx), y: Math.sign(dy)};
+    g.x += dx / d * step; g.y += dy / d * step;
+    remaining -= step;
+    if (step >= d) g.waypoints.shift();
+  }
+  return g.waypoints.length === 0;
+}
+
+function playerDecide(e){
+  const t = tileOf(e);
+  if (e.queue && time <= e.queueUntil &&
+      (e.queue.x !== e.dir.x || e.queue.y !== e.dir.y) &&
+      walkable(t.x + e.queue.x, t.y + e.queue.y)){
+    e.dir = e.queue; e.queue = null;
+  }
+  e.moving = walkable(t.x + e.dir.x, t.y + e.dir.y);
+}
+function ghostTarget(g){
+  const p = tileOf(player);
+  if (g.state === "eyes") return DOOR;
+  if (mode === "scatter") return g.def.scatter;
+  switch (g.i){
+    case 0: return p; // Chaser: straight at the player
+    case 1: return {x: p.x + player.dir.x * 4, y: p.y + player.dir.y * 4}; // Ambusher: ahead
+    case 2: { // Flanker: mirror the Chaser through a pivot ahead of the player
+      const pivot = {x: p.x + player.dir.x * 2, y: p.y + player.dir.y * 2};
+      const chaser = tileOf(ghosts[0]);
+      return {x: pivot.x * 2 - chaser.x, y: pivot.y * 2 - chaser.y};
+    }
+    default: { // Shy: chase from afar, retreat to its corner when close
+      const t = tileOf(g);
+      return Math.hypot(t.x - p.x, t.y - p.y) > 8 ? p : g.def.scatter;
+    }
+  }
+}
+const DIRS = [{x:0,y:-1},{x:-1,y:0},{x:0,y:1},{x:1,y:0}]; // up,left,down,right tie-break
+function ghostDecide(g){
+  const t = tileOf(g);
+  // Eyes arriving at the house door slip back inside. Checked here (at every
+  // tile center) rather than after moving, since a fast ghost can pass
+  // through the door tile within a single frame.
+  if (g.state === "eyes" && t.x === DOOR.x && t.y === DOOR.y){
+    g.state = "entering";
+    g.waypoints = [{x:10, y:HOUSE_Y}];
+    g.moving = false;
+    return;
+  }
+  if (g.state === "eyes"){
+    // follow the BFS distance field home (reversing allowed for eyes)
+    let bestD = Infinity;
+    for (const d of DIRS){
+      const nx = t.x + d.x, ny = t.y + d.y;
+      if (!walkable(nx, ny)) continue;
+      const dist = DOOR_DIST[ny][((nx % COLS) + COLS) % COLS];
+      if (dist < bestD){ bestD = dist; g.dir = d; }
+    }
+    g.moving = true;
+    return;
+  }
+  let options = DIRS.filter(d =>
+    walkable(t.x + d.x, t.y + d.y) &&
+    !(d.x === -g.dir.x && d.y === -g.dir.y)); // no reversing
+  if (!options.length) options = [{x:-g.dir.x, y:-g.dir.y}]; // dead end
+  if (frightTimer > 0 && g.state === "active"){
+    g.dir = options[Math.floor(Math.random() * options.length)];
+  } else {
+    const target = ghostTarget(g);
+    let bestD = Infinity;
+    for (const d of options){
+      const dist = (t.x + d.x - target.x) ** 2 + (t.y + d.y - target.y) ** 2;
+      if (dist < bestD){ bestD = dist; g.dir = d; }
+    }
+  }
+  g.moving = true;
+}
+
+// ---------- game events ----------
+function eatAtPlayerTile(){
+  const t = tileOf(player);
+  if (t.y < 0 || t.y >= ROWS) return;
+  const v = pellets[t.y][t.x];
+  if (v){
+    pellets[t.y][t.x] = 0; pelletsLeft--; pelletsEaten++;
+    if (v === 2){
+      addScore(50);
+      frightTimer = Math.max(7 - (level - 1) * 0.9, 2);
+      ghostChain = 0;
+      for (const g of ghosts)
+        if (g.state === "active") g.dir = {x:-g.dir.x, y:-g.dir.y};
+      sfx(180, .35, "sawtooth", .045, 720);
+    } else { addScore(10); waka(); }
+    // fruit appears after 70 and again after 170 pellets
+    [70, 170].forEach((n, i) => {
+      if (!fruitSpawned[i] && pelletsEaten >= n){
+        fruitSpawned[i] = true;
+        fruit = {x:10, y:13, timer:9};
+      }
+    });
+    if (pelletsLeft <= 0){
+      state = "levelclear"; stateTimer = 1.7;
+      $("msg").textContent = "🎉 Level " + level + " clear!";
+      sfx(523, .14, "square", .05);
+      setTimeout(() => sfx(659, .14, "square", .05), 130);
+      setTimeout(() => sfx(784, .22, "square", .05), 260);
+    }
+  }
+  if (fruit && t.x === fruit.x && t.y === fruit.y){
+    const pts = FRUIT_POINTS[Math.min(level - 1, FRUIT_POINTS.length - 1)];
+    addScore(pts);
+    popups.push({x:fruit.x, y:fruit.y, text:pts, t:1.2, color:"#f9a8d4"});
+    fruit = null;
+    sfx(880, .12, "sine", .06, 1320);
+  }
+}
+function killPlayer(){
+  lives--; updateHUD();
+  state = "dying"; stateTimer = 1.6;
+  sfx(620, .9, "triangle", .06, 60);
+}
+function eatGhost(g){
+  const pts = [200, 400, 800, 1600][Math.min(ghostChain, 3)];
+  ghostChain++;
+  addScore(pts);
+  popups.push({x:g.x, y:g.y, text:pts, t:1.1, color:"#67e8f9"});
+  g.state = "eyes";
+  // keep the eyes exactly on a grid line so tile-center decisions trigger
+  if (g.dir.x !== 0) g.y = Math.round(g.y); else g.x = Math.round(g.x);
+  freezeTimer = 0.35; // brief dramatic pause, classic style
+  sfx(220, .3, "square", .05, 990);
+}
+
+// ---------- update ----------
+function update(dt){
+  time += dt;
+  popups = popups.filter(p => (p.t -= dt) > 0);
+  if (paused) return;
+
+  if (state === "ready"){
+    stateTimer -= dt;
+    if (stateTimer <= 0){ state = "playing"; $("msg").textContent = "Go! 🟡"; }
+    return;
+  }
+  if (state === "dying"){
+    stateTimer -= dt;
+    if (stateTimer <= 0){
+      if (lives > 0){ resetPositions(); state = "ready"; stateTimer = 1.3;
+                      $("msg").textContent = "Ready!"; }
+      else {
+        state = "gameover";
+        $("msg").textContent = "💀 Game over! Score " + score +
+          (score >= best && score > 0 ? " — new best! 🏆" : "");
+        $("start").textContent = "▶ Play again";
+      }
+    }
+    return;
+  }
+  if (state === "levelclear"){
+    stateTimer -= dt;
+    if (stateTimer <= 0){ level++; startLevel(); }
+    return;
+  }
+  if (state !== "playing") return;
+  if (freezeTimer > 0){ freezeTimer -= dt; return; }
+
+  const sp = speeds();
+
+  // scatter/chase schedule (paused while frightened)
+  if (frightTimer > 0){
+    frightTimer -= dt;
+    if (frightTimer < 0) frightTimer = 0;
+  } else if (modeIndex < MODE_SCHEDULE.length - 1){
+    modeTimer += dt;
+    if (modeTimer >= MODE_SCHEDULE[modeIndex][0]){
+      modeIndex++; modeTimer = 0; mode = MODE_SCHEDULE[modeIndex][1];
+      for (const g of ghosts)
+        if (g.state === "active") g.dir = {x:-g.dir.x, y:-g.dir.y};
+    }
+  }
+  if (fruit){ fruit.timer -= dt; if (fruit.timer <= 0) fruit = null; }
+
+  // player
+  if (player.queue && time > player.queueUntil) player.queue = null;
+  moveEntity(player, sp.player, dt, playerDecide);
+  if (player.moving) player.mouth += dt * 11;
+  eatAtPlayerTile();
+  if (state !== "playing") return; // level just cleared
+
+  // ghosts
+  for (const g of ghosts){
+    if (g.state === "inhouse"){
+      g.releaseTimer -= dt;
+      g.y = HOUSE_Y + Math.sin(time * 5 + g.bobPhase) * 0.13;
+      if (g.releaseTimer <= 0){
+        g.state = "exiting";
+        g.waypoints = [{x:10, y:HOUSE_Y}, {x:DOOR.x, y:DOOR.y}];
+      }
+    } else if (g.state === "exiting"){
+      if (moveWaypoints(g, sp.house, dt)){
+        g.state = "active"; g.moving = true;
+        g.dir = player.x < 10 ? {x:-1,y:0} : {x:1,y:0};
+      }
+    } else if (g.state === "entering"){
+      if (moveWaypoints(g, sp.house, dt)){
+        g.state = "exiting"; // revived: head straight back out
+        g.waypoints = [{x:DOOR.x, y:DOOR.y}];
+      }
+    } else { // active or eyes
+      let speed = g.state === "eyes" ? sp.eyes
+                : frightTimer > 0 ? sp.frightened : sp.ghost;
+      if (g.state === "active" && Math.round(g.y) === TUNNEL_ROW) speed = Math.min(speed, sp.tunnel);
+      moveEntity(g, speed, dt, ghostDecide);
+      if (g.state === "eyes"){
+        const t = tileOf(g);
+        if (t.x === DOOR.x && t.y === DOOR.y && atCenter(g)){
+          g.state = "entering";
+          g.waypoints = [{x:10, y:HOUSE_Y}];
+        }
+      }
+    }
+  }
+
+  // player / ghost collisions
+  for (const g of ghosts){
+    const dangerous = g.state === "active" || (g.state === "exiting" && g.y <= DOOR.y + 0.4);
+    if (!dangerous) continue;
+    if (Math.hypot(g.x - player.x, g.y - player.y) < 0.55){
+      if (frightTimer > 0 && g.state === "active") eatGhost(g);
+      else { killPlayer(); return; }
+    }
+  }
+}
+
+// ---------- drawing ----------
+function drawMaze(){
+  ctx.fillStyle = "#05060f"; ctx.fillRect(0, 0, c.width, c.height);
+  const flash = state === "levelclear" && Math.floor(time * 5) % 2 === 0;
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++){
+    if (MAZE[y][x] !== "#") continue;
+    ctx.fillStyle = flash ? "#1e2a7a" : "#0d1440";
+    ctx.fillRect(x * T, y * T, T, T);
+  }
+  ctx.strokeStyle = flash ? "#dbeafe" : "#2b3bff";
+  ctx.lineWidth = 2.5; ctx.lineCap = "round";
+  const inset = 3.5;
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++){
+    if (MAZE[y][x] !== "#") continue;
+    const px = x * T, py = y * T;
+    ctx.beginPath();
+    if (tileChar(x, y - 1) !== "#"){ ctx.moveTo(px + inset, py + inset); ctx.lineTo(px + T - inset, py + inset); }
+    if (tileChar(x, y + 1) !== "#"){ ctx.moveTo(px + inset, py + T - inset); ctx.lineTo(px + T - inset, py + T - inset); }
+    if (tileChar(x - 1, y) !== "#"){ ctx.moveTo(px + inset, py + inset); ctx.lineTo(px + inset, py + T - inset); }
+    if (tileChar(x + 1, y) !== "#"){ ctx.moveTo(px + T - inset, py + inset); ctx.lineTo(px + T - inset, py + T - inset); }
+    ctx.stroke();
+  }
+  // ghost-house door
+  ctx.fillStyle = "#f9a8d4";
+  ctx.fillRect(10 * T + 2, 10 * T + T / 2 - 2, T - 4, 4);
+  // pellets
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++){
+    const v = pellets[y] && pellets[y][x];
+    if (!v) continue;
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.arc(x * T + T / 2, y * T + T / 2,
+            v === 2 ? 6.5 + Math.sin(time * 6) * 1.8 : 2.6, 0, 7);
+    ctx.fill();
+  }
+}
+function drawPlayer(){
+  const px = player.x * T + T / 2, py = player.y * T + T / 2, r = T * 0.46;
+  let mouth;
+  if (state === "dying"){
+    const p = Math.min(1, (1.6 - stateTimer) / 1.2); // mouth opens right up, then gone
+    if (p >= 1) return;
+    mouth = 0.15 + p * Math.PI * 0.95;
+    ctx.save(); ctx.translate(px, py); ctx.rotate(-Math.PI / 2);
+  } else {
+    mouth = 0.08 + Math.abs(Math.sin(player.mouth)) * 0.32;
+    const ang = Math.atan2(player.dir.y, player.dir.x);
+    ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
+  }
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, r, mouth * Math.PI, (2 - mouth) * Math.PI);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function drawGhost(g){
+  if (state === "dying" && stateTimer < 1.2) return; // ghosts vanish as you die
+  const px = g.x * T + T / 2, py = g.y * T + T / 2, r = T * 0.46;
+  const frightened = frightTimer > 0 && g.state === "active";
+  const flashing = frightened && frightTimer < 2 && Math.floor(time * 6) % 2 === 0;
+  if (g.state !== "eyes" && g.state !== "entering"){
+    ctx.fillStyle = frightened ? (flashing ? "#f8fafc" : "#2438ff") : g.def.color;
+    ctx.beginPath();
+    ctx.arc(px, py - r * 0.15, r, Math.PI, 0);
+    const feet = 4, bottom = py + r * 0.95, wave = Math.sin(time * 14 + g.bobPhase) * 2;
+    ctx.lineTo(px + r, bottom);
+    for (let i = 1; i <= feet; i++){
+      const fx = px + r - (2 * r / feet) * i;
+      const fy = bottom - ((i % 2 === 0) ? 0 : r * 0.38) + (i % 2 ? wave : -wave) * 0.4;
+      ctx.lineTo(fx + r / feet, fy - r * 0.1);
+      ctx.lineTo(fx, bottom - (i % 2 === 0 ? r * 0.3 : 0));
+    }
+    ctx.closePath(); ctx.fill();
+  }
+  if (frightened){
+    ctx.fillStyle = flashing ? "#ef4444" : "#fda4af";
+    for (const s of [-1, 1]){
+      ctx.beginPath(); ctx.arc(px + s * r * 0.36, py - r * 0.25, r * 0.14, 0, 7); ctx.fill();
+    }
+    ctx.strokeStyle = flashing ? "#ef4444" : "#fda4af";
+    ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i <= 4; i++){
+      const zx = px - r * 0.55 + i * r * 0.275;
+      const zy = py + r * 0.28 + (i % 2 ? -r * 0.16 : r * 0.1);
+      i === 0 ? ctx.moveTo(zx, zy) : ctx.lineTo(zx, zy);
+    }
+    ctx.stroke();
+  } else {
+    // eyes look toward movement
+    for (const s of [-1, 1]){
+      const ex = px + s * r * 0.38 + g.dir.x * 2, ey = py - r * 0.28 + g.dir.y * 2;
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.ellipse(ex, ey, r * 0.26, r * 0.34, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = "#1d2bff";
+      ctx.beginPath(); ctx.arc(ex + g.dir.x * r * 0.14, ey + g.dir.y * r * 0.16, r * 0.16, 0, 7); ctx.fill();
+    }
+  }
+}
+function draw(){
+  drawMaze();
+  if (fruit){
+    ctx.font = "20px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const bob = Math.sin(time * 5) * 2;
+    ctx.fillText(FRUITS[Math.min(level - 1, FRUITS.length - 1)],
+                 fruit.x * T + T / 2, fruit.y * T + T / 2 + bob);
+  }
+  if (state !== "idle" && state !== "gameover"){
+    for (const g of ghosts) drawGhost(g);
+    drawPlayer();
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const p of popups){
+    ctx.font = "800 15px system-ui"; ctx.fillStyle = p.color;
+    ctx.fillText(p.text, p.x * T + T / 2, p.y * T + T / 2 - (1.2 - p.t) * 10);
+  }
+  let banner = null, color = "#fde047";
+  if (paused) { banner = "⏸ PAUSED"; color = "#e2e8f0"; }
+  else if (state === "ready") banner = "READY!";
+  else if (state === "gameover"){ banner = "GAME OVER"; color = "#ef4444"; }
+  if (banner){
+    ctx.font = "900 34px system-ui";
+    ctx.shadowColor = "rgba(0,0,0,.85)"; ctx.shadowBlur = 10;
+    ctx.fillStyle = color;
+    ctx.fillText(banner, c.width / 2, 13.6 * T);
+    ctx.shadowBlur = 0;
+  }
+}
+
+// ---------- input ----------
+function setDir(x, y){
+  if (state === "idle" || state === "gameover") startGame();
+  if (paused) togglePause(false);
+  // instant reverse, like the arcade
+  if (state === "playing" && x === -player.dir.x && y === -player.dir.y &&
+      (x !== 0 || y !== 0)){
+    player.dir = {x, y}; player.queue = null; player.moving = true;
+    return;
+  }
+  player.queue = {x, y};
+  player.queueUntil = time + 0.5; // buffered turn
+}
+function togglePause(force){
+  if (state !== "playing" && state !== "ready") return;
+  paused = force !== undefined ? force : !paused;
+  $("msg").textContent = paused ? "⏸ Paused" : "Go! 🟡";
+  $("pause").textContent = paused ? "▶ Resume" : "⏸ Pause";
+}
+$("start").onclick = () => { paused = false; $("pause").textContent = "⏸ Pause"; startGame(); };
+$("pause").onclick = () => togglePause();
+$("sound").textContent = muted ? "🔇 Muted" : "🔊 Sound";
+$("sound").onclick = e => {
+  muted = !muted;
+  localStorage.setItem("tools-pacman-muted", muted ? "1" : "0");
+  e.target.textContent = muted ? "🔇 Muted" : "🔊 Sound";
+  if (!muted) sfx(660, .1, "square", .04);
+};
+const PAD = {up:[0,-1], down:[0,1], left:[-1,0], right:[1,0]};
+document.querySelectorAll(".pad button").forEach(b => {
+  b.addEventListener("pointerdown", e => { e.preventDefault(); setDir(...PAD[b.dataset.dir]); });
+});
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  const map = {arrowup:"up", w:"up", arrowdown:"down", s:"down",
+               arrowleft:"left", a:"left", arrowright:"right", d:"right"};
+  if (map[k]){ e.preventDefault(); setDir(...PAD[map[k]]); }
+  else if (k === "p" || k === "escape") togglePause();
+  else if (k === " "){
+    e.preventDefault();
+    if (state === "idle" || state === "gameover") startGame();
+    else togglePause();
+  }
+});
+let tx = 0, ty = 0;
+c.addEventListener("touchstart", e => {
+  tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+}, {passive:true});
+c.addEventListener("touchmove", e => {
+  const dx = e.touches[0].clientX - tx, dy = e.touches[0].clientY - ty;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? 1 : -1, 0);
+  else setDir(0, dy > 0 ? 1 : -1);
+  tx = e.touches[0].clientX; ty = e.touches[0].clientY; // allow chaining turns in one swipe
+}, {passive:true});
+
+// ---------- main loop ----------
+loadPellets(); resetPositions(); updateHUD();
+let lastTs = performance.now();
+function frame(ts){
+  const dt = Math.min((ts - lastTs) / 1000, 0.05);
+  lastTs = ts;
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>

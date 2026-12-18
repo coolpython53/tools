@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flappy · Tools Arcade</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#123a4d,#0f1115);color:#f2f4f8;min-height:100vh;text-align:center}
+main{max-width:640px;margin:0 auto;padding:64px 20px}
+h1{font-size:2.6rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 18px}a{color:#7dd3fc}
+.scores{display:flex;justify-content:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.pill{background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:9px 18px;font-weight:800}
+canvas{background:#87ceeb;border:2px solid #38bdf8;border-radius:16px;max-width:100%;height:auto;touch-action:none;cursor:pointer;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.controls{display:flex;justify-content:center;gap:10px;margin:16px 0;flex-wrap:wrap}
+.controls button{padding:11px 20px;border-radius:999px;border:0;background:#facc15;color:#231a00;font-weight:800;cursor:pointer}
+.controls button.alt{background:#232936;color:#eee;border:1px solid #2e3648}
+.controls button:hover{filter:brightness(1.08)}
+#msg{font-weight:800;min-height:1.4em}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🐤 Flappy</h1>
+<p class="sub">Click, tap, or press Space to flap. Thread the pipes!</p>
+<div class="scores"><span class="pill">Score: <span id="score">0</span></span>
+<span class="pill">🏆 Best: <span id="best">0</span></span>
+<span class="pill" id="medalPill">Medal: —</span></div>
+<canvas id="game" width="420" height="600"></canvas>
+<p id="msg">Get ready — click or press Space</p>
+<div class="controls">
+  <button id="start">▶ Start</button>
+  <button id="pause" class="alt">⏸ Pause</button>
+</div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+const c = document.getElementById("game"), ctx = c.getContext("2d");
+const W = c.width, H = c.height, GROUND = 72;
+const BIRD_X = 96, BIRD_R = 17;
+const GRAVITY = 1500, FLAP = -460, MAX_FALL = 760;
+const PIPE_W = 74, PIPE_GAP = 158, PIPE_SPACING = 238;
+
+let state = "ready";           // ready | playing | paused | dead
+let birdY, birdV, birdRot, wingPhase;
+let pipes, score, best = +localStorage.getItem("tools-flappy-best") || 0;
+let speed, distance, shake, flash, deadTimer, lastTime, rafId = null;
+let clouds, hillsOffset;
+
+const $ = id => document.getElementById(id);
+$("best").textContent = best;
+
+function medalFor(s){
+  if (s >= 40) return ["🥇 Gold", "#facc15"];
+  if (s >= 30) return ["🥈 Silver", "#e5e7eb"];
+  if (s >= 20) return ["🥉 Bronze", "#fdba74"];
+  if (s >= 10) return ["🎖 Rising", "#7dd3fc"];
+  return ["—", "#f2f4f8"];
+}
+function updateHud(){
+  $("score").textContent = score;
+  $("best").textContent = best;
+  const [label, color] = medalFor(Math.max(score, best));
+  $("medalPill").textContent = "Medal: " + label;
+  $("medalPill").style.color = color;
+}
+function reset(){
+  birdY = H * 0.44; birdV = 0; birdRot = 0; wingPhase = 0;
+  pipes = []; score = 0; speed = 172; distance = 0;
+  shake = 0; flash = 0; deadTimer = 0;
+  clouds = Array.from({length: 7}, (_, i) => ({
+    x: (i * 83 + 30) % (W + 120), y: 42 + (i * 47) % 190,
+    s: 0.65 + (i % 3) * 0.28, v: 12 + (i % 4) * 6
+  }));
+  hillsOffset = 0;
+  spawnPipe(W + 130);
+  spawnPipe(W + 130 + PIPE_SPACING);
+  spawnPipe(W + 130 + PIPE_SPACING * 2);
+  updateHud();
+}
+function spawnPipe(x){
+  const margin = 74;
+  const gapY = margin + Math.random() * (H - GROUND - PIPE_GAP - margin * 2);
+  pipes.push({x, gapY, passed: false});
+}
+function start(){
+  reset();
+  state = "playing";
+  $("msg").textContent = "Flap! 🐤";
+  $("start").textContent = "↻ Restart";
+  flap();
+  ensureLoop();
+}
+function flap(){
+  if (state === "ready"){ start(); return; }
+  if (state === "dead"){ if (deadTimer > 0.55) start(); return; }
+  if (state !== "playing") return;
+  birdV = FLAP;
+  wingPhase = 0;
+}
+function die(hitGround){
+  if (state !== "playing") return;
+  state = "dead"; deadTimer = 0; flash = 0.55; shake = 14;
+  if (!hitGround) birdV = Math.min(birdV, -260);
+  if (score > best){ best = score; localStorage.setItem("tools-flappy-best", best); }
+  const [medal] = medalFor(score);
+  $("msg").textContent = "💥 Game over! Score " + score +
+    (score >= best && score > 0 ? " — new best! 🏆" : " · Best " + best) +
+    (medal !== "—" ? " · " + medal : "");
+  $("start").textContent = "▶ Play again";
+  updateHud();
+}
+function togglePause(){
+  if (state === "playing"){ state = "paused"; $("msg").textContent = "⏸ Paused — Space to resume"; draw(); }
+  else if (state === "paused"){ state = "playing"; $("msg").textContent = "Flap! 🐤"; ensureLoop(); }
+}
+function update(dt){
+  // Ambient motion always (parallax clouds)
+  for (const cl of clouds){
+    cl.x -= cl.v * dt * (state === "playing" ? 1.6 : 0.7);
+    if (cl.x < -90){ cl.x = W + 40; cl.y = 36 + Math.random() * 200; }
+  }
+  if (flash > 0) flash = Math.max(0, flash - dt * 1.8);
+  if (shake > 0) shake = Math.max(0, shake - dt * 42);
+
+  if (state === "ready"){
+    wingPhase += dt * 9;
+    birdY = H * 0.44 + Math.sin(performance.now() / 280) * 9;
+    birdRot = Math.sin(performance.now() / 280) * 0.08;
+    hillsOffset = (hillsOffset + dt * 18) % 120;
+    return;
+  }
+  if (state === "dead"){
+    deadTimer += dt;
+    wingPhase += dt * 2;
+    if (birdY < H - GROUND - BIRD_R){
+      birdV = Math.min(MAX_FALL, birdV + GRAVITY * dt);
+      birdY += birdV * dt;
+      birdRot = Math.min(1.45, birdRot + dt * 5.2);
+      if (birdY >= H - GROUND - BIRD_R){ birdY = H - GROUND - BIRD_R; shake = Math.max(shake, 6); }
+    }
+    return;
+  }
+  if (state !== "playing") return;
+
+  wingPhase += dt * 14;
+  speed = 172 + Math.min(88, score * 3.2);       // gently faster as you score
+  distance += speed * dt;
+  hillsOffset = (hillsOffset + speed * dt * 0.35) % 120;
+
+  birdV = Math.min(MAX_FALL, birdV + GRAVITY * dt);
+  birdY += birdV * dt;
+  // Rotation follows velocity: nose up on flap, dive when falling
+  const targetRot = birdV < 0 ? -0.42 : Math.min(1.25, birdV / 560);
+  birdRot += (targetRot - birdRot) * Math.min(1, dt * 11);
+
+  if (birdY - BIRD_R <= 0){ birdY = BIRD_R; birdV = Math.max(birdV, 0); }
+  if (birdY + BIRD_R >= H - GROUND){ birdY = H - GROUND - BIRD_R; die(true); return; }
+
+  for (const p of pipes) p.x -= speed * dt;
+  if (pipes.length && pipes[0].x < -PIPE_W - 10) pipes.shift();
+  const last = pipes[pipes.length - 1];
+  if (!last || last.x < W - PIPE_SPACING + 60) spawnPipe((last ? last.x : W) + PIPE_SPACING);
+
+  for (const p of pipes){
+    if (!p.passed && p.x + PIPE_W < BIRD_X - BIRD_R){
+      p.passed = true; score++; updateHud();
+      $("msg").textContent = score % 10 === 0 ? "🔥 " + score + " — " + medalFor(score)[0] + "!" : "Flap! 🐤";
+    }
+    // Circle vs pipe rects (slightly forgiving radius)
+    const r = BIRD_R - 2.5;
+    const inX = BIRD_X + r > p.x && BIRD_X - r < p.x + PIPE_W;
+    if (inX && (birdY - r < p.gapY || birdY + r > p.gapY + PIPE_GAP)){ die(false); return; }
+  }
+}
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawPipe(x, y, h, isTop){
+  if (h <= 0) return;
+  const grad = ctx.createLinearGradient(x, 0, x + PIPE_W, 0);
+  grad.addColorStop(0, "#15803d"); grad.addColorStop(0.28, "#4ade80");
+  grad.addColorStop(0.55, "#22c55e"); grad.addColorStop(1, "#166534");
+  ctx.fillStyle = grad;
+  ctx.fillRect(x + 4, y, PIPE_W - 8, h);
+  ctx.strokeStyle = "rgba(5,46,22,.75)"; ctx.lineWidth = 2;
+  ctx.strokeRect(x + 4, y - 2, PIPE_W - 8, h + 4);
+  // Lip
+  const lipH = 30, lipY = isTop ? y + h - lipH : y;
+  ctx.fillStyle = grad;
+  roundRect(x, lipY, PIPE_W, lipH, 5); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.28)";
+  ctx.fillRect(x + 13, y, 9, h);
+}
+function drawBird(){
+  ctx.save();
+  ctx.translate(BIRD_X, birdY);
+  ctx.rotate(birdRot);
+  // Tail
+  ctx.fillStyle = "#f59e0b";
+  ctx.beginPath(); ctx.moveTo(-14, 2); ctx.lineTo(-25, -5); ctx.lineTo(-23, 7); ctx.closePath(); ctx.fill();
+  // Body
+  const body = ctx.createRadialGradient(-5, -7, 4, 0, 0, 22);
+  body.addColorStop(0, "#fef08a"); body.addColorStop(0.65, "#facc15"); body.addColorStop(1, "#eab308");
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.ellipse(0, 0, 19, 15.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(133,77,14,.55)"; ctx.lineWidth = 1.6; ctx.stroke();
+  // Belly
+  ctx.fillStyle = "#fff7cc";
+  ctx.beginPath(); ctx.ellipse(4, 7, 10.5, 7, -0.15, 0, Math.PI * 2); ctx.fill();
+  // Wing (flaps)
+  const wingA = Math.sin(wingPhase) * 0.75 - 0.15;
+  ctx.save(); ctx.translate(-4, 2); ctx.rotate(wingA);
+  ctx.fillStyle = "#f59e0b";
+  ctx.beginPath(); ctx.ellipse(-6, 2, 11, 6.5, -0.45, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(133,77,14,.5)"; ctx.stroke();
+  ctx.restore();
+  // Crest
+  ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 3.4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-2, -14); ctx.quadraticCurveTo(0, -22, 6, -21); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(3, -14); ctx.quadraticCurveTo(7, -21, 12, -19); ctx.stroke();
+  // Eye
+  if (state === "dead"){
+    ctx.strokeStyle = "#1f2937"; ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(6, -8); ctx.lineTo(13, -1); ctx.moveTo(13, -8); ctx.lineTo(6, -1);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(9.5, -4.5, 6.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#111827";
+    ctx.beginPath(); ctx.arc(11.5, -4.5, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(12.6, -5.8, 1.15, 0, Math.PI * 2); ctx.fill();
+  }
+  // Beak
+  ctx.fillStyle = "#f97316";
+  ctx.beginPath(); ctx.moveTo(14, -1); ctx.lineTo(25, 1.6); ctx.lineTo(14, 5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#ea580c";
+  ctx.beginPath(); ctx.moveTo(14, 3.4); ctx.lineTo(22, 4.6); ctx.lineTo(14, 7.4); ctx.closePath(); ctx.fill();
+  // Cheek
+  ctx.fillStyle = "rgba(249,115,22,.45)";
+  ctx.beginPath(); ctx.arc(5, 3.5, 4.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function draw(){
+  ctx.save();
+  if (shake > 0){
+    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  }
+  // Day sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, H - GROUND);
+  sky.addColorStop(0, "#38bdf8"); sky.addColorStop(0.55, "#7dd3fc"); sky.addColorStop(1, "#e0f2fe");
+  ctx.fillStyle = sky; ctx.fillRect(-20, -20, W + 40, H + 40);
+  // Sun
+  const sun = ctx.createRadialGradient(W - 66, 66, 6, W - 66, 66, 62);
+  sun.addColorStop(0, "rgba(254,240,138,.95)"); sun.addColorStop(0.35, "rgba(253,224,71,.75)");
+  sun.addColorStop(1, "rgba(253,224,71,0)");
+  ctx.fillStyle = sun; ctx.beginPath(); ctx.arc(W - 66, 66, 62, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.arc(W - 66, 66, 27, 0, Math.PI * 2); ctx.fill();
+  // Clouds (parallax layer 1)
+  ctx.fillStyle = "rgba(255,255,255,.92)";
+  for (const cl of clouds){
+    ctx.save(); ctx.translate(cl.x, cl.y); ctx.scale(cl.s, cl.s);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 34, 17, 0, 0, Math.PI * 2);
+    ctx.ellipse(-24, 5, 24, 13, 0, 0, Math.PI * 2);
+    ctx.ellipse(25, 5, 26, 14, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.restore();
+  }
+  // Distant hills (parallax layer 2)
+  ctx.fillStyle = "#86efac";
+  ctx.beginPath(); ctx.moveTo(-20, H - GROUND);
+  for (let x = -20; x <= W + 20; x += 10){
+    const y = H - GROUND - 34 - Math.sin((x + hillsOffset * 2.2) / 74) * 26
+              - Math.sin((x + hillsOffset * 2.2) / 31) * 7;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W + 20, H - GROUND); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(22,163,74,.35)";
+  ctx.beginPath(); ctx.moveTo(-20, H - GROUND);
+  for (let x = -20; x <= W + 20; x += 10){
+    const y = H - GROUND - 12 - Math.sin((x + hillsOffset * 4.4) / 52 + 2) * 15;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W + 20, H - GROUND); ctx.closePath(); ctx.fill();
+
+  // Pipes
+  for (const p of pipes){
+    drawPipe(p.x, -6, p.gapY + 6, true);
+    drawPipe(p.x, p.gapY + PIPE_GAP, H - GROUND - (p.gapY + PIPE_GAP) + 6, false);
+  }
+  // Ground with scrolling stripes
+  ctx.fillStyle = "#fde68a"; ctx.fillRect(-20, H - GROUND, W + 40, GROUND + 20);
+  ctx.fillStyle = "#22c55e"; ctx.fillRect(-20, H - GROUND, W + 40, 17);
+  ctx.fillStyle = "#16a34a";
+  const stripeOff = -(distance % 44);
+  for (let x = stripeOff - 44; x < W + 44; x += 44){
+    ctx.save(); ctx.translate(x, H - GROUND); ctx.transform(1, 0, -0.55, 1, 0, 0);
+    ctx.fillRect(0, 0, 20, 17); ctx.restore();
+  }
+  ctx.fillStyle = "rgba(146,64,14,.35)";
+  for (let x = stripeOff - 44; x < W + 44; x += 44) ctx.fillRect(x + 8, H - GROUND + 34, 22, 5);
+
+  drawBird();
+
+  // Big score while playing
+  if (state === "playing" || state === "paused"){
+    ctx.font = "900 52px system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.lineWidth = 7; ctx.strokeStyle = "rgba(8,47,73,.72)";
+    ctx.strokeText(String(score), W / 2, 22);
+    ctx.fillStyle = "#fff"; ctx.fillText(String(score), W / 2, 22);
+  }
+  if (state === "ready"){
+    ctx.textAlign = "center";
+    ctx.font = "900 40px system-ui, sans-serif";
+    ctx.lineWidth = 7; ctx.strokeStyle = "rgba(8,47,73,.72)";
+    ctx.strokeText("GET READY!", W / 2, 92);
+    ctx.fillStyle = "#fef08a"; ctx.fillText("GET READY!", W / 2, 92);
+    ctx.font = "700 18px system-ui, sans-serif";
+    ctx.lineWidth = 5; ctx.strokeText("Click · Tap · Space", W / 2, 148);
+    ctx.fillStyle = "#fff"; ctx.fillText("Click · Tap · Space", W / 2, 148);
+    // Pulsing tap hint ring around bird
+    const pulse = 30 + Math.sin(performance.now() / 190) * 5;
+    ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(BIRD_X, birdY, pulse, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (state === "paused"){
+    ctx.fillStyle = "rgba(2,6,23,.48)"; ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.textAlign = "center"; ctx.fillStyle = "#fff";
+    ctx.font = "900 42px system-ui, sans-serif";
+    ctx.fillText("⏸ PAUSED", W / 2, H / 2 - 30);
+    ctx.font = "700 17px system-ui, sans-serif";
+    ctx.fillText("Space or Pause to resume", W / 2, H / 2 + 12);
+  }
+  if (state === "dead" && deadTimer > 0.35){
+    // Score card
+    const cw = 252, ch = 168, cx = (W - cw) / 2, cy = 128;
+    ctx.fillStyle = "rgba(2,6,23,.42)"; ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.fillStyle = "#fef3c7"; roundRect(cx, cy, cw, ch, 18); ctx.fill();
+    ctx.strokeStyle = "#d97706"; ctx.lineWidth = 3; ctx.stroke();
+    ctx.textAlign = "center"; ctx.fillStyle = "#92400e";
+    ctx.font = "900 27px system-ui, sans-serif";
+    ctx.fillText("GAME OVER", W / 2, cy + 16);
+    const [medal] = medalFor(score);
+    ctx.font = "800 19px system-ui, sans-serif"; ctx.fillStyle = "#78350f";
+    ctx.fillText(medal === "—" ? "No medal yet — reach 10!" : medal + " medal", W / 2, cy + 56);
+    ctx.font = "900 44px system-ui, sans-serif"; ctx.fillStyle = "#111827";
+    ctx.fillText(String(score), W / 2, cy + 84);
+    ctx.font = "700 16px system-ui, sans-serif"; ctx.fillStyle = "#92400e";
+    ctx.fillText("Best " + best + " · Click / Space to retry", W / 2, cy + 140);
+  }
+  ctx.restore();
+  if (flash > 0){
+    ctx.fillStyle = "rgba(255,255,255," + (flash * 0.85).toFixed(3) + ")";
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+function frame(now){
+  rafId = requestAnimationFrame(frame);
+  if (!lastTime) lastTime = now;
+  let dt = Math.min(0.033, (now - lastTime) / 1000);
+  lastTime = now;
+  if (state !== "paused") update(dt);
+  draw();
+}
+function ensureLoop(){
+  if (rafId === null){ lastTime = 0; rafId = requestAnimationFrame(frame); }
+}
+$("start").onclick = () => { if (state === "paused") togglePause(); start(); };
+$("pause").onclick = togglePause;
+c.addEventListener("pointerdown", e => { e.preventDefault(); flap(); });
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (k === " " || k === "arrowup" || k === "w"){
+    e.preventDefault();
+    if (state === "paused"){ togglePause(); return; }
+    flap();
+  }
+  if (k === "p" || k === "escape") togglePause();
+  if (k === "enter" && state !== "playing") start();
+});
+reset();
+ensureLoop();
+</script></body></html>

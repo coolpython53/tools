@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pong · Tools Arcade</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#1c2447,#0f1115);color:#f2f4f8;min-height:100vh;text-align:center}
+main{max-width:860px;margin:0 auto;padding:64px 20px}
+h1{font-size:2.6rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 18px}a{color:#7dd3fc}
+.scores{display:flex;justify-content:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.pill{background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:9px 18px;font-weight:800}
+canvas{background:#070b18;border:2px solid #334155;border-radius:16px;max-width:100%;height:auto;touch-action:none;cursor:none;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.controls{display:flex;justify-content:center;gap:10px;margin:16px 0;flex-wrap:wrap;align-items:center}
+.controls button,.controls select{padding:11px 18px;border-radius:999px;border:0;background:#38bdf8;color:#04121f;font-weight:800;cursor:pointer;font:inherit}
+.controls button.alt,.controls select{background:#232936;color:#eee;border:1px solid #2e3648}
+.controls button:hover{filter:brightness(1.08)}
+#msg{font-weight:800;min-height:1.4em}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🏓 Pong</h1>
+<p class="sub">Mouse, touch, W/S or ↑/↓. First to 7 — beat the AI!</p>
+<div class="scores"><span class="pill">You <span id="youScore">0</span> — <span id="aiScore">0</span> AI</span>
+<span class="pill">🏆 Wins: <span id="wins">0</span></span>
+<span class="pill">Rally: <span id="rally">0</span> · Best rally: <span id="bestRally">0</span></span></div>
+<canvas id="game" width="800" height="500"></canvas>
+<p id="msg">Pick a difficulty and press Start</p>
+<div class="controls">
+  <button id="start">▶ Start</button>
+  <button id="pause" class="alt">⏸ Pause</button>
+  <select id="difficulty" title="AI difficulty">
+    <option value="easy">AI: Easy</option>
+    <option value="normal" selected>AI: Normal</option>
+    <option value="hard">AI: Hard</option>
+    <option value="impossible">AI: Impossible-ish</option>
+  </select>
+  <select id="target" title="Points to win">
+    <option value="5">First to 5</option>
+    <option value="7" selected>First to 7</option>
+    <option value="11">First to 11</option>
+    <option value="21">First to 21</option>
+  </select>
+</div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+const c = document.getElementById("game"), ctx = c.getContext("2d");
+const W = c.width, H = c.height;
+const PADDLE_W = 14, PADDLE_H = 96, BALL_R = 9;
+const PLAYER_X = 28, AI_X = W - 28 - PADDLE_W;
+const BASE_SPEED = 390, MAX_SPEED = 980, MAX_ANGLE = Math.PI * 0.42; // ~75.6°
+
+const DIFFS = {
+  easy:       {speed: 265, reaction: 0.16, error: 52, label: "Easy"},
+  normal:     {speed: 405, reaction: 0.09, error: 26, label: "Normal"},
+  hard:       {speed: 585, reaction: 0.045, error: 11, label: "Hard"},
+  impossible: {speed: 820, reaction: 0.012, error: 3.5, label: "Impossible-ish"}
+};
+
+let state = "ready";           // ready | countdown | playing | paused | over
+let playerY, aiY, aiTargetY, aiError, aiTimer;
+let ball, trail;
+let youScore, aiScore, rally, bestRally = +localStorage.getItem("tools-pong-best-rally") || 0;
+let wins = +localStorage.getItem("tools-pong-wins") || 0;
+let countdown, serveDir, flashSide, flashT, winnerText;
+let keys = {}, pointerY = null, lastTime = 0, rafId = null;
+
+const $ = id => document.getElementById(id);
+function diff(){ return DIFFS[$("difficulty").value] || DIFFS.normal; }
+function target(){ return +$("target").value || 7; }
+function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+
+function updateHud(){
+  $("youScore").textContent = youScore;
+  $("aiScore").textContent = aiScore;
+  $("wins").textContent = wins;
+  $("rally").textContent = rally;
+  $("bestRally").textContent = bestRally;
+}
+function centerBall(){
+  ball = {x: W / 2, y: H / 2, vx: 0, vy: 0, speed: BASE_SPEED, spin: 0};
+  trail = [];
+}
+function resetMatch(){
+  youScore = 0; aiScore = 0; rally = 0;
+  playerY = aiY = aiTargetY = H / 2 - PADDLE_H / 2;
+  aiError = 0; aiTimer = 0; flashSide = null; flashT = 0; winnerText = "";
+  centerBall();
+  updateHud();
+}
+function serve(dir){
+  centerBall();
+  rally = 0; updateHud();
+  serveDir = dir;
+  countdown = 1.5;               // 3 · 2 · 1 style (shown as ceil)
+  state = "countdown";
+  $("msg").textContent = "Get ready…";
+  ensureLoop();
+}
+function launchBall(){
+  const angle = (Math.random() * 0.62 - 0.31);   // ±~18°
+  ball.speed = BASE_SPEED;
+  ball.vx = Math.cos(angle) * ball.speed * serveDir;
+  ball.vy = Math.sin(angle) * ball.speed;
+  state = "playing";
+  $("msg").textContent = "Rally! 🏓";
+}
+function startMatch(){
+  resetMatch();
+  $("start").textContent = "↻ Restart";
+  serve(Math.random() < 0.5 ? -1 : 1);
+}
+function endMatch(playerWon){
+  state = "over";
+  if (playerWon){ wins++; localStorage.setItem("tools-pong-wins", wins); }
+  winnerText = playerWon ? "🏆 YOU WIN!" : "🤖 AI WINS";
+  $("msg").textContent = winnerText + "  " + youScore + " — " + aiScore +
+    " (" + diff().label + ") · Press Start to play again";
+  $("start").textContent = "▶ Play again";
+  updateHud();
+}
+function pointScored(playerScored){
+  if (playerScored) youScore++; else aiScore++;
+  flashSide = playerScored ? "right" : "left";
+  flashT = 0.6;
+  if (rally > bestRally){
+    bestRally = rally;
+    localStorage.setItem("tools-pong-best-rally", bestRally);
+  }
+  updateHud();
+  if (youScore >= target() || aiScore >= target()){
+    endMatch(youScore > aiScore);
+    return;
+  }
+  $("msg").textContent = playerScored ? "Point to you! 🎉" : "Point to AI 🤖";
+  // Loser receives the next serve (ball goes toward whoever just conceded is harsh;
+  // serve toward the scorer keeps rallies fair)
+  serve(playerScored ? 1 : -1);
+}
+function togglePause(){
+  if (state === "playing" || state === "countdown"){
+    state = "paused";
+    $("msg").textContent = "⏸ Paused — Space to resume";
+    draw();
+  } else if (state === "paused"){
+    state = ball.vx === 0 && ball.vy === 0 ? "countdown" : "playing";
+    $("msg").textContent = state === "countdown" ? "Get ready…" : "Rally! 🏓";
+    ensureLoop();
+  }
+}
+// Predict where the ball crosses the AI paddle plane, bouncing off walls.
+function predictAiY(){
+  if (ball.vx <= 0) return H / 2;                    // drift back to center
+  const t = (AI_X - ball.x) / ball.vx;
+  if (t < 0) return ball.y;
+  let y = ball.y + ball.vy * t;
+  const span = H - BALL_R * 2;
+  y = ((y - BALL_R) % (span * 2) + span * 2) % (span * 2);
+  if (y > span) y = span * 2 - y;
+  return y + BALL_R;
+}
+function moveAi(dt){
+  const d = diff();
+  aiTimer -= dt;
+  if (aiTimer <= 0){
+    aiTimer = d.reaction;
+    aiError = (Math.random() * 2 - 1) * d.error;
+    aiTargetY = clamp(predictAiY() + aiError - PADDLE_H / 2, 0, H - PADDLE_H);
+  }
+  const delta = aiTargetY - aiY;
+  const step = clamp(delta, -d.speed * dt, d.speed * dt);
+  // Small deadzone on easier levels so it doesn't jitter-perfect track
+  if (Math.abs(delta) > 2) aiY = clamp(aiY + step, 0, H - PADDLE_H);
+}
+function movePlayer(dt){
+  const KEY_SPEED = 560;
+  if (keys.up) playerY -= KEY_SPEED * dt;
+  if (keys.down) playerY += KEY_SPEED * dt;
+  if (pointerY !== null){
+    // Snappy but smooth follow
+    const targetY = clamp(pointerY - PADDLE_H / 2, 0, H - PADDLE_H);
+    playerY += (targetY - playerY) * Math.min(1, dt * 26);
+  }
+  playerY = clamp(playerY, 0, H - PADDLE_H);
+}
+function paddleHit(paddleY, dirSign){
+  // Angle depends on where the ball strikes the paddle: center = flat, edge = sharp.
+  const center = paddleY + PADDLE_H / 2;
+  const offset = clamp((ball.y - center) / (PADDLE_H / 2), -1, 1);
+  const angle = offset * MAX_ANGLE;
+  ball.speed = Math.min(MAX_SPEED, ball.speed * 1.045 + 7);   // speed up every hit
+  ball.vx = Math.cos(angle) * ball.speed * dirSign;
+  ball.vy = Math.sin(angle) * ball.speed;
+  rally++;
+  if (rally > bestRally){
+    bestRally = rally;
+    localStorage.setItem("tools-pong-best-rally", bestRally);
+  }
+  updateHud();
+}
+function updateBall(dt){
+  // Sub-step so a fast ball can't tunnel through a paddle
+  const steps = Math.max(1, Math.ceil((ball.speed * dt) / (BALL_R * 0.9)));
+  const sdt = dt / steps;
+  for (let i = 0; i < steps; i++){
+    ball.x += ball.vx * sdt;
+    ball.y += ball.vy * sdt;
+    if (ball.y - BALL_R < 0){ ball.y = BALL_R; ball.vy = Math.abs(ball.vy); }
+    if (ball.y + BALL_R > H){ ball.y = H - BALL_R; ball.vy = -Math.abs(ball.vy); }
+
+    // Player paddle
+    if (ball.vx < 0 &&
+        ball.x - BALL_R <= PLAYER_X + PADDLE_W && ball.x - BALL_R >= PLAYER_X - 6 &&
+        ball.y >= playerY - BALL_R * 0.4 && ball.y <= playerY + PADDLE_H + BALL_R * 0.4){
+      ball.x = PLAYER_X + PADDLE_W + BALL_R;
+      paddleHit(playerY, 1);
+    }
+    // AI paddle
+    if (ball.vx > 0 &&
+        ball.x + BALL_R >= AI_X && ball.x + BALL_R <= AI_X + PADDLE_W + 6 &&
+        ball.y >= aiY - BALL_R * 0.4 && ball.y <= aiY + PADDLE_H + BALL_R * 0.4){
+      ball.x = AI_X - BALL_R;
+      paddleHit(aiY, -1);
+    }
+    if (ball.x < -BALL_R * 2){ pointScored(false); return; }
+    if (ball.x > W + BALL_R * 2){ pointScored(true); return; }
+  }
+  trail.push({x: ball.x, y: ball.y});
+  if (trail.length > 14) trail.shift();
+}
+function update(dt){
+  if (flashT > 0) flashT = Math.max(0, flashT - dt);
+  movePlayer(dt);
+  if (state === "countdown"){
+    moveAi(dt);
+    countdown -= dt;
+    if (countdown <= 0) launchBall();
+  } else if (state === "playing"){
+    moveAi(dt);
+    updateBall(dt);
+  } else if (state === "ready" || state === "over"){
+    // Idle: ball drifts in a gentle circle so the court feels alive
+    const t = performance.now() / 900;
+    ball.x = W / 2 + Math.cos(t) * 90;
+    ball.y = H / 2 + Math.sin(t * 1.35) * 64;
+    aiY += ((H / 2 - PADDLE_H / 2) - aiY) * Math.min(1, dt * 3);
+  }
+}
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawPaddle(x, y, color, glow){
+  ctx.save();
+  ctx.shadowColor = glow; ctx.shadowBlur = 18;
+  const g = ctx.createLinearGradient(x, y, x + PADDLE_W, y);
+  g.addColorStop(0, color); g.addColorStop(0.5, "#ffffff"); g.addColorStop(1, color);
+  ctx.fillStyle = g;
+  roundRect(x, y, PADDLE_W, PADDLE_H, 7); ctx.fill();
+  ctx.restore();
+}
+function draw(){
+  // Court
+  const bg = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, W * 0.72);
+  bg.addColorStop(0, "#111c3a"); bg.addColorStop(0.65, "#0a1128"); bg.addColorStop(1, "#050914");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  // Goal flash
+  if (flashT > 0 && flashSide){
+    ctx.fillStyle = "rgba(56,189,248," + (flashT * 0.4).toFixed(3) + ")";
+    if (flashSide === "left") ctx.fillRect(0, 0, 90, H);
+    else ctx.fillRect(W - 90, 0, 90, H);
+  }
+  // Center dashed line + circle
+  ctx.strokeStyle = "rgba(148,197,255,.4)"; ctx.lineWidth = 4;
+  ctx.setLineDash([16, 15]);
+  ctx.beginPath(); ctx.moveTo(W / 2, 8); ctx.lineTo(W / 2, H - 8); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = "rgba(148,197,255,.22)"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(W / 2, H / 2, 74, 0, Math.PI * 2); ctx.stroke();
+
+  // Big score
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  ctx.font = "900 76px system-ui, sans-serif";
+  ctx.fillStyle = "rgba(125,211,252,.9)";
+  ctx.fillText(String(youScore), W / 2 - 104, 26);
+  ctx.fillStyle = "rgba(252,165,165,.9)";
+  ctx.fillText(String(aiScore), W / 2 + 104, 26);
+  ctx.font = "800 15px system-ui, sans-serif";
+  ctx.fillStyle = "rgba(226,232,240,.75)";
+  ctx.fillText("YOU", W / 2 - 104, 108);
+  ctx.fillText("AI · " + diff().label.toUpperCase(), W / 2 + 104, 108);
+  ctx.fillText("FIRST TO " + target(), W / 2, H - 34);
+  if (rally >= 6 && state === "playing"){
+    ctx.font = "900 19px system-ui, sans-serif";
+    ctx.fillStyle = "#fde68a";
+    ctx.fillText("🔥 Rally ×" + rally, W / 2, 20);
+  }
+
+  // Ball trail
+  trail.forEach((p, i) => {
+    const a = (i + 1) / trail.length;
+    ctx.fillStyle = "rgba(125,211,252," + (a * 0.32).toFixed(3) + ")";
+    ctx.beginPath(); ctx.arc(p.x, p.y, BALL_R * a * 0.92, 0, Math.PI * 2); ctx.fill();
+  });
+  // Ball
+  ctx.save();
+  ctx.shadowColor = "#7dd3fc"; ctx.shadowBlur = 22;
+  const bg2 = ctx.createRadialGradient(ball.x - 3, ball.y - 3, 1, ball.x, ball.y, BALL_R + 2);
+  bg2.addColorStop(0, "#ffffff"); bg2.addColorStop(0.55, "#bae6fd"); bg2.addColorStop(1, "#38bdf8");
+  ctx.fillStyle = bg2;
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  drawPaddle(PLAYER_X, playerY, "#38bdf8", "rgba(56,189,248,.85)");
+  drawPaddle(AI_X, aiY, "#f87171", "rgba(248,113,113,.85)");
+
+  // Serve direction arrow during countdown
+  if (state === "countdown"){
+    const n = Math.max(1, Math.ceil(countdown / 0.5));
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "900 92px system-ui, sans-serif";
+    ctx.lineWidth = 9; ctx.strokeStyle = "rgba(2,6,23,.75)";
+    ctx.strokeText(String(n), W / 2, H / 2 - 6);
+    ctx.fillStyle = "#fde68a";
+    ctx.fillText(String(n), W / 2, H / 2 - 6);
+    ctx.font = "900 34px system-ui, sans-serif";
+    ctx.fillStyle = "#fff";
+    ctx.fillText(serveDir < 0 ? "◀ serve to you" : "serve to AI ▶", W / 2, H / 2 + 62);
+  }
+  if (state === "ready"){
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "900 46px system-ui, sans-serif";
+    ctx.lineWidth = 8; ctx.strokeStyle = "rgba(2,6,23,.75)";
+    ctx.strokeText("🏓 PONG", W / 2, H / 2 - 34);
+    ctx.fillStyle = "#fff"; ctx.fillText("🏓 PONG", W / 2, H / 2 - 34);
+    ctx.font = "700 18px system-ui, sans-serif";
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText("Mouse / touch / W·S — press Start or Space", W / 2, H / 2 + 16);
+  }
+  if (state === "paused"){
+    ctx.fillStyle = "rgba(2,6,23,.55)"; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fff";
+    ctx.font = "900 46px system-ui, sans-serif";
+    ctx.fillText("⏸ PAUSED", W / 2, H / 2 - 18);
+    ctx.font = "700 17px system-ui, sans-serif"; ctx.fillStyle = "#cbd5e1";
+    ctx.fillText("Space or Pause to resume", W / 2, H / 2 + 28);
+  }
+  if (state === "over"){
+    ctx.fillStyle = "rgba(2,6,23,.5)"; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "900 54px system-ui, sans-serif";
+    ctx.lineWidth = 9; ctx.strokeStyle = "rgba(2,6,23,.8)";
+    ctx.strokeText(winnerText, W / 2, H / 2 - 36);
+    ctx.fillStyle = winnerText.includes("YOU") ? "#fde68a" : "#fca5a5";
+    ctx.fillText(winnerText, W / 2, H / 2 - 36);
+    ctx.font = "800 24px system-ui, sans-serif"; ctx.fillStyle = "#fff";
+    ctx.fillText(youScore + " — " + aiScore + " · Best rally " + bestRally, W / 2, H / 2 + 20);
+    ctx.font = "700 16px system-ui, sans-serif"; ctx.fillStyle = "#cbd5e1";
+    ctx.fillText("Press Start or Space for a rematch", W / 2, H / 2 + 58);
+  }
+}
+function frame(now){
+  rafId = requestAnimationFrame(frame);
+  if (!lastTime) lastTime = now;
+  const dt = Math.min(0.033, (now - lastTime) / 1000);
+  lastTime = now;
+  if (state !== "paused") update(dt);
+  draw();
+}
+function ensureLoop(){
+  if (rafId === null){ lastTime = 0; rafId = requestAnimationFrame(frame); }
+}
+function canvasY(clientY){
+  const r = c.getBoundingClientRect();
+  return (clientY - r.top) * (H / r.height);
+}
+c.addEventListener("pointermove", e => { pointerY = canvasY(e.clientY); });
+c.addEventListener("pointerdown", e => {
+  pointerY = canvasY(e.clientY);
+  if (state === "ready" || state === "over") startMatch();
+});
+c.addEventListener("pointerleave", () => { pointerY = null; });
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (k === "w" || k === "arrowup"){ keys.up = true; pointerY = null; e.preventDefault(); }
+  if (k === "s" || k === "arrowdown"){ keys.down = true; pointerY = null; e.preventDefault(); }
+  if (k === " "){
+    e.preventDefault();
+    if (state === "ready" || state === "over") startMatch();
+    else togglePause();
+  }
+  if (k === "p" || k === "escape") togglePause();
+  if (k === "enter" && (state === "ready" || state === "over")) startMatch();
+});
+addEventListener("keyup", e => {
+  const k = e.key.toLowerCase();
+  if (k === "w" || k === "arrowup") keys.up = false;
+  if (k === "s" || k === "arrowdown") keys.down = false;
+});
+$("start").onclick = startMatch;
+$("pause").onclick = togglePause;
+$("difficulty").onchange = () => {
+  $("msg").textContent = "AI difficulty: " + diff().label +
+    (state === "ready" ? " — press Start" : " (applies now)");
+  draw();
+};
+$("target").onchange = () => { $("msg").textContent = "First to " + target() + " wins"; draw(); };
+resetMatch();
+ensureLoop();
+</script></body></html>

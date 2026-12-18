@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minesweeper · Tools Arcade</title>
+<style>
+:root{color-scheme:dark;--accent:#fbbf24;--panel:#1a1e27;--border:#2e3648;--muted:#9aa4b2}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#3a2c10,#0f1115);color:#f2f4f8;min-height:100vh;text-align:center}
+main{max-width:980px;margin:0 auto;padding:64px 14px 40px}
+h1{font-size:2.6rem;margin:0 0 6px}.sub{color:var(--muted);margin:0 0 18px}a{color:#7dd3fc}
+button{font-family:inherit}
+.diffs{display:inline-flex;gap:4px;background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:4px;flex-wrap:wrap;justify-content:center}
+.diffs button{padding:9px 16px;border-radius:999px;border:0;background:transparent;color:#cbd5e1;font-weight:800;cursor:pointer}
+.diffs button.active{background:var(--accent);color:#241a02}
+.diffs button small{font-weight:600;opacity:.75}
+#customPanel{margin:12px auto 0;display:none;justify-content:center;gap:10px;flex-wrap:wrap;align-items:end}
+#customPanel.show{display:flex}
+#customPanel label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted);font-weight:700;text-align:left}
+#customPanel input{width:84px;padding:9px 10px;border-radius:10px;border:1px solid var(--border);background:#12151d;color:#fff;font-weight:700}
+#customPanel button{padding:10px 18px;border-radius:999px;border:0;background:var(--accent);color:#241a02;font-weight:800;cursor:pointer}
+.hud{display:flex;justify-content:center;align-items:center;gap:14px;margin:18px 0 8px;flex-wrap:wrap}
+.pill{background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:9px 18px;font-weight:800;min-width:118px}
+.pill .neg{color:#f87171}
+#face{width:54px;height:54px;border-radius:50%;border:2px solid var(--border);background:radial-gradient(circle at 35% 30%,#2b3245,#171c27);font-size:1.7rem;cursor:pointer;line-height:1;transition:transform .1s}
+#face:hover{transform:scale(1.07)}#face:active{transform:scale(.95)}
+.progress{height:8px;max-width:520px;margin:6px auto 2px;background:#12151d;border:1px solid var(--border);border-radius:999px;overflow:hidden}
+.progress div{height:100%;width:0;background:linear-gradient(90deg,#f59e0b,var(--accent));border-radius:999px;transition:width .25s}
+#msg{font-weight:800;min-height:1.4em;margin:10px 0 12px}
+.controls{display:flex;justify-content:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}
+.controls button{padding:11px 20px;border-radius:999px;border:0;background:var(--accent);color:#241a02;font-weight:800;cursor:pointer}
+.controls button.alt{background:#232936;color:#eee;border:1px solid var(--border)}
+.controls button.alt.on{background:#7f1d1d;border-color:#b91c1c;color:#fecaca}
+.stage{position:relative;display:inline-block;max-width:100%}
+.boardwrap{overflow-x:auto;padding:4px;scrollbar-width:thin}
+#board{display:grid;gap:2px;width:max-content;margin:0 auto;padding:9px;background:linear-gradient(160deg,#1c2231,#12151d);border:2px solid var(--border);border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.45);touch-action:manipulation}
+.cell{width:var(--cell,36px);height:var(--cell,36px);border:0;border-radius:22%;padding:0;display:grid;place-items:center;font-size:var(--fs,20px);font-weight:800;line-height:1;cursor:pointer;color:#e5e7eb;background:linear-gradient(145deg,#3b4a63,#2b3850);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -2px 0 rgba(0,0,0,.28);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cell.alt{background:linear-gradient(145deg,#35445c,#273449)}
+@media(hover:hover){.cell:not(.revealed):hover{filter:brightness(1.22)}}
+.cell:active:not(.revealed){filter:brightness(1.3)}
+.cell.revealed{background:#141922;box-shadow:inset 0 0 0 1px rgba(255,255,255,.035);cursor:default}
+.cell.revealed.alt{background:#171d29}
+.cell.n1{color:#60a5fa}.cell.n2{color:#4ade80}.cell.n3{color:#f87171}.cell.n4{color:#c084fc}
+.cell.n5{color:#fb923c}.cell.n6{color:#22d3ee}.cell.n7{color:#f472b6}.cell.n8{color:#94a3b8}
+.cell.mine{background:#2a2f3a}
+.cell.exploded{background:radial-gradient(circle,#ef4444,#991b1b);box-shadow:0 0 14px rgba(239,68,68,.8)}
+.cell.wrong{position:relative;background:#2a2f3a}
+.cell.wrong::after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;color:#ef4444;font-size:calc(var(--fs,20px)*1.25);font-weight:900;text-shadow:0 1px 2px #000}
+.cell.cursor{box-shadow:inset 0 0 0 2px var(--accent),0 0 0 1px var(--accent)}
+.cell.hint{filter:brightness(1.55)}
+@keyframes pop{from{transform:scale(.55);opacity:.35}to{transform:scale(1);opacity:1}}
+.cell.pop{animation:pop .18s ease both}
+#pauseOverlay{position:absolute;inset:0;display:none;place-items:center;background:rgba(10,12,17,.72);backdrop-filter:blur(5px);border-radius:16px;z-index:3}
+#pauseOverlay.show{display:grid}
+#pauseOverlay .box{font-weight:900;font-size:1.4rem}
+#pauseOverlay button{margin-top:12px;padding:11px 22px;border-radius:999px;border:0;background:var(--accent);color:#241a02;font-weight:800;cursor:pointer}
+.confetti{position:absolute;top:-8px;width:8px;height:13px;border-radius:2px;pointer-events:none;z-index:4;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(560px) rotate(680deg);opacity:0}}
+.help{color:var(--muted);font-size:.88rem;line-height:1.55;max-width:640px;margin:16px auto 0}
+.help b{color:#dbe2ee}
+@media(max-width:560px){main{padding-top:56px}h1{font-size:2.1rem}.pill{min-width:102px;padding:8px 12px}.diffs button{padding:8px 11px}}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>💣 Minesweeper</h1>
+<p class="sub">Reveal every safe cell. First click is always safe — flags are your friends.</p>
+
+<div class="diffs" id="diffs">
+  <button data-diff="beginner">Beginner <small>9×9 · 10💣</small></button>
+  <button data-diff="intermediate">Intermediate <small>16×16 · 40💣</small></button>
+  <button data-diff="expert">Expert <small>30×16 · 99💣</small></button>
+  <button data-diff="custom">Custom</button>
+</div>
+
+<form id="customPanel">
+  <label>Rows (5–30)<input id="cRows" type="number" min="5" max="30" step="1"></label>
+  <label>Columns (5–40)<input id="cCols" type="number" min="5" max="40" step="1"></label>
+  <label>Mines<input id="cMines" type="number" min="1" step="1"></label>
+  <button type="submit">▶ Start custom</button>
+</form>
+
+<div class="hud">
+  <span class="pill">💣 <span id="minesLeft">10</span></span>
+  <button id="face" title="New game" aria-label="New game">🙂</button>
+  <span class="pill">⏱ <span id="time">0:00</span></span>
+  <span class="pill">🏆 Best: <span id="best">—</span></span>
+  <span class="pill">✅ Safe left: <span id="safeLeft">71</span></span>
+</div>
+<div class="progress" title="Safe cells revealed"><div id="progressFill"></div></div>
+<p id="msg" aria-live="polite">Click any cell to start.</p>
+
+<div class="controls">
+  <button id="newGame">↻ New game</button>
+  <button id="flagMode" class="alt" aria-pressed="false">🚩 Flag mode: Off</button>
+  <button id="pause" class="alt">⏸ Pause</button>
+</div>
+
+<div class="stage" id="stage">
+  <div class="boardwrap" id="boardWrap"><div id="board" role="grid" aria-label="Minesweeper board"></div></div>
+  <div id="pauseOverlay"><div class="box">⏸ Paused<br><button id="resume">▶ Resume</button></div></div>
+</div>
+
+<p class="help"><b>Mouse:</b> left-click reveal · right-click flag · click a number whose flags are placed to chord-open its neighbours.<br>
+<b>Touch:</b> tap reveal · long-press flag · or turn on Flag mode.<br>
+<b>Keyboard:</b> arrows / WASD move · Enter or Space reveal/chord · F flag · P pause · N new game · 1–4 difficulty.</p>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+// === CORE START === (pure logic, no DOM — unit-tested headlessly)
+function neighborIndices(r,c,rows,cols){
+  const out=[];
+  for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+    if(!dr&&!dc)continue;
+    const nr=r+dr,nc=c+dc;
+    if(nr>=0&&nr<rows&&nc>=0&&nc<cols)out.push(nr*cols+nc);
+  }
+  return out;
+}
+function createBoard(rows,cols){
+  return Array.from({length:rows*cols},()=>({mine:false,revealed:false,flagged:false,count:0,exploded:false,wrongFlag:false}));
+}
+function placeMines(board,rows,cols,mines,safeR,safeC,rng){
+  rng=rng||Math.random;
+  const safe=new Set([safeR*cols+safeC,...neighborIndices(safeR,safeC,rows,cols)]);
+  const candidates=[];
+  for(let i=0;i<board.length;i++)if(!safe.has(i))candidates.push(i);
+  const n=Math.min(mines,candidates.length);
+  for(let k=0;k<n;k++){ // partial Fisher–Yates
+    const j=k+Math.floor(rng()*(candidates.length-k));
+    [candidates[k],candidates[j]]=[candidates[j],candidates[k]];
+    board[candidates[k]].mine=true;
+  }
+  return n;
+}
+function computeCounts(board,rows,cols){
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const cell=board[r*cols+c];
+    cell.count=neighborIndices(r,c,rows,cols).filter(i=>board[i].mine).length;
+  }
+}
+function floodReveal(board,rows,cols,start){
+  const revealed=[],stack=[start];
+  while(stack.length){
+    const i=stack.pop(),cell=board[i];
+    if(cell.revealed||cell.flagged||cell.mine)continue;
+    cell.revealed=true;revealed.push(i);
+    if(cell.count===0){
+      const r=Math.floor(i/cols),c=i%cols;
+      for(const j of neighborIndices(r,c,rows,cols))
+        if(!board[j].revealed&&!board[j].flagged)stack.push(j);
+    }
+  }
+  return revealed;
+}
+function chordTargets(board,rows,cols,i){
+  const cell=board[i];
+  if(!cell.revealed||cell.count===0)return null;
+  const ns=neighborIndices(Math.floor(i/cols),i%cols,rows,cols);
+  if(ns.filter(j=>board[j].flagged).length!==cell.count)return null;
+  return ns.filter(j=>!board[j].flagged&&!board[j].revealed);
+}
+function isWin(revealedSafe,rows,cols,mines){return revealedSafe>=rows*cols-mines;}
+function clampCustom(rows,cols,mines){
+  const cl=(v,lo,hi,def)=>{v=Math.round(v);return Math.min(hi,Math.max(lo,isFinite(v)?v:def));};
+  rows=cl(rows,5,30,9);
+  cols=cl(cols,5,40,9);
+  mines=cl(mines,1,rows*cols-9,10);
+  return{rows,cols,mines};
+}
+// === CORE END ===
+
+const $=id=>document.getElementById(id);
+const DIFFS={
+  beginner:{rows:9,cols:9,mines:10},
+  intermediate:{rows:16,cols:16,mines:40},
+  expert:{rows:16,cols:30,mines:99}
+};
+let diffKey=localStorage.getItem("tools-minesweeper-diff");
+if(!DIFFS[diffKey]&&diffKey!=="custom")diffKey="beginner";
+let custom={rows:12,cols:18,mines:32};
+try{custom=clampCustom(...Object.values({...custom,...JSON.parse(localStorage.getItem("tools-minesweeper-custom")||"{}")}));}catch(e){}
+$("cRows").value=custom.rows;$("cCols").value=custom.cols;$("cMines").value=custom.mines;
+
+let rows,cols,minesTotal,board,started,over,won,flags,revealedSafe,paused,flagMode=false;
+let elapsedBefore=0,startedAt=null,timerId=null,cursor=0,showCursor=false;
+let suppressClickUntil=0,longTimer=null,pressX=0,pressY=0;
+const boardEl=$("board");
+
+function bestKey(){
+  return diffKey==="custom"
+    ?"tools-minesweeper-best-custom-"+rows+"x"+cols+"-"+minesTotal
+    :"tools-minesweeper-best-"+diffKey;
+}
+function getBest(){const v=parseFloat(localStorage.getItem(bestKey()));return isFinite(v)?v:null;}
+function fmt(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+function elapsed(){return elapsedBefore+(startedAt?(Date.now()-startedAt)/1000:0);}
+function freezeTimer(){elapsedBefore=elapsed();startedAt=null;if(timerId){clearInterval(timerId);timerId=null;}}
+
+function newGame(){
+  if(diffKey==="custom"){
+    custom=clampCustom(+$("cRows").value,+$("cCols").value,+$("cMines").value);
+    $("cRows").value=custom.rows;$("cCols").value=custom.cols;$("cMines").value=custom.mines;
+    localStorage.setItem("tools-minesweeper-custom",JSON.stringify(custom));
+    ({rows,cols,mines:minesTotal}=custom);
+  }else({rows,cols,mines:minesTotal}=DIFFS[diffKey]);
+  localStorage.setItem("tools-minesweeper-diff",diffKey);
+  board=createBoard(rows,cols);
+  started=false;over=false;won=false;flags=0;revealedSafe=0;paused=false;
+  elapsedBefore=0;startedAt=null;if(timerId){clearInterval(timerId);timerId=null;}
+  cursor=Math.floor(rows/2)*cols+Math.floor(cols/2);
+  $("pauseOverlay").classList.remove("show");
+  $("pause").textContent="⏸ Pause";
+  $("face").textContent="🙂";
+  document.querySelectorAll("#diffs button").forEach(b=>b.classList.toggle("active",b.dataset.diff===diffKey));
+  $("customPanel").classList.toggle("show",diffKey==="custom");
+  buildBoard();
+  $("msg").textContent="Click any cell to start — your first click is always safe. 🙂";
+  updateHUD();
+}
+function buildBoard(){
+  boardEl.innerHTML="";
+  boardEl.style.gridTemplateColumns="repeat("+cols+",var(--cell))";
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<board.length;i++){
+    const b=document.createElement("button");
+    b.className="cell";b.dataset.i=i;b.tabIndex=-1;b.setAttribute("role","gridcell");
+    frag.appendChild(b);
+  }
+  boardEl.appendChild(frag);
+  sizeBoard();renderAll();
+}
+function sizeBoard(){
+  const gap=2,availW=Math.min(document.documentElement.clientWidth-54,930);
+  const availH=Math.max(260,window.innerHeight*0.64);
+  const maxCell=cols<=9?46:cols<=16?38:34;
+  const cell=Math.max(9,Math.min(maxCell,Math.floor(availW/cols)-gap,Math.floor(availH/rows)-gap));
+  boardEl.style.setProperty("--cell",cell+"px");
+  boardEl.style.setProperty("--fs",Math.max(8,Math.round(cell*0.58))+"px");
+  boardEl.style.gap=(cell<20?1:2)+"px";
+}
+addEventListener("resize",sizeBoard);
+
+function renderCell(i,popOrder){
+  const cell=board[i],el=boardEl.children[i];
+  const r=Math.floor(i/cols),c=i%cols;
+  let cls="cell"+(((r+c)%2)?" alt":"");
+  if(cell.revealed)cls+=" revealed";
+  if(cell.revealed&&!cell.mine&&cell.count)cls+=" n"+cell.count;
+  if(cell.revealed&&cell.mine)cls+=" mine";
+  if(cell.exploded)cls+=" exploded";
+  if(cell.wrongFlag)cls+=" wrong";
+  if(showCursor&&i===cursor)cls+=" cursor";
+  if(popOrder!==undefined){cls+=" pop";el.style.animationDelay=Math.min(popOrder*4,220)+"ms";}
+  else el.style.animationDelay="";
+  el.className=cls;
+  el.textContent=cell.exploded||cell.wrongFlag?"💣"
+    :cell.flagged?"🚩"
+    :cell.revealed?(cell.mine?"💣":(cell.count||"")):"";
+  el.setAttribute("aria-label","Row "+(r+1)+" column "+(c+1)+" "+
+    (cell.flagged?"flagged":cell.revealed?(cell.mine?"mine":cell.count+" adjacent mines"):"hidden"));
+}
+function renderAll(popList){
+  const pops=popList?new Map(popList.map((v,k)=>[v,k])):null;
+  for(let i=0;i<board.length;i++)renderCell(i,pops?pops.get(i):undefined);
+}
+function updateHUD(){
+  const left=minesTotal-flags,ml=$("minesLeft");
+  ml.textContent=left;ml.className=left<0?"neg":"";
+  $("time").textContent=fmt(elapsed());
+  const best=getBest();$("best").textContent=best===null?"—":fmt(best);
+  const safeTotal=rows*cols-minesTotal;
+  $("safeLeft").textContent=Math.max(0,safeTotal-revealedSafe);
+  $("progressFill").style.width=(safeTotal?revealedSafe/safeTotal*100:0)+"%";
+}
+function ensureStarted(i){
+  if(started)return;
+  placeMines(board,rows,cols,minesTotal,Math.floor(i/cols),i%cols);
+  computeCounts(board,rows,cols);
+  started=true;startedAt=Date.now();
+  timerId=setInterval(()=>{$("time").textContent=fmt(elapsed());},200);
+}
+function reveal(i){
+  if(over||paused)return;
+  const cell=board[i];
+  if(cell.flagged)return;
+  if(cell.revealed){chord(i);return;}
+  ensureStarted(i);
+  if(cell.mine){lose(i);return;}
+  const newly=floodReveal(board,rows,cols,i);
+  revealedSafe+=newly.length;
+  renderAll(newly);
+  if(!checkWin())$("msg").textContent=flagMode?"🚩 Flag mode on — tap to flag.":"Keep going… 💣 "+(minesTotal-flags)+" mines to find.";
+  updateHUD();
+}
+function toggleFlag(i){
+  if(over||paused)return;
+  const cell=board[i];
+  if(cell.revealed)return;
+  cell.flagged=!cell.flagged;
+  flags+=cell.flagged?1:-1;
+  renderCell(i);updateHUD();
+}
+function chord(i){
+  const targets=chordTargets(board,rows,cols,i);
+  if(!targets){
+    const ns=neighborIndices(Math.floor(i/cols),i%cols,rows,cols);
+    const need=board[i].count-ns.filter(j=>board[j].flagged).length;
+    if(need>0)$("msg").textContent="🚩 Place "+need+" more flag"+(need>1?"s":"")+" around that "+board[i].count+", then click it to chord.";
+    ns.forEach(j=>{if(!board[j].revealed&&!board[j].flagged)boardEl.children[j].classList.add("hint");});
+    setTimeout(()=>renderAll(),200);
+    return;
+  }
+  if(!targets.length)return;
+  const mine=targets.find(j=>board[j].mine);
+  let newly=[];
+  for(const j of targets)if(!board[j].mine)newly=newly.concat(floodReveal(board,rows,cols,j));
+  revealedSafe+=newly.length;
+  if(mine){renderAll(newly);lose(mine);return;}
+  renderAll(newly);
+  if(!checkWin())$("msg").textContent="Nice chord! ⚡";
+  updateHUD();
+}
+function checkWin(){
+  if(!isWin(revealedSafe,rows,cols,minesTotal))return false;
+  over=true;won=true;freezeTimer();
+  board.forEach(cell=>{if(cell.mine&&!cell.flagged){cell.flagged=true;flags++;}});
+  const t=elapsed(),best=getBest(),isBest=best===null||t<best;
+  if(isBest)localStorage.setItem(bestKey(),t.toFixed(2));
+  $("face").textContent="😎";
+  $("msg").textContent="🎉 You win in "+fmt(t)+"!"+(isBest?" New best time! 🏆":"");
+  renderAll();updateHUD();confetti();
+  return true;
+}
+function lose(explodedIdx){
+  over=true;freezeTimer();
+  board.forEach((cell,i)=>{
+    if(cell.mine&&!cell.flagged)cell.revealed=true;
+    if(cell.flagged&&!cell.mine){cell.wrongFlag=true;cell.revealed=true;}
+    if(i===explodedIdx){cell.exploded=true;cell.revealed=true;cell.flagged=false;}
+  });
+  $("face").textContent="😵";
+  $("msg").textContent="💥 Boom! That was a mine. Hit ↻ New game (or the face) to try again.";
+  renderAll();updateHUD();
+  if(navigator.vibrate)navigator.vibrate(120);
+}
+function confetti(){
+  const stage=$("stage"),colors=["#fbbf24","#4ade80","#60a5fa","#f472b6","#22d3ee"];
+  for(let k=0;k<44;k++){
+    const s=document.createElement("span");
+    s.className="confetti";
+    s.style.left=Math.random()*100+"%";
+    s.style.background=colors[k%colors.length];
+    s.style.animationDelay=(Math.random()*0.5)+"s";
+    stage.appendChild(s);
+    setTimeout(()=>s.remove(),3000);
+  }
+}
+function setPaused(p){
+  if(!started||over)return;
+  if(p===paused)return;
+  paused=p;
+  if(paused){freezeTimer();$("pauseOverlay").classList.add("show");$("pause").textContent="▶ Resume";}
+  else{
+    $("pauseOverlay").classList.remove("show");$("pause").textContent="⏸ Pause";
+    startedAt=Date.now();
+    timerId=setInterval(()=>{$("time").textContent=fmt(elapsed());},200);
+  }
+  updateHUD();
+}
+
+// --- input ---
+function cellFromEvent(e){const el=e.target.closest(".cell");return el?+el.dataset.i:null;}
+boardEl.addEventListener("contextmenu",e=>{
+  e.preventDefault();
+  const i=cellFromEvent(e);if(i!==null){cursor=i;toggleFlag(i);}
+});
+$("boardWrap").addEventListener("contextmenu",e=>e.preventDefault());
+boardEl.addEventListener("click",e=>{
+  if(Date.now()<suppressClickUntil)return;
+  const i=cellFromEvent(e);if(i===null)return;
+  cursor=i;
+  if(flagMode)toggleFlag(i);else reveal(i);
+});
+boardEl.addEventListener("auxclick",e=>{ // middle-click chord
+  if(e.button!==1)return;
+  e.preventDefault();
+  const i=cellFromEvent(e);if(i!==null&&board[i].revealed)chord(i);
+});
+boardEl.addEventListener("pointerdown",e=>{
+  const i=cellFromEvent(e);if(i===null||e.button===2)return;
+  cursor=i;pressX=e.clientX;pressY=e.clientY;
+  if(!over)$("face").textContent="😮";
+  if(e.pointerType!=="mouse"){
+    clearTimeout(longTimer);
+    longTimer=setTimeout(()=>{
+      toggleFlag(i);
+      suppressClickUntil=Date.now()+700;
+      if(navigator.vibrate)navigator.vibrate(35);
+      $("face").textContent=over?"😵":"🙂";
+    },450);
+  }
+});
+boardEl.addEventListener("pointermove",e=>{
+  if(Math.hypot(e.clientX-pressX,e.clientY-pressY)>12)clearTimeout(longTimer);
+});
+["pointerup","pointercancel","pointerleave"].forEach(ev=>
+  boardEl.addEventListener(ev,()=>{
+    clearTimeout(longTimer);
+    if(!over)$("face").textContent=won?"😎":"🙂";
+  }));
+
+$("face").onclick=e=>{newGame();e.currentTarget.blur();};
+$("newGame").onclick=e=>{newGame();e.currentTarget.blur();};
+$("pause").onclick=e=>{setPaused(!paused);e.currentTarget.blur();};
+$("resume").onclick=e=>{setPaused(false);e.currentTarget.blur();};
+$("flagMode").onclick=e=>{
+  flagMode=!flagMode;
+  e.currentTarget.classList.toggle("on",flagMode);
+  e.currentTarget.setAttribute("aria-pressed",flagMode);
+  e.currentTarget.textContent="🚩 Flag mode: "+(flagMode?"On":"Off");
+  $("msg").textContent=flagMode?"🚩 Flag mode on — tap cells to flag/unflag.":"Flag mode off — tap to reveal.";
+  e.currentTarget.blur();
+};
+document.querySelectorAll("#diffs button").forEach(b=>b.onclick=e=>{
+  diffKey=b.dataset.diff;newGame();e.currentTarget.blur();
+});
+$("customPanel").addEventListener("submit",e=>{e.preventDefault();diffKey="custom";newGame();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)setPaused(true);});
+
+addEventListener("keydown",e=>{
+  if(e.target.matches("input,textarea,select"))return;
+  const k=e.key.toLowerCase();
+  const moves={arrowup:[-1,0],w:[-1,0],arrowdown:[1,0],s:[1,0],arrowleft:[0,-1],a:[0,-1],arrowright:[0,1],d:[0,1]};
+  if(moves[k]){
+    e.preventDefault();showCursor=true;
+    const r=Math.min(rows-1,Math.max(0,Math.floor(cursor/cols)+moves[k][0]));
+    const c=Math.min(cols-1,Math.max(0,cursor%cols+moves[k][1]));
+    cursor=r*cols+c;renderAll();
+  }
+  else if(k==="enter"||k===" "){
+    if(e.target.closest("button")&&!e.target.classList.contains("cell"))return; // let focused buttons work
+    e.preventDefault();showCursor=true;reveal(cursor);renderAll();
+  }
+  else if(k==="f"){showCursor=true;toggleFlag(cursor);renderAll();}
+  else if(k==="p")setPaused(!paused);
+  else if(k==="n")newGame();
+  else if(k>="1"&&k<="4"){diffKey=["beginner","intermediate","expert","custom"][+k-1];newGame();}
+});
+
+newGame();
+</script></body></html>
