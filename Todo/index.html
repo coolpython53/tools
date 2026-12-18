@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>To-do List · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#1d2a44,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:680px;margin:0 auto;padding:64px 20px}
+h1{font-size:2.4rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 24px}
+.add{display:flex;gap:10px}.add input{flex:1;padding:14px 16px;border-radius:14px;border:1px solid #2e3648;background:#1a1e27;color:#fff;font-size:1rem;outline:none}
+.add input:focus{border-color:#86efac}.add button{padding:0 22px;border:0;border-radius:14px;background:#22c55e;color:#04150a;font-weight:800;cursor:pointer}
+ul{list-style:none;padding:0;margin:22px 0}
+li{display:flex;align-items:center;gap:12px;background:#1a1e27;border:1px solid #2e3648;border-radius:14px;padding:14px 16px;margin:10px 0}
+li.done span{text-decoration:line-through;color:#9aa4b2}
+li span{flex:1;word-break:break-word}
+li input{width:20px;height:20px;accent-color:#22c55e}
+.del{background:transparent;border:0;color:#f87171;font-size:1.1rem;cursor:pointer}
+.empty{color:#9aa4b2;text-align:center;padding:30px}
+a{color:#7dd3fc}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>✅ To-do List</h1>
+<p class="sub" id="sub">Saved on this device. Sign in (top left) to sync to your account.</p>
+<form class="add" id="addForm"><input id="newTodo" placeholder="Add a task…" autocomplete="off"><button>Add</button></form>
+<ul id="list"></ul>
+<div class="empty" id="empty">Nothing to do. Add your first task above.</div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+let todos = [];
+try { todos = JSON.parse(localStorage.getItem("tools-todos") || "[]"); } catch(e) {}
+const list = document.getElementById("list"), empty = document.getElementById("empty");
+let saveTimer;
+function render(){
+  list.innerHTML = "";
+  empty.style.display = todos.length ? "none" : "block";
+  todos.forEach((t,i)=>{
+    const li=document.createElement("li"); if(t.done) li.className="done";
+    const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!t.done;
+    cb.onchange=()=>{ t.done=cb.checked; save(); render(); };
+    const span=document.createElement("span"); span.textContent=t.text;
+    const del=document.createElement("button"); del.className="del"; del.textContent="×"; del.title="Delete";
+    del.onclick=()=>{ todos.splice(i,1); save(); render(); };
+    li.append(cb,span,del); list.appendChild(li);
+  });
+}
+function save(){
+  localStorage.setItem("tools-todos", JSON.stringify(todos));
+  // Background sync: small top-right Loading pill only, page stays usable.
+  if (window.ToolsAuth && ToolsAuth.user()) {
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(()=>ToolsAuth.api("saveTodos",{todos:todos},"pill").catch(()=>{}),600);
+  }
+}
+document.getElementById("addForm").onsubmit=e=>{
+  e.preventDefault();
+  const input=document.getElementById("newTodo"), text=input.value.trim();
+  if(!text) return;
+  todos.unshift({id:Date.now()+"-"+Math.random(),text:text,done:false});
+  input.value=""; save(); render(); input.focus();
+};
+render();
+(async()=>{
+  if (window.ToolsAuth && ToolsAuth.user()) {
+    document.getElementById("sub").textContent="Synced to your Tools account.";
+    try{
+      const remote=await ToolsAuth.api("loadTodos",{},"pill");
+      if (Array.isArray(remote) && remote.length){ todos=remote; localStorage.setItem("tools-todos",JSON.stringify(todos)); render(); }
+      else if (todos.length) save();
+    }catch(e){}
+  }
+})();
+</script></body></html>
