@@ -80,6 +80,8 @@ function save(){
 titleEl.addEventListener("input",()=>{ const a=active(); a.title=titleEl.value; a.updated=Date.now(); save(); render(); });
 bodyEl.addEventListener("input",()=>{ const a=active(); a.body=bodyEl.value; a.updated=Date.now(); save(); });
 document.getElementById("newNote").onclick=()=>{
+  const u=window.ToolsAuth&&ToolsAuth.user();
+  if(notes.length>=1000 && !(u&&(u.pro||u.role==="admin"))){ alert("Free limit reached: 1,000 notes. Delete some or get Tools Pro ⭐"); return; }
   const n={id:uid(),title:"Untitled note",body:"",updated:Date.now()};
   notes.unshift(n); activeId=n.id; save(); render(); titleEl.focus(); titleEl.select();
 };

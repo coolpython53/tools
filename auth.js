@@ -147,3 +147,92 @@
   renderBar();
   syncChatsDown();
 })();
+
+/* Tools Pro + admin panel (backtick, admins only) — appended module */
+(function () {
+  function user() { try { return JSON.parse(localStorage.getItem("tools-user") || "null"); } catch (e) { return null; } }
+  var panel = document.createElement("div");
+  panel.style.cssText = "position:fixed;inset:0;z-index:100000;background:#000c;display:none;place-items:center;font:15px system-ui";
+  panel.innerHTML =
+    '<div style="background:#171717;color:#eee;border:1px solid #444;border-radius:16px;padding:22px;width:min(560px,94vw);max-height:88vh;overflow:auto">' +
+    '<h2 style="margin:0 0 4px">🛠 Admin panel</h2><p style="color:#aaa;margin:0 0 14px">Tools Pro codes are salted + hashed in the Sheet and shown once.</p>' +
+    '<div id="tools-admin-users">Loading…</div>' +
+    '<div id="tools-admin-out" style="margin-top:14px;color:#86efac;word-break:break-all"></div>' +
+    '<button id="tools-admin-close" style="margin-top:16px;padding:10px 18px;border-radius:10px;border:0;background:#2f2f2f;color:#eee;cursor:pointer">Close (`)</button></div>';
+  document.body.appendChild(panel);
+  panel.querySelector("#tools-admin-close").onclick = function () { panel.style.display = "none"; };
+  panel.addEventListener("click", function (e) { if (e.target === panel) panel.style.display = "none"; });
+
+  async function openAdmin() {
+    panel.style.display = "grid";
+    var box = panel.querySelector("#tools-admin-users");
+    var out = panel.querySelector("#tools-admin-out");
+    out.textContent = "";
+    try {
+      var users = await window.ToolsAuth.api("listUsers", {}, "pill");
+      box.innerHTML = "";
+      users.forEach(function (u) {
+        var row = document.createElement("div");
+        row.style.cssText = "display:flex;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #333";
+        var label = document.createElement("span");
+        label.style.flex = "1";
+        label.textContent = (u.name || "") + " <" + u.email + ">" + (u.role === "admin" ? " · admin" : "") + (u.pro ? " · ⭐ Pro" : " · Free") + (u.hasProCode && !u.pro ? " · code issued" : "");
+        var gen = document.createElement("button");
+        gen.textContent = "Make Pro code";
+        gen.style.cssText = "padding:8px 12px;border-radius:9px;border:0;background:#fcd34d;color:#1a1402;font-weight:700;cursor:pointer";
+        gen.onclick = async function () {
+          gen.disabled = true;
+          try {
+            var r = await window.ToolsAuth.api("generateProCode", { email: u.email }, "overlay");
+            out.textContent = "Pro code for " + r.email + ": " + r.code + "  (copy it now — only the salted hash is stored)";
+            openAdminKeep(out.textContent);
+          } catch (e) { out.textContent = e.message; }
+          gen.disabled = false;
+        };
+        var revoke = document.createElement("button");
+        revoke.textContent = "Revoke";
+        revoke.style.cssText = "padding:8px 12px;border-radius:9px;border:0;background:#2f2f2f;color:#f87171;cursor:pointer";
+        revoke.onclick = async function () {
+          try { await window.ToolsAuth.api("revokePro", { email: u.email }, "overlay"); openAdmin(); }
+          catch (e) { out.textContent = e.message; }
+        };
+        row.append(label, gen, revoke);
+        box.appendChild(row);
+      });
+      if (!users.length) box.textContent = "No users yet.";
+    } catch (e) { box.textContent = e.message; }
+  }
+  function openAdminKeep(msg) { var out = panel.querySelector("#tools-admin-out"); var keep = msg; openAdmin().then(function(){ out.textContent = keep; }); }
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "`" && e.code !== "Backquote") return;
+    var tag = (document.activeElement && document.activeElement.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    var u = user();
+    if (!u || u.role !== "admin") return;
+    e.preventDefault();
+    if (panel.style.display === "grid") panel.style.display = "none";
+    else openAdmin();
+  });
+
+  // Redeem Pro code + Pro badge in the auth bar area
+  var redeemBtn = document.createElement("button");
+  var u0 = user();
+  redeemBtn.textContent = u0 && (u0.pro || u0.role === "admin") ? "⭐ Tools Pro" : "⭐ Get Tools Pro";
+  redeemBtn.style.cssText = "position:fixed;top:14px;left:190px;z-index:99997;background:#1f2937;color:#fcd34d;border:1px solid #4b5563;border-radius:999px;padding:8px 14px;cursor:pointer;font:14px system-ui";
+  redeemBtn.onclick = async function () {
+    var u = user();
+    if (!u) { alert("Sign in first (top left), then redeem your Pro code."); return; }
+    if (u.pro || u.role === "admin") { alert("You already have Tools Pro ⭐ — no limits."); return; }
+    var code = prompt("Enter your Tools Pro code:");
+    if (!code) return;
+    try {
+      var result = await window.ToolsAuth.api("redeemPro", { code: code }, "overlay");
+      var saved = user() || {}; saved.pro = true;
+      localStorage.setItem("tools-user", JSON.stringify(saved));
+      redeemBtn.textContent = "⭐ Tools Pro";
+      alert("Tools Pro unlocked ⭐ No more limits.");
+    } catch (e) { alert(e.message); }
+  };
+  document.body.appendChild(redeemBtn);
+})();

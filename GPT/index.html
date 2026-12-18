@@ -376,6 +376,8 @@ function getAllChats(){
 }
 function uid(){return crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random();}
 function newChat(){
+  try{const u=JSON.parse(localStorage.getItem("tools-user")||"null");
+  if(chats.length>=500 && !(u&&(u.pro||u.role==="admin"))){alert("Free limit reached: 500 GPT chats. Delete some chats or get Tools Pro ⭐");return;}}catch(e){}
   const chat={id:uid(),title:"New chat",messages:[],updated:Date.now()};
   chats.unshift(chat);activeId=chat.id;saveChat(chat);renderAll();$("prompt").focus();
 }

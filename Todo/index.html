@@ -56,6 +56,8 @@ document.getElementById("addForm").onsubmit=e=>{
   e.preventDefault();
   const input=document.getElementById("newTodo"), text=input.value.trim();
   if(!text) return;
+  const u=window.ToolsAuth&&ToolsAuth.user();
+  if(todos.length>=10000 && !(u&&(u.pro||u.role==="admin"))){ alert("Free limit reached: 10,000 to-dos. Delete some or get Tools Pro ⭐"); return; }
   todos.unshift({id:Date.now()+"-"+Math.random(),text:text,done:false});
   input.value=""; save(); render(); input.focus();
 };
