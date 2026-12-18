@@ -4,41 +4,95 @@
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}
 body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#2a2410,#0f1115);color:#f2f4f8;min-height:100vh}
-main{max-width:820px;margin:0 auto;padding:64px 20px}
+main{max-width:1040px;margin:0 auto;padding:64px 20px}
 h1{font-size:2.4rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 20px}
-textarea{width:100%;height:60vh;resize:vertical;padding:18px;border-radius:16px;border:1px solid #2e3648;background:#1a1e27;color:#fff;font:1.05rem/1.6 ui-monospace,monospace;outline:none}
-textarea:focus{border-color:#fcd34d}
+.layout{display:grid;grid-template-columns:250px 1fr;gap:16px}
+@media(max-width:700px){.layout{grid-template-columns:1fr}}
+.side{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:14px;height:fit-content}
+.new{width:100%;padding:12px;border:0;border-radius:12px;background:#fcd34d;color:#1a1402;font-weight:800;cursor:pointer;margin-bottom:12px}
+.note-item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;border:0;color:#eee;padding:11px 10px;border-radius:10px;cursor:pointer;font-size:.98rem}
+.note-item:hover{background:#232936}.note-item.active{background:#2e3648}
+.note-item span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note-item .del{color:#f87171;padding:2px 6px}
+.editor{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:16px}
+#title{width:100%;background:transparent;border:0;border-bottom:1px solid #2e3648;color:#fff;font-size:1.4rem;font-weight:750;padding:4px 2px 12px;outline:none}
+textarea{width:100%;height:52vh;resize:vertical;padding:14px 2px;border:0;background:transparent;color:#fff;font:1.05rem/1.6 ui-monospace,monospace;outline:none}
 a{color:#7dd3fc}
 </style></head>
 <body><main>
 <p><a href="/tools/">← Tools</a></p>
 <h1>📝 Notepad</h1>
 <p class="sub" id="sub">Auto-saves on this device as you type. Sign in (top left) to sync to your account.</p>
-<textarea id="note" placeholder="Type here…" spellcheck="false"></textarea>
+<div class="layout">
+  <aside class="side">
+    <button class="new" id="newNote">＋ New note</button>
+    <div id="noteList"></div>
+  </aside>
+  <section class="editor">
+    <input id="title" placeholder="Untitled note" autocomplete="off">
+    <textarea id="note" placeholder="Type here…" spellcheck="false"></textarea>
+  </section>
+</div>
 </main>
 <script src="/tools/auth.js"></script>
 <script>
-const note=document.getElementById("note");
-note.value=localStorage.getItem("tools-note")||"";
+let notes=[];
+try{ notes=JSON.parse(localStorage.getItem("tools-notes")||"[]"); }catch(e){}
+if(!notes.length){
+  const old=localStorage.getItem("tools-note")||"";
+  notes=[{id:uid(),title:"Untitled note",body:old,updated:Date.now()}];
+}
+let activeId=notes[0].id;
+const listEl=document.getElementById("noteList"), titleEl=document.getElementById("title"), bodyEl=document.getElementById("note");
+function uid(){return Date.now()+"-"+Math.random().toString(36).slice(2);}
+function active(){return notes.find(n=>n.id===activeId)||notes[0];}
+function render(){
+  listEl.innerHTML="";
+  [...notes].sort((a,b)=>b.updated-a.updated).forEach(n=>{
+    const b=document.createElement("button");
+    b.className="note-item"+(n.id===activeId?" active":"");
+    const s=document.createElement("span"); s.textContent="📄 "+(n.title||"Untitled note");
+    const d=document.createElement("span"); d.className="del"; d.textContent="×"; d.title="Delete note";
+    d.onclick=e=>{ e.stopPropagation();
+      if(!confirm("Delete “"+(n.title||"Untitled note")+"”?")) return;
+      notes=notes.filter(x=>x.id!==n.id);
+      if(!notes.length) notes=[{id:uid(),title:"Untitled note",body:"",updated:Date.now()}];
+      if(activeId===n.id) activeId=notes[0].id;
+      save(); render();
+    };
+    b.append(s,d);
+    b.onclick=()=>{ activeId=n.id; render(); bodyEl.focus(); };
+    listEl.appendChild(b);
+  });
+  const a=active();
+  if(document.activeElement!==titleEl) titleEl.value=a.title||"";
+  if(document.activeElement!==bodyEl) bodyEl.value=a.body||"";
+}
 let saveTimer;
-note.addEventListener("input",()=>{
-  localStorage.setItem("tools-note",note.value);
+function save(){
+  localStorage.setItem("tools-notes",JSON.stringify(notes));
   // Background save: small top-right Loading pill only, keep typing.
   if(window.ToolsAuth && ToolsAuth.user()){
     clearTimeout(saveTimer);
-    saveTimer=setTimeout(()=>ToolsAuth.api("saveNote",{note:note.value},"pill").catch(()=>{}),800);
+    saveTimer=setTimeout(()=>ToolsAuth.api("saveNotes",{notes:notes},"pill").catch(()=>{}),800);
   }
-});
+}
+titleEl.addEventListener("input",()=>{ const a=active(); a.title=titleEl.value; a.updated=Date.now(); save(); render(); });
+bodyEl.addEventListener("input",()=>{ const a=active(); a.body=bodyEl.value; a.updated=Date.now(); save(); });
+document.getElementById("newNote").onclick=()=>{
+  const n={id:uid(),title:"Untitled note",body:"",updated:Date.now()};
+  notes.unshift(n); activeId=n.id; save(); render(); titleEl.focus(); titleEl.select();
+};
+render(); save();
 (async()=>{
   if(window.ToolsAuth && ToolsAuth.user()){
     document.getElementById("sub").textContent="Synced to your Tools account. Auto-saves as you type.";
     try{
-      const remote=await ToolsAuth.api("loadNote",{},"pill");
-      if(typeof remote==="string" && remote && remote!==note.value){
-        note.value=remote; localStorage.setItem("tools-note",remote);
-      } else if(note.value){
-        ToolsAuth.api("saveNote",{note:note.value},"pill").catch(()=>{});
-      }
+      const remote=await ToolsAuth.api("loadNotes",{},"pill");
+      if(Array.isArray(remote) && remote.length){
+        notes=remote; activeId=notes[0].id;
+        localStorage.setItem("tools-notes",JSON.stringify(notes)); render();
+      } else save();
     }catch(e){}
   }
 })();
