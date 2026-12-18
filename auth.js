@@ -148,8 +148,55 @@
      Games save bests in localStorage under tools-*-best* keys.
      When signed in, those sync to the Sheet (Scores tab) and
      restore on other devices. Background only: Loading pill. */
-  var SCORE_KEY = /^tools-.*(best|highscore|high-score|stats|wins)/i;
+  var SCORE_KEY = /^tools-.*(best|highscore|high-score|stats|wins|-score)/i;
   var scoreQueue = {}, scoreTimer = null;
+  /* Merge two saved values for one score key, keeping the better side.
+     Plain numbers: higher wins, except times (Reaction/Minesweeper best).
+     JSON objects (Sudoku best times/wins, Memory Match, Rhythm, stats):
+     merge field by field so a best set on one device is never lost. */
+  function mergeScoreValue(key, a, b) {
+    if (a == null) return b;
+    if (b == null) return a;
+    a = String(a); b = String(b);
+    if (a === b) return a;
+    var lowerKey = /reaction.*best|minesweeper.*best/i.test(key);
+    var an = parseFloat(a), bn = parseFloat(b);
+    var aJson = /^[\[{]/.test(a.trim()), bJson = /^[\[{]/.test(b.trim());
+    if (!aJson && !bJson && !isNaN(an) && !isNaN(bn)) {
+      return (lowerKey ? Math.min(an, bn) : Math.max(an, bn)).toString();
+    }
+    try {
+      var ao = JSON.parse(a), bo = JSON.parse(b);
+      if (ao && bo && typeof ao === "object" && typeof bo === "object") {
+        if (/rhythm.*best/i.test(key)) return (bo.score || 0) > (ao.score || 0) ? b : a;
+        var lowerFields = /^(moves|timeMs|time|secs|seconds)$/i;
+        var lowerObj = /sudoku-best|memorymatch-best/i.test(key);
+        var out = Array.isArray(ao) ? [] : {};
+        var keys = {};
+        Object.keys(ao).forEach(function (k) { keys[k] = 1; });
+        Object.keys(bo).forEach(function (k) { keys[k] = 1; });
+        Object.keys(keys).forEach(function (k) {
+          var av = ao[k], bv = bo[k];
+          if (av == null) { out[k] = bv; return; }
+          if (bv == null) { out[k] = av; return; }
+          if (Array.isArray(av) && Array.isArray(bv)) {
+            out[k] = av.map(function (v, i) { return Math.max(v || 0, bv[i] || 0); });
+            bv.forEach(function (v, i) { if (i >= out[k].length) out[k][i] = v; });
+            return;
+          }
+          if (typeof av === "number" && typeof bv === "number") {
+            var lower = lowerObj || lowerFields.test(k);
+            out[k] = lower ? Math.min(av, bv) : Math.max(av, bv);
+            return;
+          }
+          out[k] = av;
+        });
+        return JSON.stringify(out);
+      }
+    } catch (e) {}
+    return a;
+  }
+
   function flushScores() {
     var entries = Object.entries(scoreQueue); scoreQueue = {};
     entries.forEach(function (e) {
@@ -178,12 +225,9 @@
         var local = localStorage.getItem(key);
         var rv = String(remote[key]);
         if (local === null) { rawSetItem(key, rv); changed = true; return; }
-        var ln = parseFloat(local), rn = parseFloat(rv);
-        var lowerBetter = /reaction|sudoku|minesweeper/i.test(key);
-        if (!isNaN(ln) && !isNaN(rn) && (lowerBetter ? rn < ln : rn > ln)) { rawSetItem(key, rv); changed = true; }
-        else if (!isNaN(ln) && !isNaN(rn) && (lowerBetter ? ln < rn : ln > rn)) {
-          scoreQueue[key] = local; /* push local best up */
-        }
+        var merged = mergeScoreValue(key, local, rv);
+        if (merged !== local) { rawSetItem(key, merged); changed = true; }
+        if (merged !== rv) scoreQueue[key] = merged; /* push the better side up */
       });
       /* push any local bests the Sheet doesn't have yet */
       for (var i = 0; i < localStorage.length; i++) {
