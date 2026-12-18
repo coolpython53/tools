@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendar · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#2a1a3a,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:1000px;margin:0 auto;padding:64px 20px}
+h1{font-size:2.4rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 20px}a{color:#7dd3fc}
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.bar h2{margin:0;flex:1;font-size:1.5rem}
+.bar button,.add{padding:10px 16px;border-radius:999px;border:1px solid #2e3648;background:#232936;color:#eee;cursor:pointer;font-weight:700}
+.add{background:#a78bfa;border-color:#a78bfa;color:#1e1033}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.dow{text-align:center;color:#9aa4b2;font-weight:700;padding:6px 0}
+.day{min-height:104px;background:#1a1e27;border:1px solid #2e3648;border-radius:12px;padding:8px;cursor:pointer;overflow:hidden}
+.day:hover{border-color:#a78bfa}.day.other{opacity:.35}.day.today{border-color:#a78bfa;box-shadow:0 0 0 1px #a78bfa inset}
+.num{font-weight:800;margin-bottom:6px}
+.ev{display:block;background:#3b2d5c;color:#e9e2ff;border-radius:6px;padding:3px 7px;margin:3px 0;font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.ev:hover{background:#4c3a75}
+.panel{margin-top:18px;background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:18px}
+.panel h3{margin:0 0 12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row input,.row textarea{flex:1;min-width:160px;padding:12px;border-radius:12px;border:1px solid #2e3648;background:#11141b;color:#fff;font:inherit}
+.row textarea{flex-basis:100%;height:70px}
+.list{margin-top:14px;display:grid;gap:8px}
+.item{display:flex;gap:10px;align-items:center;background:#11141b;border:1px solid #2e3648;border-radius:12px;padding:12px}
+.item b{flex:1}.item small{color:#9aa4b2}.item button{background:none;border:0;color:#f87171;cursor:pointer;font-size:1rem}
+@media(max-width:700px){.day{min-height:72px}.ev{font-size:.65rem}}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>📅 Calendar</h1>
+<p class="sub" id="sub">Free with no limits. Click a day to add an event. Sign in to sync.</p>
+<div class="bar">
+  <h2 id="monthLabel"></h2>
+  <button id="prev">← Prev</button><button id="todayBtn">Today</button><button id="next">Next →</button>
+</div>
+<div class="grid" id="grid"></div>
+<section class="panel">
+  <h3 id="panelTitle">Add event</h3>
+  <div class="row">
+    <input id="evTitle" placeholder="Event title" autocomplete="off">
+    <input id="evDate" type="date">
+    <input id="evTime" type="time">
+    <textarea id="evNotes" placeholder="Notes (optional)"></textarea>
+    <button class="add" id="addBtn">＋ Add event</button>
+  </div>
+  <div class="list" id="dayList"></div>
+</section>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+let events=[];
+try{events=JSON.parse(localStorage.getItem("tools-calendar")||"[]");}catch(e){}
+const $=id=>document.getElementById(id);
+let view=new Date(); view.setDate(1);
+let selected=fmt(new Date());
+function fmt(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function uid(){return Date.now()+"-"+Math.random().toString(36).slice(2);}
+let saveTimer;
+function save(){
+  localStorage.setItem("tools-calendar",JSON.stringify(events));
+  if(window.ToolsAuth&&ToolsAuth.user()){
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(()=>ToolsAuth.api("saveCalendar",{events:events},"pill").catch(()=>{}),800);
+  }
+}
+function render(){
+  const y=view.getFullYear(), m=view.getMonth();
+  $("monthLabel").textContent=view.toLocaleString(undefined,{month:"long",year:"numeric"});
+  const grid=$("grid"); grid.innerHTML="";
+  ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d=>{
+    const el=document.createElement("div"); el.className="dow"; el.textContent=d; grid.appendChild(el);
+  });
+  const first=new Date(y,m,1), start=new Date(y,m,1-first.getDay());
+  const today=fmt(new Date());
+  for(let i=0;i<42;i++){
+    const d=new Date(start); d.setDate(start.getDate()+i);
+    const key=fmt(d);
+    const cell=document.createElement("div");
+    cell.className="day"+(d.getMonth()!==m?" other":"")+(key===today?" today":"");
+    const num=document.createElement("div"); num.className="num"; num.textContent=d.getDate();
+    cell.appendChild(num);
+    events.filter(e=>e.date===key).sort((a,b)=>(a.time||"").localeCompare(b.time||"")).slice(0,4).forEach(e=>{
+      const chip=document.createElement("span"); chip.className="ev";
+      chip.textContent=(e.time?e.time+" ":"")+e.title;
+      chip.title=e.title+(e.notes?" — "+e.notes:"");
+      cell.appendChild(chip);
+    });
+    cell.onclick=()=>{ selected=key; $("evDate").value=key; renderDay(); $("evTitle").focus(); };
+    grid.appendChild(cell);
+  }
+  $("evDate").value=selected;
+  renderDay();
+}
+function renderDay(){
+  const d=new Date(selected+"T12:00:00");
+  $("panelTitle").textContent="Events · "+d.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
+  const list=$("dayList"); list.innerHTML="";
+  const dayEvents=events.filter(e=>e.date===selected).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+  if(!dayEvents.length){ list.innerHTML='<div class="item"><small>No events this day.</small></div>'; return; }
+  dayEvents.forEach(e=>{
+    const row=document.createElement("div"); row.className="item";
+    const b=document.createElement("b"); b.textContent=(e.time?e.time+" · ":"")+e.title;
+    const small=document.createElement("small"); small.textContent=e.notes||"";
+    const del=document.createElement("button"); del.textContent="×"; del.title="Delete event";
+    del.onclick=()=>{ if(!confirm("Delete this event?"))return;
+      events=events.filter(x=>x.id!==e.id); save(); render(); };
+    row.append(b,small,del); list.appendChild(row);
+  });
+}
+$("prev").onclick=()=>{view.setMonth(view.getMonth()-1);render();};
+$("next").onclick=()=>{view.setMonth(view.getMonth()+1);render();};
+$("todayBtn").onclick=()=>{view=new Date();view.setDate(1);selected=fmt(new Date());render();};
+$("addBtn").onclick=()=>{
+  const title=$("evTitle").value.trim(); if(!title){$("evTitle").focus();return;}
+  const date=$("evDate").value||selected;
+  events.push({id:uid(),title:title,date:date,time:$("evTime").value,notes:$("evNotes").value.trim()});
+  selected=date;
+  const d=new Date(date+"T12:00:00"); view=new Date(d.getFullYear(),d.getMonth(),1);
+  $("evTitle").value=""; $("evTime").value=""; $("evNotes").value="";
+  save(); render();
+};
+$("evTitle").addEventListener("keydown",e=>{if(e.key==="Enter")$("addBtn").click();});
+render(); save();
+(async()=>{
+  if(window.ToolsAuth&&ToolsAuth.user()){
+    $("sub").textContent="Free with no limits. Synced to your Tools account.";
+    try{
+      const remote=await ToolsAuth.api("loadCalendar",{},"pill");
+      if(Array.isArray(remote)&&remote.length){events=remote;
+        localStorage.setItem("tools-calendar",JSON.stringify(events));render();}
+      else save();
+    }catch(e){}
+  }
+})();
+</script></body></html>
