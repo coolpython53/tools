@@ -47,7 +47,7 @@ function render(filter=""){
   const q = filter.trim().toLowerCase();
   const shown = tools.filter(t => !q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q));
   grid.innerHTML = shown.map(t =>
-    '<a class="card" href="'+location.pathname.replace(/\/?$/,'/')+encodeURIComponent(t.name)+'/">' +
+    '<a class="card" href="'+'/tools/'+encodeURIComponent(t.name)+'/">' +
       '<div class="icon" style="background:'+t.color+'">'+t.icon+'</div>' +
       '<div class="name">'+t.name+'</div>' +
       '<div class="path">/'+t.name+'/</div>' +
