@@ -143,7 +143,62 @@
   document.addEventListener("tools-chat-saved", function (e) { queueChatSave(e.detail); });
   document.addEventListener("tools-chat-deleted", function (e) { queueChatDelete(e.detail); });
 
-  window.ToolsAuth = { api: api, user: user, queueChatSave: queueChatSave, showPill: showPill, showOverlay: showOverlay };
+  
+  /* ---------- high-score sync to Sheet ----------
+     Games save bests in localStorage under tools-*-best* keys.
+     When signed in, those sync to the Sheet (Scores tab) and
+     restore on other devices. Background only: Loading pill. */
+  var SCORE_KEY = /^tools-.*(best|highscore|high-score|stats|wins)/i;
+  var scoreQueue = {}, scoreTimer = null;
+  function flushScores() {
+    var entries = Object.entries(scoreQueue); scoreQueue = {};
+    entries.forEach(function (e) {
+      api("saveScore", { key: e[0], value: e[1] }, "pill").catch(function () {});
+    });
+  }
+  var rawSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function (key, value) {
+    rawSetItem(key, value);
+    try {
+      if (SCORE_KEY.test(key) && user()) {
+        scoreQueue[key] = String(value);
+        clearTimeout(scoreTimer);
+        scoreTimer = setTimeout(flushScores, 1200);
+      }
+    } catch (e) {}
+  };
+  async function syncScoresDown() {
+    if (!user()) return;
+    try {
+      var remote = await api("loadScores", {}, "pill");
+      if (!remote || typeof remote !== "object") return;
+      var changed = false;
+      Object.keys(remote).forEach(function (key) {
+        if (!SCORE_KEY.test(key)) return;
+        var local = localStorage.getItem(key);
+        var rv = String(remote[key]);
+        if (local === null) { rawSetItem(key, rv); changed = true; return; }
+        var ln = parseFloat(local), rn = parseFloat(rv);
+        var lowerBetter = /reaction|sudoku|minesweeper/i.test(key);
+        if (!isNaN(ln) && !isNaN(rn) && (lowerBetter ? rn < ln : rn > ln)) { rawSetItem(key, rv); changed = true; }
+        else if (!isNaN(ln) && !isNaN(rn) && (lowerBetter ? ln < rn : ln > rn)) {
+          scoreQueue[key] = local; /* push local best up */
+        }
+      });
+      /* push any local bests the Sheet doesn't have yet */
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && SCORE_KEY.test(k) && !(k in remote)) scoreQueue[k] = localStorage.getItem(k);
+      }
+      if (Object.keys(scoreQueue).length) { clearTimeout(scoreTimer); scoreTimer = setTimeout(flushScores, 1200); }
+      if (changed && !sessionStorage.getItem("tools-scores-restored")) {
+        sessionStorage.setItem("tools-scores-restored", "1");
+        location.reload();
+      }
+    } catch (e) {}
+  }
+
+  window.ToolsAuth = { api: api, user: user, queueChatSave: queueChatSave, showPill: showPill, showOverlay: showOverlay, syncScoresDown: syncScoresDown };
   renderBar();
   syncChatsDown();
 })();
@@ -235,4 +290,5 @@
     } catch (e) { alert(e.message); }
   };
   document.body.appendChild(redeemBtn);
+  syncScoresDown();
 })();

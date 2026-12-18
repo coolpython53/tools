@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hangman · Tools Arcade</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#3a2a12,#0f1115);color:#f2f4f8;min-height:100vh;text-align:center}
+main{max-width:680px;margin:0 auto;padding:64px 20px}
+h1{font-size:2.6rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 18px}a{color:#7dd3fc}
+.pills{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.pill{background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:8px 16px;font-weight:800}
+.controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.controls select,.controls button{padding:10px 16px;border-radius:999px;border:1px solid #2e3648;background:#232936;color:#eee;font-weight:700;cursor:pointer;font:inherit}
+.controls button.primary{background:#f59e0b;border-color:#f59e0b;color:#221300}
+#stage{background:#141922;border:1px solid #2e3648;border-radius:16px;display:block;margin:0 auto;max-width:100%}
+#word{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:22px 0 6px;min-height:52px}
+.slot{width:38px;height:50px;border-bottom:4px solid #f59e0b;display:grid;place-items:center;font-size:1.9rem;font-weight:800;text-transform:uppercase}
+.slot.space{border-bottom:0;width:20px}
+.slot.missed{color:#f87171}
+#hint{color:#9aa4b2;min-height:1.4em;margin:4px 0 14px}
+#msg{font-weight:800;min-height:1.4em;font-size:1.1rem}
+.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:560px;margin:14px auto 0}
+.key{width:44px;height:52px;border-radius:10px;border:1px solid #2e3648;background:#232936;color:#eee;font-size:1.05rem;font-weight:800;cursor:pointer;text-transform:uppercase}
+.key:hover:not(:disabled){border-color:#f59e0b}
+.key:disabled{cursor:default;opacity:.45}
+.key.good{background:#166534;border-color:#22c55e;color:#dcfce7;opacity:1}
+.key.bad{background:#450a0a;border-color:#7f1d1d;color:#fca5a5;opacity:.7}
+@media(max-width:520px){.key{width:36px;height:46px}.slot{width:30px;font-size:1.5rem}}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🪢 Hangman</h1>
+<p class="sub">Guess the word letter by letter. Wrong guesses build the gallows!</p>
+<div class="pills">
+  <span class="pill">🏆 Score: <span id="score">0</span></span>
+  <span class="pill">🔥 Streak: <span id="streak">0</span></span>
+  <span class="pill">Best streak: <span id="bestStreak">0</span></span>
+  <span class="pill">❤️ Lives: <span id="lives">6</span></span>
+</div>
+<div class="controls">
+  <select id="category" title="Category">
+    <option value="random">🎲 Random category</option>
+    <option value="Animals">🦁 Animals</option>
+    <option value="Food">🍕 Food</option>
+    <option value="Countries">🌍 Countries</option>
+    <option value="Movies">🎬 Movies</option>
+    <option value="Tech">💻 Tech</option>
+    <option value="Sports">⚽ Sports</option>
+    <option value="Nature">🌲 Nature</option>
+  </select>
+  <select id="difficulty" title="Difficulty">
+    <option value="8">Easy · 8 lives</option>
+    <option value="6" selected>Normal · 6 lives</option>
+    <option value="4">Hard · 4 lives</option>
+  </select>
+  <button id="hintBtn">💡 Hint</button>
+  <button id="newBtn" class="primary">↻ New word</button>
+</div>
+<canvas id="stage" width="320" height="300"></canvas>
+<div id="word"></div>
+<p id="hint"></p>
+<p id="msg"></p>
+<div class="keys" id="keys"></div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+const CATEGORIES = {
+  Animals: [
+    ["elephant","Big ears, long trunk"],["penguin","Flightless bird that swims"],["giraffe","Tallest land animal"],
+    ["octopus","Eight arms"],["kangaroo","Hops and carries babies in a pouch"],["cheetah","Fastest land animal"],
+    ["dolphin","Smart ocean mammal"],["butterfly","Caterpillar that transformed"],["hedgehog","Small and spiky"],
+    ["crocodile","Big reptile with snapping jaws"],["flamingo","Pink bird that stands on one leg"],
+    ["raccoon","Masked trash panda"],["squirrel","Buries nuts for winter"],["tortoise","Slow shell carrier"],
+    ["vulture","Bird that eats carrion"],["walrus","Tusks and whiskers"],["zebra","Striped horse cousin"],
+    ["gorilla","Largest primate"],["leopard","Spotted big cat"],["ostrich","Largest bird, cannot fly"],
+    ["platypus","Egg-laying mammal with a bill"],["reindeer","Pulls Santa's sleigh"],["scorpion","Stinger tail, desert hunter"],
+    ["toucan","Huge colorful beak"],["wombat","Australian burrower"],["yak","Shaggy mountain ox"],
+    ["hippopotamus","River horse, very heavy"],["chameleon","Changes color"],["armadillo","Armored shell mammal"],
+    ["porcupine","Covered in quills"]
+  ],
+  Food: [
+    ["pizza","Cheesy Italian classic"],["sushi","Raw fish and rice"],["pancakes","Breakfast stack with syrup"],
+    ["avocado","Green toast topper"],["broccoli","Little green trees"],["chocolate","Made from cacao beans"],
+    ["spaghetti","Long Italian noodles"],["hamburger","Patty in a bun"],["croissant","Flaky French pastry"],
+    ["blueberry","Small blue fruit"],["pineapple","Spiky tropical fruit"],["strawberry","Red berry with seeds outside"],
+    ["watermelon","Big green summer fruit"],["cinnamon","Warm brown spice"],["pretzel","Twisted salty snack"],
+    ["burrito","Wrapped Mexican favorite"],["lasagna","Layered pasta bake"],["omelette","Folded eggs"],["popcorn","Movie snack that pops"],
+    ["sandwich","Filling between bread"],["tiramisu","Italian coffee dessert"],["quesadilla","Cheesy folded tortilla"],
+    ["dumpling","Filled dough pocket"],["guacamole","Avocado dip"],["muffin","Baked breakfast cake"],["noodles","Slurpy strands"],
+    ["pumpkin","Orange autumn squash"],["raspberry","Red aggregate berry"],["sourdough","Tangy fermented bread"],["waffle","Grid-patterned breakfast"]
+  ],
+  Countries: [
+    ["japan","Island nation, sushi and anime"],["brazil","Largest South American country"],["canada","Maple leaf flag, very cold"],
+    ["egypt","Pyramids and the Nile"],["france","Eiffel Tower"],["germany","Oktoberfest and autobahns"],["iceland","Land of fire and ice"],
+    ["india","Taj Mahal, very populous"],["italy","Boot-shaped, pizza homeland"],["kenya","Safari country in East Africa"],
+    ["mexico","Tacos and mariachi"],["norway","Fjords and northern lights"],["portugal","Iberian neighbor of Spain"],
+    ["spain","Flamenco and paella"],["sweden","IKEA and ABBA"],["thailand","Bangkok and pad thai"],["turkey","Straddles Europe and Asia"],
+    ["vietnam","Pho and Ha Long Bay"],["argentina","Tango and Patagonia"],["australia","Kangaroos and the Outback"],
+    ["belgium","Waffles and chocolate"],["denmark","Hygge and Lego"],["finland","Saunas and thousands of lakes"],
+    ["greece","Olympics birthplace"],["hungary","Budapest and goulash"],["ireland","Emerald Isle"],["morocco","Sahara and medinas"],
+    ["netherlands","Windmills and tulips"],["poland","Warsaw and pierogi"],["ukraine","Largest country fully in Europe"]
+  ],
+  Movies: [
+    ["titanic","Ship that hit an iceberg"],["avatar","Blue aliens on Pandora"],["inception","Dreams within dreams"],
+    ["frozen","Let it go"],["shrek","Green ogre and a donkey"],["jaws","Shark terror at the beach"],["rocky","Boxer from Philadelphia"],
+    ["alien","In space no one can hear you scream"],["casablanca","Here's looking at you, kid"],["gladiator","Roman arena fighter"],
+    ["interstellar","Through a wormhole to save Earth"],["jurassic park","Dinosaurs brought back to life"],["king kong","Giant ape climbs a building"],
+    ["memento","Told backwards, memory loss"],["parasite","Korean class thriller"],["pinocchio","Wooden boy whose nose grows"],
+    ["ratatouille","A rat who cooks in Paris"],["spirited away","Girl in a bathhouse of spirits"],["star wars","A long time ago in a galaxy far away"],
+    ["the matrix","Red pill or blue pill"],["toy story","Toys come alive when humans leave"],["up","House lifted by balloons"],
+    ["whiplash","Drummer pushed to the limit"],["zootopia","Bunny cop and fox con artist"],["coco","Day of the Dead music journey"],
+    ["dune","Desert planet and spice"],["encanto","Magical Colombian family"],["finding nemo","Clownfish lost in the ocean"],
+    ["harry potter","Boy wizard at Hogwarts"],["inside out","Emotions inside a girl's head"]
+  ],
+  Tech: [
+    ["javascript","Language of the web browser"],["python","Snake-named programming language"],["keyboard","You type on it"],
+    ["monitor","Screen on your desk"],["smartphone","Pocket computer"],["internet","Global network of networks"],
+    ["software","Programs, not hardware"],["database","Organized stored data"],["algorithm","Step-by-step procedure"],
+    ["bluetooth","Short-range wireless"],["compiler","Translates code to machine language"],["cyberpunk","High tech, low life genre"],
+    ["download","Get a file from the internet"],["encryption","Scrambling data for secrecy"],["firewall","Network security barrier"],
+    ["graphics","Visuals in games"],["hardware","Physical computer parts"],["hologram","3D light projection"],["interface","Where user meets machine"],
+    ["joystick","Arcade control stick"],["laptop","Portable computer"],["mainframe","Huge old-school computer"],["network","Connected computers"],
+    ["password","Secret login word"],["processor","The computer's brain chip"],["robotics","Building robot machines"],["satellite","Orbits Earth, relays signals"],
+    ["telescope","See distant stars"],["virtual reality","Headset simulated world"],["website","Pages on the web"]
+  ],
+  Sports: [
+    ["football","Touchdowns or soccer, depending where"],["basketball","Hoops and dunks"],["baseball","Home runs and strikeouts"],
+    ["tennis","Rackets and Wimbledon"],["golf","Clubs, holes, birdies"],["hockey","Ice, sticks, puck"],["boxing","Gloves and knockouts"],
+    ["cycling","Tour de France"],["fencing","Swords and en garde"],["gymnastics","Flips, beams, vaults"],["marathon","26.2 mile run"],
+    ["skateboard","Ollies and kickflips"],["snowboard","Winter slope board"],["surfing","Riding ocean waves"],["swimming","Laps in a pool"],
+    ["volleyball","Spike over the net"],["wrestling","Pins and takedowns"],["archery","Bow and arrows"],["badminton","Shuttlecock sport"],
+    ["climbing","Scaling rock walls"],["diving","Flips into water"],["fishing","Rod, reel, bait"],["judo","Japanese grappling art"],
+    ["karate","Strikes and kata"],["lacrosse","Stick with a net pocket"],["rowing","Crew boats and oars"],["rugby","Oval ball, scrums"],
+    ["sailing","Wind-powered boats"],["skiing","Downhill on snow"],["triathlon","Swim, bike, run"]
+  ],
+  Nature: [
+    ["mountain","Tall rocky peak"],["waterfall","River falling off a cliff"],["rainbow","Arc of colors after rain"],
+    ["volcano","Erupts lava"],["glacier","Slow river of ice"],["desert","Dry sandy land"],["forest","Dense trees"],["ocean","Vast salt water"],
+    ["island","Land surrounded by water"],["canyon","Deep gorge, Grand one in Arizona"],["meadow","Grassy field with flowers"],
+    ["thunder","Sound after lightning"],["lightning","Electric sky flash"],["snowflake","Unique ice crystal"],["sunrise","Dawn over the horizon"],
+    ["sunset","Dusk colors"],["tornado","Spinning funnel cloud"],["avalanche","Snow rushing downhill"],["blizzard","Fierce snowstorm"],
+    ["cavern","Big underground cave"],["cliff","Steep rock face"],["coral reef","Underwater city of coral"],["eclipse","Moon blocks the sun"],
+    ["fjord","Narrow sea inlet between cliffs"],["geyser","Erupting hot spring"],["lagoon","Shallow coastal water"],["monsoon","Seasonal heavy rains"],
+    ["oasis","Water in the desert"],["prairie","Flat grassland"],["tundra","Frozen treeless plain"]
+  ]
+};
+const $ = id => document.getElementById(id);
+const PARTS = 8; // gallows + head + body + 2 arms + 2 legs + face
+let word = "", hintText = "", categoryName = "", guessed = new Set(), wrong = 0, maxWrong = 6, over = false;
+let score = +localStorage.getItem("tools-hangman-score") || 0;
+let streak = 0, bestStreak = +localStorage.getItem("tools-hangman-best-streak") || 0;
+let lastWord = "";
+
+function pickWord(){
+  let cat = $("category").value;
+  const names = Object.keys(CATEGORIES);
+  if(cat === "random") cat = names[Math.floor(Math.random()*names.length)];
+  categoryName = cat;
+  const list = CATEGORIES[cat];
+  let entry;
+  do { entry = list[Math.floor(Math.random()*list.length)]; } while(list.length > 1 && entry[0] === lastWord);
+  lastWord = entry[0];
+  word = entry[0].toUpperCase();
+  hintText = entry[1];
+}
+function newGame(){
+  pickWord();
+  guessed = new Set(); wrong = 0; over = false;
+  maxWrong = +$("difficulty").value;
+  $("hint").textContent = "Category: " + categoryName;
+  $("msg").textContent = "";
+  buildKeys(); render();
+}
+function buildKeys(){
+  const box = $("keys"); box.innerHTML = "";
+  for(const ch of "ABCDEFGHIJKLMNOPQRSTUVWXYZ"){
+    const b = document.createElement("button");
+    b.className = "key"; b.textContent = ch; b.dataset.letter = ch;
+    b.onclick = () => guess(ch);
+    box.appendChild(b);
+  }
+}
+function guess(ch){
+  if(over || guessed.has(ch)) return;
+  guessed.add(ch);
+  const key = document.querySelector('.key[data-letter="'+ch+'"]');
+  if(word.includes(ch)){
+    if(key){ key.classList.add("good"); key.disabled = true; }
+    if([...word].every(c => c === " " || guessed.has(c))) win();
+  } else {
+    wrong++;
+    if(key){ key.classList.add("bad"); key.disabled = true; }
+    if(wrong >= maxWrong) lose();
+  }
+  render();
+}
+function win(){
+  over = true;
+  const gained = 50 + (maxWrong - wrong) * 20 + word.replace(/ /g,"").length * 5;
+  score += gained; streak++;
+  if(streak > bestStreak){ bestStreak = streak; localStorage.setItem("tools-hangman-best-streak", bestStreak); }
+  localStorage.setItem("tools-hangman-score", score);
+  $("msg").textContent = "🎉 You got it! +" + gained + " points";
+}
+function lose(){
+  over = true; streak = 0;
+  $("msg").textContent = "💀 Out of lives! The word was " + word;
+}
+function render(){
+  $("score").textContent = score;
+  $("streak").textContent = streak;
+  $("bestStreak").textContent = bestStreak;
+  $("lives").textContent = Math.max(0, maxWrong - wrong);
+  const box = $("word"); box.innerHTML = "";
+  for(const ch of word){
+    const s = document.createElement("span");
+    if(ch === " "){ s.className = "slot space"; }
+    else if(guessed.has(ch)){ s.className = "slot"; s.textContent = ch; }
+    else if(over){ s.className = "slot missed"; s.textContent = ch; }
+    else s.className = "slot";
+    box.appendChild(s);
+  }
+  drawFigure();
+}
+function drawFigure(){
+  const c = $("stage"), ctx = c.getContext("2d");
+  ctx.clearRect(0,0,c.width,c.height);
+  ctx.strokeStyle = "#e8dcc3"; ctx.lineWidth = 5; ctx.lineCap = "round";
+  // fraction of figure shown scales with wrong/maxWrong over PARTS steps
+  const steps = Math.round(wrong / maxWrong * PARTS);
+  const line = (x1,y1,x2,y2)=>{ ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); };
+  if(steps >= 1){ line(40,280,180,280); line(80,280,80,30); line(80,30,210,30); line(80,70,120,30); } // gallows
+  if(steps >= 2){ line(210,30,210,70); } // rope
+  if(steps >= 3){ ctx.beginPath(); ctx.arc(210,95,25,0,Math.PI*2); ctx.stroke(); } // head
+  if(steps >= 4){ line(210,120,210,190); } // body
+  if(steps >= 5){ line(210,140,175,170); } // left arm
+  if(steps >= 6){ line(210,140,245,170); } // right arm
+  if(steps >= 7){ line(210,190,180,240); line(210,190,240,240); } // legs
+  if(steps >= 8){ // face
+    ctx.lineWidth = 3;
+    line(198,88,206,96); line(206,88,198,96);
+    line(214,88,222,96); line(222,88,214,96);
+    ctx.beginPath(); ctx.arc(210,110,8,Math.PI*1.15,Math.PI*1.85); ctx.stroke();
+  }
+  if(over && wrong < maxWrong){ // party hat on win
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath(); ctx.moveTo(192,78); ctx.lineTo(210,42); ctx.lineTo(228,78); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#f87171"; ctx.beginPath(); ctx.arc(210,42,6,0,Math.PI*2); ctx.fill();
+  }
+}
+$("newBtn").onclick = newGame;
+$("category").onchange = newGame;
+$("difficulty").onchange = newGame;
+$("hintBtn").onclick = () => {
+  if(over) return;
+  $("hint").textContent = "💡 " + hintText + "  ·  Category: " + categoryName;
+  score = Math.max(0, score - 10);
+  localStorage.setItem("tools-hangman-score", score);
+  $("score").textContent = score;
+};
+addEventListener("keydown", e => {
+  if(e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toUpperCase();
+  if(/^[A-Z]$/.test(k)) guess(k);
+  else if(e.key === "Enter" && over) newGame();
+});
+newGame();
+</script></body></html>

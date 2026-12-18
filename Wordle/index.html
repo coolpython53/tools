@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wordle · Tools Arcade</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#12351f,#0f1115);color:#f2f4f8;min-height:100vh;text-align:center}
+main{max-width:560px;margin:0 auto;padding:64px 16px}
+h1{font-size:2.6rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 16px}a{color:#7dd3fc}
+.controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.controls button{padding:10px 18px;border-radius:999px;border:1px solid #2e3648;background:#232936;color:#eee;font-weight:800;cursor:pointer}
+.controls button.active{background:#22c55e;border-color:#22c55e;color:#04150a}
+#board{display:grid;grid-template-rows:repeat(6,58px);gap:6px;justify-content:center;margin-bottom:8px}
+.row{display:grid;grid-template-columns:repeat(5,58px);gap:6px}
+.tile{border:2px solid #2e3648;border-radius:10px;display:grid;place-items:center;font-size:1.9rem;font-weight:800;text-transform:uppercase;background:#141922;transition:transform .12s}
+.tile.filled{border-color:#5b6b82;animation:pop .12s}
+.tile.correct{background:#16a34a;border-color:#16a34a;color:#fff}
+.tile.present{background:#ca8a04;border-color:#ca8a04;color:#fff}
+.tile.absent{background:#2a3038;border-color:#2a3038;color:#9aa4b2}
+.tile.flip{animation:flip .55s ease both}
+.row.shake{animation:shake .45s}
+.row.bounce .tile{animation:bounce .7s ease both}
+@keyframes pop{50%{transform:scale(1.12)}}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+@keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-6px)}40%,60%{transform:translateX(6px)}}
+@keyframes bounce{0%,100%{transform:translateY(0)}40%{transform:translateY(-18px)}60%{transform:translateY(4px)}}
+#msg{font-weight:800;min-height:1.5em;font-size:1.1rem}
+.keys{display:grid;gap:6px;max-width:500px;margin:12px auto 0}
+.krow{display:flex;justify-content:center;gap:6px}
+.key{flex:1;max-width:44px;height:56px;border-radius:9px;border:0;background:#3a4353;color:#fff;font-size:1rem;font-weight:800;cursor:pointer;text-transform:uppercase;padding:0}
+.key.wide{max-width:66px;font-size:.78rem}
+.key.correct{background:#16a34a}.key.present{background:#ca8a04}.key.absent{background:#1c2129;color:#6b7686}
+#stats{display:none;background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:20px;margin:18px auto 0;max-width:440px;text-align:left}
+#stats h2{margin:0 0 12px;text-align:center}
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin-bottom:16px}
+.statgrid b{font-size:1.7rem;display:block}.statgrid span{color:#9aa4b2;font-size:.75rem}
+.dist{display:grid;gap:5px}
+.distrow{display:flex;align-items:center;gap:8px;font-weight:700}
+.distbar{background:#3a4353;border-radius:5px;padding:2px 8px;min-width:26px;text-align:right}
+.distbar.hl{background:#16a34a}
+#shareBtn{width:100%;margin-top:16px;padding:13px;border:0;border-radius:12px;background:#22c55e;color:#04150a;font-weight:800;cursor:pointer;font-size:1rem}
+@media(max-width:420px){#board{grid-template-rows:repeat(6,52px)}.row{grid-template-columns:repeat(5,52px)}.tile{font-size:1.6rem}.key{height:50px}}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🟩 Wordle</h1>
+<p class="sub" id="sub">Guess the 5-letter word in 6 tries.</p>
+<div class="controls">
+  <button id="dailyBtn" class="active">📅 Daily</button>
+  <button id="randomBtn">🎲 Unlimited</button>
+  <button id="statsBtn">📊 Stats</button>
+</div>
+<div id="board"></div>
+<p id="msg"></p>
+<div class="keys" id="keys"></div>
+<section id="stats">
+  <h2>📊 Statistics</h2>
+  <div class="statgrid">
+    <div><b id="stPlayed">0</b><span>Played</span></div>
+    <div><b id="stWin">0</b><span>Win %</span></div>
+    <div><b id="stStreak">0</b><span>Streak</span></div>
+    <div><b id="stMax">0</b><span>Max streak</span></div>
+  </div>
+  <div class="dist" id="dist"></div>
+  <button id="shareBtn">📋 Copy result</button>
+</section>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+const ANSWERS = "about above abuse actor acute admit adopt adore adult after again agent agile agree ahead alarm album alert alike alive alley allow alone along aloud alpha altar alter amber amend ample amuse angel anger angle angry ankle annex annoy anvil apart apple apply apron aptly arbor argue arise armed armor aroma arose array arrow arson ashen aside askew aspen asset atlas atone attic audio audit aunty avail avert avoid awake award aware awful awoke axiom azure bacon badge badly bagel baker balmy banjo barge baron basic basil basin basis batch bathe baton bayou beach beard beast beech beefy began begin begun beige being belch belly below bench beret berry berth beset bevel bible bicep bigot bilge billy binge bingo biome birch birth bison bitty black blade blame bland blank blare blast blaze bleak bleat bleed bleep blend bless blimp blind blink bliss blitz bloat block bloke blond blood bloom blurt blush board boast bogey bogus bonus booby boost booth booty booze borax borne boron bossy botch bough bound bowel boxer brace braid brain brake brand brash brass brave bravo brawl brawn bread break breed briar bribe brick bride brief brine bring brink briny brisk broad broil broke brood brook broom broth brown brunt brush brute buddy budge bugle build built bulge bulky bully bunch bunny burly burnt burst bushy busty butte buyer bylaw cabin cable cache cacti cadet cagey camel cameo campy canal candy canny canoe canon caper carat cargo carol carry carve caste catch cater catty caulk cause cease cedar cello chaff chain chair chalk champ chant chaos chard charm chart chase chasm cheap cheat check cheek cheer chess chest chewy chick chide chief child chili chill chime chimp china chirp chock choir choke chomp chord chore chose chuck chump chunk churn chute cider cigar cinch circa civic civil claim clamp clang clank clash clasp class clean clear cleat cleft clerk click cliff climb cling clink cloak clock clone close cloth cloud clout clove clown cluck clued clump clung clunk coach coast cobra cocoa codex colic colon color combo comet comfy comic comma conch condo conga conic coral corgi corky corny couch cough could count coupe court coven cover covet covey cower coyly crack craft cramp crane crank crash crass crate crave crawl craze crazy creak cream credo creed creek creep creme crepe crept cress crest crick cried crier crime crimp crisp crone crony crook croon cross croup crowd crown crude cruel crumb crush crust crypt cubby cubic cupid curio curly curry curse curve curvy cushy cutie cyber cycle cynic daddy daily dairy daisy dally dance dandy datum daunt dazed dealt death debar debit debut decay decor decoy decry defer deign deity delay delve demon demur denim dense depot depth derby deter detox deuce devil diary dicey digit dilly diner dingo dingy diode dirge dirty disco dishy ditch ditto ditty diver dizzy dodge dodgy dogma doing doily dolly donor donut dopey dotty doubt dough doula douse dowdy dowel downy dowry dozen draft drain drake drama drank drape drawl drawn dread dream dress dried drier drift drill drink drive droll drone drool droop dross drove drown druid drunk dryad dryer dryly ducal ducat ducky dully dummy dumpy dunce dusky dusty dutch duvet dwarf dwell dwelt dying eager eagle early earth easel eaten eater ebony eclat edema edger edict edify eerie egret eider eight eject eking elbow elder elect elegy elite elope elude email embed ember emcee emend emery emoji emote empty enact endow enemy enjoy ennui enoki ensue enter entry envoy epoch epoxy equal equip erase erect ergot erode erred error erupt essay ester ether ethic ethos ethyl etude evade event every evict evoke exact exalt excel exert exile exist expel extol extra exude exult eyrie fable facet faddy faded fader fairy faith faker fakir false famed fancy fanny farce fatal fated fatty fault fauna favor feast fecal feces feign feint fella felon femme femur fence feral ferry fetch fetid fetus fever fiber fibre ficus field fiend fiery fifth fifty fight filch filet filly filmy filth final finch finny fiord first firth fishy fitly fixer fizzy fjord flack flail flair flake flaky flame flank flare flash flask fleck fleet flesh flick flier fling flint flirt float flock flood floor flora floss flour flout flown fluff fluid fluke flume flung flunk flush flute flyby flyer foamy focal focus fogey foggy foist folio folly foray force forge forgo forte forth forty forum found fount foyer frail frame franc frank fraud freak freed freer fresh friar fried frill frizz frock frond front frost froth frown froze fruit frump fudge fudgy fugue fully fungi funky funny furor furry fussy fusty futon fuzzy gable gaffe gaily gamut ganja gaudy gauge gaunt gauze gauzy gavel gawky gayly gazer gecko geeky geese genie genre genus geode getup ghost ghoul giant giddy girly girth given giver gizmo glade gland glare glary glass glaze glazy gleam glean glebe glide glint glitz gloat globe gloom glory gloss glove glowy gluey glume glute glyph gnarl gnash gnome gofer going golly gonad goner gonzo gooey goofy goose goosy gorge gorse gouge gourd gouty grace grade graft grail grain grand grant grape graph grasp grass grate grave gravy graze great greed green greet grief grill grime grimy grind gripe grist groan groin groom grope gross grout grove growl grown gruel gruff grump grunt guano guard guava guess guest guide guile guilt guise gulag gulch gully gumbo gummy gunny guppy gushy gusto gusty gutsy habit hairy halve handy happy hardy harem harpy harsh haste hasty hatch hater haunt haute haven havoc hazel heady heard heart heath heave heavy hedge hefty heist helix hello hence heron hilly hinge hippo hippy hitch hoard hoary hobby hoist holly homer honey honor hooch hooky hoppy horde horny horse hosta hotel hotly hound house hovel hover howdy hubby huffy hulky human humid humor humph humus hunch hunky hurry husky hussy hutch hydro hyena hymen hyper icing ideal idiom idiot idler idyll igloo image imbue impel imply inane inbox incur index indie inept inert infer inlay inlet inner input inset inter intro inure ionic irate irony islet issue itchy ivory jaded jaggy jaunt jazzy jeans jelly jenny jerky jetty jewel jiffy jimmy jingo jinni joint joist joker jolly jolty joule joust jowly judge juice juicy julep jumbo jumpy junta juror kabob kanji kapok kappa kaput karat karma kasha kayak kazoo kebab kefir ketch keyed khaki kicky kiddy kinda kinky kiosk kitty klutz knack knave knead kneed kneel knell knife knock knoll known koala korma kudos kudzu kurta label labor lacey laden ladle lager laity lamed lamer lance lanky lapel lapse larch lardy large larky larva laser lasso latch later lathe latte laugh lawny layer layup leach leafy leaky leant leapt learn lease leash least leave ledge leech leery lefty legal leggy legit lemme lemon lemur leper letch letup levee level lever liana libel licit liege lifer light lilac limbo limey limit linen liner lingo linty lippy lisle lithe liver livid llama loamy loath lobby local locus lodge loess lofty logic login logon lolly loner loopy loose loped loper loppy lordy loris lorry loser lossy lotus lotto louse lousy loved lover lovey lower lowly loyal lucid lucky lucre luger lumen lumpy lunar lunch lunge lupin lurch lurid lushy lusty lyric macaw macho macro madam madly mafia magic magma magus maize major maker malty mamba mambo mamma mammy manga mange mango mangy mania manic manly manna manor manse manta maple march marry marsh mason match matey mater maths matin matte mauve maven mavis maxim maybe mayor mazer mealy meant meany meaty medal media medic melee melon mercy merge merit merry metal meter metro mezzo micro midge midst miffy might miler milky mimic mince miner mingy minim minke minor minty minus mirth miser missy miter mitre mixed mixer mocha modal model modem molar moldy molly mommy monad money mongo month mooch moody moony moory moose mopey moped moper moral moray morel mores moron morph mosey mossy motel mothy motif motor motto mould moult mound mount mourn mouse mousy mouth moved mover movie mower mucus muddy mufti muggy mulch mulct mummy mumps munch mural murky mused mushy music musky mussy musty muted muter muzak muzzy mylar mynah nabob nacho nacre nadir naggy naiad naked named namer nanna nanny nappa nappy narco nasal nasty natal natch natty naval navel needy neigh nerdy nerve nervy never newly newsy nexus nicer niche niece nifty night niner ninny ninth nippy nitre nitro nitty nixed nixer nixie noble nobly nodal noddy noded nohow noise noisy nomad nonce noose north nosey notch noted noter notes novae novel oaken oases oasis obese ocean ocher ochre octal oddly odium odour offer often ogler oiled oiler okapi olden older oldie olive ombre omega onion onset oomph pacer paddy padre paean pagan paged pager paint paisa paleo paler piano pizza place plane plant plate plaza plead pleat plied plier plies plink plonk pluck plumb plume plump plunk plush quack quaff quail quake quaky qualm quant quark quart quash quasi queen queer quell query quest queue quick quiet quiff quill quilt quire quirk rabid racer radio rainy raise rally ramen ranch randy range rapid rarer raspy ratio ratty raven raver rayon razor reach react ready realm rearm rebar rebel rebus rebut recap sable saber salad slate stare steam steel steep steer stein stone storm story stout stove straw stray strip strut study table taboo tacit tacky taffy taiga taint taken taker talky tally talon tamed tamer udder ulcer ulnar ultra umber umbra unarm unary uncle uncut under undid undue vague valet valid valor value valve vampy vapor wacky wader wafer wager water waver waxen waxer weary weave xenia xenon xerox yacht yahoo yarny yearn yeast yenta yerba zappy zazen zebra zesty zilch zingy zippy zonal".split(" ");
+const $ = id => document.getElementById(id);
+const PRAISE = ["Genius! 🧠","Magnificent! ✨","Impressive! 🎉","Splendid! 😄","Great! 👍","Phew! 😅"];
+let mode = "daily", answer = "", dayNumber = 0;
+let guesses = [], current = "", over = false, animating = false;
+let letterState = {}; // letter -> correct|present|absent
+
+function dailyIndex(){
+  const start = Date.UTC(2024,0,1);
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  dayNumber = Math.floor((today - start) / 86400000);
+  // deterministic shuffle-ish pick so consecutive days jump around the list
+  let x = (dayNumber * 2654435761) >>> 0;
+  x ^= x >> 13; x = (x * 1274126177) >>> 0; x ^= x >> 16;
+  return x % ANSWERS.length;
+}
+function loadStats(){
+  try{ return JSON.parse(localStorage.getItem("tools-wordle-stats")) || null; }catch(e){ return null; }
+}
+function freshStats(){ return {played:0,wins:0,streak:0,maxStreak:0,dist:[0,0,0,0,0,0],lastDaily:-1}; }
+function saveStats(s){ localStorage.setItem("tools-wordle-stats", JSON.stringify(s)); }
+
+function newGame(m){
+  mode = m;
+  $("dailyBtn").classList.toggle("active", m === "daily");
+  $("randomBtn").classList.toggle("active", m === "random");
+  guesses = []; current = ""; over = false; animating = false; letterState = {};
+  if(m === "daily"){
+    answer = ANSWERS[dailyIndex()];
+    $("sub").textContent = "Daily word #" + dayNumber + " — same word for everyone today.";
+    // restore today's finished/in-progress daily
+    try{
+      const saved = JSON.parse(localStorage.getItem("tools-wordle-daily") || "null");
+      if(saved && saved.day === dayNumber){
+        guesses = saved.guesses || [];
+        over = !!saved.over;
+      }
+    }catch(e){}
+  } else {
+    answer = ANSWERS[Math.floor(Math.random() * ANSWERS.length)];
+    $("sub").textContent = "Unlimited mode — a new random word every game.";
+  }
+  $("msg").textContent = over ? endMessage() : "";
+  $("stats").style.display = "none";
+  buildBoard(); buildKeys(); paintAll(false);
+  if(over) showStats();
+}
+function endMessage(){
+  const won = guesses.length && guesses[guesses.length-1] === answer;
+  return won ? PRAISE[guesses.length-1] : "The word was " + answer.toUpperCase();
+}
+function buildBoard(){
+  const b = $("board"); b.innerHTML = "";
+  for(let r=0;r<6;r++){
+    const row = document.createElement("div"); row.className = "row"; row.id = "row"+r;
+    for(let c=0;c<5;c++){
+      const t = document.createElement("div"); t.className = "tile"; t.id = "t"+r+"_"+c;
+      row.appendChild(t);
+    }
+    b.appendChild(row);
+  }
+}
+function buildKeys(){
+  const rows = ["qwertyuiop","asdfghjkl","↵zxcvbnm⌫"];
+  const box = $("keys"); box.innerHTML = "";
+  for(const rowStr of rows){
+    const row = document.createElement("div"); row.className = "krow";
+    for(const ch of rowStr){
+      const b = document.createElement("button");
+      b.className = "key" + (ch==="↵"||ch==="⌫" ? " wide" : "");
+      b.textContent = ch === "↵" ? "Enter" : ch;
+      b.dataset.key = ch;
+      b.onclick = () => press(ch);
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+  }
+}
+// score a guess against answer with correct duplicate handling
+function scoreGuess(guess, ans){
+  const res = Array(5).fill("absent");
+  const remaining = {};
+  for(let i=0;i<5;i++){
+    if(guess[i] === ans[i]) res[i] = "correct";
+    else remaining[ans[i]] = (remaining[ans[i]] || 0) + 1;
+  }
+  for(let i=0;i<5;i++){
+    if(res[i] !== "correct" && remaining[guess[i]] > 0){
+      res[i] = "present"; remaining[guess[i]]--;
+    }
+  }
+  return res;
+}
+function paintAll(animateLast){
+  for(let r=0;r<6;r++){
+    for(let c=0;c<5;c++){
+      const t = $("t"+r+"_"+c);
+      t.className = "tile"; t.textContent = ""; t.style.animationDelay = "";
+      if(r < guesses.length){
+        t.textContent = guesses[r][c];
+        const state = scoreGuess(guesses[r], answer)[c];
+        if(animateLast && r === guesses.length-1){
+          t.style.animationDelay = (c*0.18) + "s";
+          t.classList.add("flip");
+          setTimeout(()=>t.classList.add(state), c*180 + 270);
+        } else t.classList.add(state);
+      } else if(r === guesses.length && !over){
+        if(c < current.length){ t.textContent = current[c]; t.classList.add("filled"); }
+      }
+    }
+  }
+  // keyboard states
+  letterState = {};
+  const rank = {absent:0, present:1, correct:2};
+  for(const g of guesses){
+    const states = scoreGuess(g, answer);
+    for(let i=0;i<5;i++){
+      const ch = g[i];
+      if(letterState[ch] === undefined || rank[states[i]] > rank[letterState[ch]]) letterState[ch] = states[i];
+    }
+  }
+  document.querySelectorAll(".key").forEach(k=>{
+    const st = letterState[k.dataset.key];
+    k.classList.remove("correct","present","absent");
+    if(st) k.classList.add(st);
+  });
+}
+function press(ch){
+  if(over || animating) return;
+  if(ch === "⌫"){ current = current.slice(0,-1); paintAll(false); }
+  else if(ch === "↵") submit();
+  else if(/^[a-z]$/.test(ch) && current.length < 5){ current += ch; paintAll(false); }
+}
+function submit(){
+  if(current.length < 5){
+    const row = $("row" + guesses.length);
+    row.classList.remove("shake"); void row.offsetWidth; row.classList.add("shake");
+    $("msg").textContent = "Not enough letters";
+    setTimeout(()=>{ if(!over) $("msg").textContent = ""; }, 1200);
+    return;
+  }
+  guesses.push(current);
+  const won = current === answer;
+  current = "";
+  animating = true;
+  paintAll(true);
+  setTimeout(()=>{
+    animating = false;
+    paintAll(false);
+    if(won){
+      over = true;
+      const row = $("row" + (guesses.length-1));
+      row.classList.add("bounce");
+      [...row.children].forEach((t,i)=> t.style.animationDelay = (i*0.1)+"s");
+      finish(true);
+    } else if(guesses.length >= 6){
+      over = true;
+      finish(false);
+    }
+    persistDaily();
+  }, 5*180 + 350);
+}
+function persistDaily(){
+  if(mode !== "daily") return;
+  localStorage.setItem("tools-wordle-daily", JSON.stringify({day:dayNumber, guesses:guesses, over:over}));
+}
+function finish(won){
+  $("msg").textContent = endMessage();
+  const s = loadStats() || freshStats();
+  // daily counts once per day; unlimited always counts
+  if(mode === "random" || s.lastDaily !== dayNumber){
+    s.played++;
+    if(won){ s.wins++; s.streak++; s.dist[guesses.length-1]++; }
+    else s.streak = 0;
+    s.maxStreak = Math.max(s.maxStreak, s.streak);
+    if(mode === "daily") s.lastDaily = dayNumber;
+    saveStats(s);
+  }
+  showStats();
+}
+function showStats(){
+  const s = loadStats() || freshStats();
+  $("stPlayed").textContent = s.played;
+  $("stWin").textContent = s.played ? Math.round(s.wins/s.played*100) : 0;
+  $("stStreak").textContent = s.streak;
+  $("stMax").textContent = s.maxStreak;
+  const max = Math.max(1, ...s.dist);
+  $("dist").innerHTML = s.dist.map((n,i)=>
+    '<div class="distrow"><span>'+(i+1)+'</span><div class="distbar'+
+    (over && guesses.length===i+1 && guesses[i]===answer ? " hl":"")+
+    '" style="width:'+Math.max(8, n/max*100)+'%">'+n+'</div></div>'
+  ).join("");
+  $("stats").style.display = "block";
+}
+function shareText(){
+  const won = guesses.length && guesses[guesses.length-1] === answer;
+  const head = "Tools Wordle " + (mode==="daily" ? "#"+dayNumber : "(unlimited)") +
+               " " + (won ? guesses.length : "X") + "/6";
+  const grid = guesses.map(g =>
+    scoreGuess(g, answer).map(s => s==="correct" ? "🟩" : s==="present" ? "🟨" : "⬛").join("")
+  ).join("\n");
+  return head + "\n" + grid;
+}
+$("shareBtn").onclick = async () => {
+  const text = shareText();
+  try{ await navigator.clipboard.writeText(text); $("shareBtn").textContent = "✅ Copied!"; }
+  catch(e){
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); ta.remove();
+    $("shareBtn").textContent = "✅ Copied!";
+  }
+  setTimeout(()=> $("shareBtn").textContent = "📋 Copy result", 2000);
+};
+$("dailyBtn").onclick = () => newGame("daily");
+$("randomBtn").onclick = () => newGame("random");
+$("statsBtn").onclick = () => {
+  const el = $("stats");
+  if(el.style.display === "block") el.style.display = "none";
+  else showStats();
+};
+addEventListener("keydown", e => {
+  if(e.metaKey || e.ctrlKey || e.altKey) return;
+  if(e.key === "Enter") press("↵");
+  else if(e.key === "Backspace") press("⌫");
+  else if(/^[a-zA-Z]$/.test(e.key)) press(e.key.toLowerCase());
+});
+newGame("daily");
+</script></body></html>

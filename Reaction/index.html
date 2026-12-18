@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reaction Time · Tools Arcade</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(900px 500px at 50% -10%,#2b1a4d,#0f1115 70%);color:#f2f4f8;min-height:100vh;text-align:center}
+main{max-width:720px;margin:0 auto;padding:64px 20px 48px}
+h1{font-size:2.6rem;margin:0 0 6px;letter-spacing:-.02em}.sub{color:#9aa4b2;margin:0 0 18px;line-height:1.45}a{color:#7dd3fc}
+.tabs{display:inline-flex;gap:4px;background:#151922;border:1px solid #2e3648;border-radius:999px;padding:4px;margin-bottom:18px}
+.tabs button{padding:10px 22px;border-radius:999px;border:0;background:transparent;color:#9aa4b2;font-weight:800;font-size:1rem;cursor:pointer}
+.tabs button.active{background:#22c55e;color:#04150a}
+.seg{display:inline-flex;gap:4px;background:#151922;border:1px solid #2e3648;border-radius:999px;padding:4px;margin-bottom:14px}
+.seg button{padding:7px 16px;border-radius:999px;border:0;background:transparent;color:#9aa4b2;font-weight:700;cursor:pointer;font-size:.92rem}
+.seg button.active{background:#7c3aed;color:#fff}
+.scores{display:flex;justify-content:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.pill{background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:9px 16px;font-weight:800;font-size:.95rem}
+.pill span{color:#4ade80}
+.pad{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:330px;border-radius:24px;border:2px solid #2e3648;background:#1a1e27;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;padding:28px 20px;outline:none}
+.pad:focus-visible{box-shadow:0 0 0 3px #7dd3fc}
+.pad .big{font-size:clamp(2.2rem,8vw,3.6rem);font-weight:900;line-height:1.05;letter-spacing:-.01em}
+.pad .small{color:#c7cedb;font-size:1.05rem;line-height:1.45;max-width:480px}
+.pad .meta{color:#9aa4b2;font-weight:700;font-size:.95rem;min-height:1.3em}
+.pad.idle{background:linear-gradient(160deg,#1e2433,#151922)}
+.pad.idle:hover{border-color:#7c3aed}
+.pad.waiting{background:linear-gradient(160deg,#dc2626,#7f1d1d);border-color:#ef4444}
+.pad.waiting .small,.pad.ready .small{color:rgba(255,255,255,.92)}
+.pad.waiting .meta,.pad.ready .meta{color:rgba(255,255,255,.75)}
+.pad.ready{background:#22c55e;border-color:#4ade80;color:#04150a;transition:none}
+.pad.ready .small{color:#06351a}
+.pad.done{background:linear-gradient(160deg,#1d2b4d,#151922);border-color:#3b82f6}
+.pad.early{background:linear-gradient(160deg,#b45309,#78350f);border-color:#f59e0b}
+.pad.early .small{color:#fde68a}
+.pad.setdone{background:linear-gradient(160deg,#14532d,#151922);border-color:#22c55e}
+.dots{font-size:1.25rem;letter-spacing:.35em;color:#4ade80;min-height:1.4em;font-weight:900}
+.dots .off{color:#3a4358}
+.card{background:#151922;border:1px solid #2e3648;border-radius:20px;padding:16px 16px 10px;margin-top:18px;text-align:left}
+.card h2{margin:0 0 4px;font-size:1.05rem}
+.card .note{color:#9aa4b2;font-size:.88rem;margin:0 0 8px;line-height:1.45}
+#graph{width:100%;height:220px;display:block}
+.controls{display:flex;justify-content:center;gap:10px;margin:16px 0 4px;flex-wrap:wrap}
+.controls button{padding:11px 22px;border-radius:999px;border:0;background:#22c55e;color:#04150a;font-weight:800;cursor:pointer;font-size:1rem}
+.controls button.alt{background:#232936;color:#eee;border:1px solid #2e3648}
+.controls button:active{transform:scale(.97)}
+.hint{color:#7c8698;font-size:.88rem;line-height:1.5;margin-top:14px}
+.arena{position:relative;height:430px;border-radius:24px;border:2px solid #2e3648;overflow:hidden;cursor:crosshair;user-select:none;-webkit-user-select:none;touch-action:none;
+ background:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px),radial-gradient(600px 340px at 50% 0%,#1d2b4d,#0d1017);
+ background-size:44px 44px,44px 44px,100% 100%}
+.arena.miss{border-color:#ef4444}
+#aimTarget{position:absolute;display:none;border-radius:50%;border:0;padding:0;cursor:pointer;transform:translate(-50%,-50%);
+ background:radial-gradient(circle,#fff 0 18%,#ef4444 19% 42%,#fff 43% 64%,#ef4444 65% 100%);
+ box-shadow:0 6px 24px rgba(239,68,68,.55),0 0 0 2px rgba(255,255,255,.25);touch-action:none}
+#aimTarget.pop{animation:pop .16s ease-out}
+@keyframes pop{from{scale:.55}to{scale:1}}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;background:rgba(10,12,18,.55)}
+.overlay .big{font-size:clamp(1.9rem,7vw,2.9rem);font-weight:900}
+.overlay .small{color:#c7cedb;line-height:1.5;max-width:460px}
+.timebar{height:10px;border-radius:999px;background:#232936;overflow:hidden;margin:0 0 14px}
+#aimBar{height:100%;width:100%;background:linear-gradient(90deg,#22c55e,#a3e635);border-radius:999px}
+#aimMsg{font-weight:800;min-height:1.4em;margin:12px 0 0}
+@media (max-width:520px){main{padding:56px 14px 40px}.pad{min-height:300px}.arena{height:400px}.tabs button{padding:10px 16px}}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>⚡ Reaction Time</h1>
+<p class="sub">Wait for green, then click as fast as you can. Or test your aim on shrinking targets.</p>
+
+<div class="tabs">
+  <button id="tabReaction" class="active">⚡ Reaction</button>
+  <button id="tabAim">🎯 Aim Trainer</button>
+</div>
+
+<section id="panelReaction">
+  <div>
+    <div class="seg">
+      <button id="modeSingle" class="active">Single / endless</button>
+      <button id="modeFive">5-round average</button>
+    </div>
+  </div>
+  <div class="scores">
+    <span class="pill">Last: <span id="statLast">—</span></span>
+    <span class="pill">🏆 Best: <span id="statBest">—</span></span>
+    <span class="pill">Average: <span id="statAvg">—</span></span>
+    <span class="pill">Rank: <span id="statRank">—</span></span>
+  </div>
+
+  <div id="pad" class="pad idle" role="button" tabindex="0" aria-label="Reaction test area. Click to start, wait for green, then click as fast as you can.">
+    <div class="big" id="padBig">Click to start</div>
+    <div class="small" id="padSmall">The pad will turn red… wait… then green. Click the instant it goes green. Clicking early is a fault.</div>
+    <div class="meta" id="padMeta">Spacebar works too</div>
+  </div>
+  <p class="dots" id="setDots"></p>
+  <p class="hint" id="setInfo" style="margin-top:0"></p>
+
+  <div class="card">
+    <h2>📈 History</h2>
+    <p class="note" id="graphNote">Your recent attempts, newest on the right.</p>
+    <canvas id="graph"></canvas>
+  </div>
+  <div class="controls">
+    <button id="btnClear" class="alt">🗑 Clear history</button>
+  </div>
+  <p class="hint">Ranks: 👑 Inhuman &lt;140ms · ⚡ Lightning &lt;180ms · 🔥 Blazing &lt;210ms · 🚀 Fast &lt;240ms ·
+  👍 Sharp &lt;270ms · 🙂 Average &lt;320ms · 🐢 Slow &lt;400ms · 🦥 Sleepy above that.<br>
+  Typical human reaction is around 250ms. History and best are saved on this device.</p>
+</section>
+
+<section id="panelAim" style="display:none">
+  <div class="scores">
+    <span class="pill">⏱ <span id="aimTime">30.0s</span></span>
+    <span class="pill">🎯 Hits: <span id="aimHits">0</span></span>
+    <span class="pill">Accuracy: <span id="aimAcc">—</span></span>
+    <span class="pill">Avg hit: <span id="aimAvgHit">—</span></span>
+    <span class="pill">🏆 Best: <span id="aimBest">0</span></span>
+  </div>
+  <div class="timebar"><div id="aimBar"></div></div>
+  <div class="arena" id="aimArena">
+    <button id="aimTarget" aria-label="Target"></button>
+    <div class="overlay" id="aimOverlay">
+      <div class="big" id="aimOverlayBig">🎯 Aim Trainer</div>
+      <div class="small" id="aimOverlaySmall">30 seconds. Click or tap each target as fast as you can.
+      Every 5 hits the target shrinks. Clicking empty space counts as a miss.</div>
+    </div>
+  </div>
+  <p id="aimMsg">Press Start when you're ready.</p>
+  <div class="controls">
+    <button id="btnAimStart">▶ Start 30s</button>
+  </div>
+  <p class="hint">Mouse or touch. Best score (most hits in 30s) is saved on this device.</p>
+</section>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+/* ---------- pure helpers (also exercised by tests) ---------- */
+function average(arr){
+  if(!arr || !arr.length) return null;
+  let s = 0; for(const v of arr) s += v;
+  return s / arr.length;
+}
+function rankFor(ms){
+  if(ms == null || !isFinite(ms)) return "—";
+  if(ms < 140) return "👑 Inhuman";
+  if(ms < 180) return "⚡ Lightning";
+  if(ms < 210) return "🔥 Blazing";
+  if(ms < 240) return "🚀 Fast";
+  if(ms < 270) return "👍 Sharp";
+  if(ms < 320) return "🙂 Average";
+  if(ms < 400) return "🐢 Slow";
+  return "🦥 Sleepy";
+}
+function fmt(ms){ return ms == null ? "—" : Math.round(ms) + " ms"; }
+function aimTargetSize(hits){ return Math.max(36, 72 - Math.floor(hits / 5) * 6); }
+
+/* ---------- persisted state ---------- */
+function loadHistory(){
+  try{
+    const raw = JSON.parse(localStorage.getItem("tools-reaction-history") || "[]");
+    if(Array.isArray(raw)) return raw.filter(v => typeof v === "number" && isFinite(v) && v > 0).slice(-100);
+  }catch(e){}
+  return [];
+}
+let history = loadHistory();
+let best = +localStorage.getItem("tools-reaction-best") || null;
+if(history.length){
+  const hb = Math.min.apply(null, history);
+  if(best == null || hb < best) best = hb;
+}
+let bestAvg5 = +localStorage.getItem("tools-reaction-best-avg5") || null;
+let aimBest = +localStorage.getItem("tools-reaction-aim-best") || 0;
+function saveReaction(){
+  try{
+    localStorage.setItem("tools-reaction-history", JSON.stringify(history.slice(-100)));
+    if(best != null) localStorage.setItem("tools-reaction-best", String(Math.round(best)));
+    if(bestAvg5 != null) localStorage.setItem("tools-reaction-best-avg5", String(Math.round(bestAvg5)));
+  }catch(e){}
+}
+
+/* ---------- reaction test ---------- */
+let state = "idle";          // idle | waiting | ready | done | early | setdone
+let mode5 = false;
+let setResults = [];         // valid results in the current 5-round set
+let faults = 0;              // early clicks this session
+let waitTimer = null;
+let greenAt = 0;
+let lastMs = history.length ? history[history.length - 1] : null;
+
+const pad = $("pad"), padBig = $("padBig"), padSmall = $("padSmall"), padMeta = $("padMeta");
+
+function setPad(cls, big, small, meta){
+  pad.className = "pad " + cls;
+  padBig.textContent = big;
+  padSmall.textContent = small;
+  padMeta.textContent = meta || "";
+}
+function roundLabel(){
+  return mode5 ? "Round " + Math.min(setResults.length + 1, 5) + " of 5" : "Single attempt";
+}
+function showIdle(){
+  state = "idle";
+  setPad("idle", "Click to start",
+    mode5 ? "5 rounds, then your average. Wait for green each time — clicking early is a fault and doesn't count."
+          : "The pad will turn red… wait… then green. Click the instant it goes green. Clicking early is a fault.",
+    roundLabel() + " · Spacebar works too");
+  updateStats();
+}
+function startWait(){
+  if(waitTimer){ clearTimeout(waitTimer); waitTimer = null; }
+  state = "waiting";
+  setPad("waiting", "Wait for green…", "Don't click yet…", roundLabel());
+  const delay = 1200 + Math.random() * 3300;   // 1.2s – 4.5s, unpredictable
+  waitTimer = setTimeout(() => {
+    waitTimer = null;
+    if(state !== "waiting") return;
+    // Timestamp inside rAF so the clock starts as the green frame is presented.
+    requestAnimationFrame(() => {
+      if(state !== "waiting") return;
+      state = "ready";
+      greenAt = performance.now();
+      setPad("ready", "CLICK!", "", roundLabel());
+    });
+  }, delay);
+}
+function recordResult(ms){
+  lastMs = ms;
+  history.push(ms);
+  if(history.length > 100) history = history.slice(-100);
+  const newBest = best == null || ms < best;
+  if(newBest) best = ms;
+  saveReaction();
+  return newBest;
+}
+function finishAttempt(){
+  const ms = performance.now() - greenAt;
+  const newBest = recordResult(ms);
+  const rank = rankFor(ms);
+  if(mode5){
+    setResults.push(ms);
+    if(setResults.length >= 5){
+      const avg = average(setResults);
+      const newBestAvg = bestAvg5 == null || avg < bestAvg5;
+      if(newBestAvg) bestAvg5 = avg;
+      saveReaction();
+      state = "setdone";
+      setPad("setdone", fmt(avg) + " average",
+        rankFor(avg) + " · Rounds: " + setResults.map(v => Math.round(v)).join(", ") + " ms" +
+        (newBestAvg ? " · 🏆 New best 5-round average!" : ""),
+        "Click to start a new set of 5");
+      updateStats();
+      return;
+    }
+    state = "done";
+    setPad("done", fmt(ms),
+      rank + (newBest ? " · 🏆 New best!" : "") + " · Set average so far: " + fmt(average(setResults)),
+      "Click for round " + (setResults.length + 1) + " of 5");
+  }else{
+    state = "done";
+    setPad("done", fmt(ms),
+      rank + (newBest ? " · 🏆 New best!" : "") + " · Average: " + fmt(average(history)) + " (" + rankFor(average(history)) + ")",
+      "Click to go again");
+  }
+  updateStats();
+}
+function tooSoon(){
+  if(waitTimer){ clearTimeout(waitTimer); waitTimer = null; }
+  faults++;
+  state = "early";
+  setPad("early", "Too soon! ⚠️",
+    "You clicked before green. That one doesn't count" + (mode5 ? " — same round again." : "."),
+    roundLabel() + " · Click to retry");
+  updateStats();
+}
+function padPress(){
+  if(state === "idle" || state === "done" || state === "early") startWait();
+  else if(state === "setdone"){ setResults = []; startWait(); }
+  else if(state === "waiting") tooSoon();
+  else if(state === "ready") finishAttempt();
+}
+pad.addEventListener("pointerdown", e => { e.preventDefault(); padPress(); });
+addEventListener("keydown", e => {
+  if($("panelReaction").style.display === "none") return;
+  if(e.key === " " || e.key === "Enter"){
+    if(e.repeat) return;
+    // Let focused buttons keep Enter; Space is the reaction key.
+    if(e.key === "Enter" && document.activeElement && document.activeElement !== pad &&
+       document.activeElement.tagName === "BUTTON") return;
+    e.preventDefault();
+    padPress();
+  }
+});
+addEventListener("keyup", e => {
+  if(e.key === " " && $("panelReaction").style.display !== "none") e.preventDefault();
+});
+
+function updateStats(){
+  $("statLast").textContent = fmt(lastMs);
+  $("statBest").textContent = fmt(best);
+  const avg = average(history);
+  $("statAvg").textContent = fmt(avg);
+  $("statRank").textContent = lastMs == null ? "—" : rankFor(lastMs);
+  if(mode5){
+    let dots = "";
+    for(let i = 0; i < 5; i++) dots += i < setResults.length ? "● " : "○ ";
+    $("setDots").textContent = dots.trim();
+    $("setInfo").textContent =
+      (setResults.length ? "This set: " + setResults.map(v => Math.round(v) + "ms").join(" · ") + "  ·  " : "") +
+      "Best 5-round average: " + fmt(bestAvg5) + (faults ? "  ·  Faults this session: " + faults : "");
+  }else{
+    $("setDots").textContent = "";
+    $("setInfo").textContent = history.length
+      ? history.length + " attempt" + (history.length === 1 ? "" : "s") + " recorded" +
+        (bestAvg5 != null ? "  ·  Best 5-round average: " + fmt(bestAvg5) : "") +
+        (faults ? "  ·  Faults this session: " + faults : "")
+      : "No attempts yet — your best and history will be saved here.";
+  }
+  drawGraph();
+}
+
+/* ---------- history graph ---------- */
+function drawGraph(){
+  const canvas = $("graph");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.clientWidth || 640, H = 220;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const recent = history.slice(-20);
+  $("graphNote").textContent = recent.length
+    ? "Last " + recent.length + " attempt" + (recent.length === 1 ? "" : "s") +
+      " (newest right) · average " + fmt(average(history)) + " " + rankFor(average(history)) +
+      " · best " + fmt(best)
+    : "Your recent attempts will appear here, newest on the right.";
+  ctx.font = "12px system-ui";
+  if(!recent.length){
+    ctx.fillStyle = "#7c8698"; ctx.textAlign = "center";
+    ctx.fillText("No attempts yet — do a test above ⚡", W / 2, H / 2);
+    return;
+  }
+  const L = 42, R = 14, T = 16, B = 26;
+  const plotW = W - L - R, plotH = H - T - B;
+  const rawMax = Math.max.apply(null, recent);
+  const maxY = Math.min(1000, Math.max(350, Math.ceil(rawMax / 50) * 50));
+  const y = v => T + plotH - (Math.min(v, maxY) / maxY) * plotH;
+  // gridlines + y labels
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  [0, maxY / 2, maxY].forEach(v => {
+    ctx.strokeStyle = "rgba(255,255,255,.08)";
+    ctx.beginPath(); ctx.moveTo(L, y(v)); ctx.lineTo(W - R, y(v)); ctx.stroke();
+    ctx.fillStyle = "#7c8698"; ctx.fillText(Math.round(v) + "", L - 6, y(v));
+  });
+  ctx.fillText("ms", L - 6, T - 8);
+  // 180ms Lightning threshold
+  if(maxY > 180){
+    ctx.strokeStyle = "rgba(74,222,128,.55)"; ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(L, y(180)); ctx.lineTo(W - R, y(180)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#4ade80"; ctx.textAlign = "left";
+    ctx.fillText("⚡ 180", L + 4, y(180) - 9);
+  }
+  // average line
+  const avg = average(recent);
+  ctx.strokeStyle = "rgba(245,158,11,.8)"; ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(L, y(avg)); ctx.lineTo(W - R, y(avg)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#f59e0b"; ctx.textAlign = "right";
+  ctx.fillText("avg " + Math.round(avg), W - R, y(avg) - 9);
+  // bars + line
+  const slot = plotW / recent.length;
+  const barW = Math.max(4, Math.min(30, slot * 0.58));
+  const pts = recent.map((v, i) => ({ x: L + slot * i + slot / 2, y: y(v), v }));
+  pts.forEach(p => {
+    ctx.fillStyle = p.v < 210 ? "rgba(34,197,94,.75)" : p.v < 320 ? "rgba(245,158,11,.75)" : "rgba(239,68,68,.75)";
+    const top = p.y, bottom = y(0);
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(p.x - barW / 2, top, barW, bottom - top, 4);
+    else ctx.rect(p.x - barW / 2, top, barW, bottom - top);
+    ctx.fill();
+  });
+  ctx.strokeStyle = "#f2f4f8"; ctx.lineWidth = 2; ctx.beginPath();
+  pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+  ctx.stroke(); ctx.lineWidth = 1;
+  pts.forEach(p => {
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 7); ctx.fill();
+  });
+  // labels: first / last value + attempt numbers
+  ctx.fillStyle = "#c7cedb"; ctx.textBaseline = "alphabetic";
+  const firstNo = history.length - recent.length + 1;
+  ctx.textAlign = "left";  ctx.fillText("#" + firstNo, L, H - 8);
+  ctx.textAlign = "right"; ctx.fillText("#" + history.length, W - R, H - 8);
+  const last = pts[pts.length - 1];
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = "bold 13px system-ui";
+  ctx.fillText(Math.round(last.v) + "ms", Math.min(Math.max(last.x, L + 24), W - R - 24), Math.max(12, last.y - 10));
+}
+
+/* ---------- mode + tabs ---------- */
+function setMode(five){
+  mode5 = five;
+  setResults = [];
+  if(waitTimer){ clearTimeout(waitTimer); waitTimer = null; }
+  $("modeSingle").className = five ? "" : "active";
+  $("modeFive").className = five ? "active" : "";
+  showIdle();
+}
+$("modeSingle").addEventListener("click", e => { setMode(false); e.currentTarget.blur(); });
+$("modeFive").addEventListener("click", e => { setMode(true); e.currentTarget.blur(); });
+$("btnClear").addEventListener("click", e => {
+  e.currentTarget.blur();
+  if(!history.length) return;
+  if(typeof confirm === "function" && !confirm("Clear reaction history and best times on this device?")) return;
+  history = []; best = null; bestAvg5 = null; lastMs = null; setResults = [];
+  try{
+    localStorage.removeItem("tools-reaction-history");
+    localStorage.removeItem("tools-reaction-best");
+    localStorage.removeItem("tools-reaction-best-avg5");
+  }catch(err){}
+  showIdle();
+});
+
+function showTab(aim){
+  $("tabReaction").className = aim ? "" : "active";
+  $("tabAim").className = aim ? "active" : "";
+  $("panelReaction").style.display = aim ? "none" : "";
+  $("panelAim").style.display = aim ? "" : "none";
+  if(aim){
+    if(waitTimer){ clearTimeout(waitTimer); waitTimer = null; }
+    if(state === "waiting" || state === "ready") showIdle();
+  }else{
+    if(aimActive) stopAim(false);
+    drawGraph();
+  }
+}
+$("tabReaction").addEventListener("click", e => { showTab(false); e.currentTarget.blur(); });
+$("tabAim").addEventListener("click", e => { showTab(true); e.currentTarget.blur(); });
+addEventListener("resize", () => { if($("panelReaction").style.display !== "none") drawGraph(); });
+document.addEventListener("visibilitychange", () => {
+  if(!document.hidden) return;
+  if(state === "waiting" || state === "ready"){
+    if(waitTimer){ clearTimeout(waitTimer); waitTimer = null; }
+    showIdle();
+  }
+  if(aimActive) stopAim(false);
+});
+
+/* ---------- aim trainer ---------- */
+const AIM_MS = 30000;
+let aimActive = false, aimTimer = null, aimEndAt = 0, spawnAt = 0;
+let aimHits = 0, aimMisses = 0, aimHitTimes = [];
+const arena = $("aimArena"), target = $("aimTarget");
+
+function aimAccuracy(){
+  const total = aimHits + aimMisses;
+  return total ? Math.round(aimHits / total * 100) + "%" : "—";
+}
+function updateAimStats(){
+  $("aimHits").textContent = aimHits;
+  $("aimAcc").textContent = aimAccuracy();
+  const a = average(aimHitTimes);
+  $("aimAvgHit").textContent = a == null ? "—" : fmt(a);
+  $("aimBest").textContent = aimBest;
+}
+function spawnTarget(){
+  const size = aimTargetSize(aimHits);
+  const w = arena.clientWidth || 640, h = arena.clientHeight || 430;
+  const margin = size / 2 + 6;
+  const x = margin + Math.random() * Math.max(1, w - margin * 2);
+  const y = margin + Math.random() * Math.max(1, h - margin * 2);
+  target.style.width = size + "px";
+  target.style.height = size + "px";
+  target.style.left = x + "px";
+  target.style.top = y + "px";
+  target.style.display = "block";
+  target.className = "";
+  void target.offsetWidth;              // restart pop animation
+  target.className = "pop";
+  spawnAt = performance.now();
+  const level = Math.floor(aimHits / 5) + 1;
+  $("aimMsg").textContent = "Level " + level + " · target " + size + "px" +
+    (aimMisses ? " · " + aimMisses + " miss" + (aimMisses === 1 ? "" : "es") : "");
+}
+function aimTick(){
+  const left = Math.max(0, aimEndAt - performance.now());
+  $("aimTime").textContent = (left / 1000).toFixed(1) + "s";
+  $("aimBar").style.width = (left / AIM_MS * 100) + "%";
+  if(left <= 0) stopAim(true);
+}
+function startAim(){
+  aimHits = 0; aimMisses = 0; aimHitTimes = [];
+  aimActive = true;
+  $("aimOverlay").style.display = "none";
+  $("btnAimStart").textContent = "↻ Restart";
+  aimEndAt = performance.now() + AIM_MS;
+  if(aimTimer) clearInterval(aimTimer);
+  aimTimer = setInterval(aimTick, 50);
+  updateAimStats(); aimTick(); spawnTarget();
+}
+function stopAim(finished){
+  if(aimTimer){ clearInterval(aimTimer); aimTimer = null; }
+  const wasActive = aimActive;
+  aimActive = false;
+  target.style.display = "none";
+  $("aimBar").style.width = finished ? "0%" : "100%";
+  if(finished && wasActive){
+    $("aimTime").textContent = "0.0s";
+    const newBest = aimHits > aimBest;
+    if(newBest){
+      aimBest = aimHits;
+      try{ localStorage.setItem("tools-reaction-aim-best", String(aimBest)); }catch(e){}
+    }
+    const a = average(aimHitTimes);
+    $("aimOverlayBig").textContent = "🎯 " + aimHits + " hits" + (newBest ? " 🏆" : "");
+    $("aimOverlaySmall").textContent =
+      (newBest ? "New best score! " : "Best: " + aimBest + " hits. ") +
+      "Accuracy " + aimAccuracy() + " (" + aimMisses + " misses)" +
+      (a != null ? " · average hit time " + fmt(a) : "") + ".";
+    $("aimMsg").textContent = "Time! Press Start to play again.";
+    $("btnAimStart").textContent = "▶ Play again";
+  }else if(wasActive){
+    $("aimTime").textContent = "30.0s";
+    $("aimOverlayBig").textContent = "🎯 Aim Trainer";
+    $("aimOverlaySmall").textContent = "Paused — press Start for a fresh 30 seconds. " +
+      "Every 5 hits the target shrinks; clicking empty space counts as a miss.";
+    $("aimMsg").textContent = "Press Start when you're ready.";
+    $("btnAimStart").textContent = "▶ Start 30s";
+  }
+  $("aimOverlay").style.display = "flex";
+  updateAimStats();
+}
+target.addEventListener("pointerdown", e => {
+  e.preventDefault(); e.stopPropagation();
+  if(!aimActive) return;
+  aimHits++;
+  aimHitTimes.push(performance.now() - spawnAt);
+  updateAimStats();
+  spawnTarget();
+});
+arena.addEventListener("pointerdown", e => {
+  if(!aimActive) return;
+  if(e.target === target) return;
+  aimMisses++;
+  arena.className = "arena miss";
+  setTimeout(() => { arena.className = "arena"; }, 140);
+  updateAimStats();
+  $("aimMsg").textContent = "Miss! " + aimMisses + " miss" + (aimMisses === 1 ? "" : "es") +
+    " · accuracy " + aimAccuracy();
+});
+$("btnAimStart").addEventListener("click", e => { startAim(); e.currentTarget.blur(); });
+
+/* ---------- init ---------- */
+updateAimStats();
+showIdle();
+</script></body></html>

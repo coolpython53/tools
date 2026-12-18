@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sudoku · Tools Arcade</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#252058,#0f1115);color:#f2f4f8;min-height:100vh;text-align:center}
+main{max-width:560px;margin:0 auto;padding:40px 16px 56px}
+h1{font-size:2.6rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 16px}a{color:#7dd3fc}
+.scores{display:flex;justify-content:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.pill{background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:8px 16px;font-weight:800;font-size:.95rem}
+.pill .bad{color:#f87171}
+.diffs{display:flex;justify-content:center;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.diffs button{padding:9px 18px;border-radius:999px;border:1px solid #2e3648;background:#1a1e27;color:#cbd5e1;font-weight:800;cursor:pointer}
+.diffs button.active{background:#6366f1;border-color:#6366f1;color:#fff}
+.board-wrap{position:relative;width:min(92vw,480px);margin:0 auto}
+#board{display:grid;grid-template-columns:repeat(9,1fr);background:#141824;border:3px solid #4b5570;border-radius:12px;overflow:hidden;transition:filter .2s}
+#board.blurred{filter:blur(10px);pointer-events:none}
+.cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:0;border-right:1px solid #2a3040;border-bottom:1px solid #2a3040;background:transparent;color:#7dd3fc;font-family:inherit;font-size:clamp(20px,6vw,30px);font-weight:600;cursor:pointer;padding:0;position:relative;-webkit-tap-highlight-color:transparent}
+.cell.thick-r{border-right:2px solid #4b5570}.cell.thick-b{border-bottom:2px solid #4b5570}
+.cell.peer{background:rgba(99,102,241,.13)}
+.cell.same{background:rgba(99,102,241,.38)}
+.cell.selected{background:rgba(99,102,241,.55);box-shadow:inset 0 0 0 2px #a5b4fc}
+.cell.given{color:#f2f4f8;font-weight:800}
+.cell.hinted{color:#fbbf24;font-weight:800}
+.cell.wrong{color:#f87171}
+.cell.conflict{background:rgba(248,113,113,.28)}
+.cell .notes{display:grid;grid-template-columns:repeat(3,1fr);width:100%;height:100%;padding:2px}
+.cell .notes span{display:flex;align-items:center;justify-content:center;font-size:clamp(8px,2.4vw,11px);font-weight:600;color:#94a3b8;line-height:1}
+#overlay{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,12,20,.55);border-radius:12px;padding:20px;z-index:2}
+#overlay.show{display:flex}
+#overlay .big{font-size:1.9rem;font-weight:800}
+#overlay .detail{color:#cbd5e1;font-weight:600}
+#overlay button{padding:12px 26px;border-radius:999px;border:0;background:#6366f1;color:#fff;font-weight:800;font-size:1rem;cursor:pointer}
+#overlay button.alt{background:#232936;border:1px solid #2e3648}
+.controls{display:flex;justify-content:center;gap:9px;margin:16px 0 12px;flex-wrap:wrap}
+.controls button{padding:11px 18px;border-radius:999px;border:1px solid #2e3648;background:#232936;color:#eee;font-weight:800;cursor:pointer}
+.controls button.on{background:#6366f1;border-color:#6366f1;color:#fff}
+.controls button.primary{background:#6366f1;border-color:#6366f1;color:#fff}
+.controls button:disabled{opacity:.45;cursor:default}
+.pad{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;width:min(92vw,480px);margin:0 auto}
+.pad button{height:56px;border-radius:12px;border:1px solid #2e3648;background:#1a1e27;color:#fff;font-size:1.35rem;font-weight:700;cursor:pointer;padding:2px 0;-webkit-tap-highlight-color:transparent}
+.pad button small{display:block;font-size:.62rem;font-weight:600;color:#8b95a7}
+.pad button.done{opacity:.35}
+.pad button:active{background:#2a2f42}
+#msg{font-weight:800;min-height:1.4em;margin:12px 0 0}
+.hint-text{color:#8b95a7;font-size:.85rem;margin-top:10px}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🔢 Sudoku</h1>
+<p class="sub">Every puzzle has exactly one solution. Tap a cell, then a number — or use the keyboard.</p>
+<div class="scores">
+  <span class="pill">⏱ <span id="time">0:00</span></span>
+  <span class="pill">❌ Mistakes: <span id="mistakes">0/3</span></span>
+  <span class="pill">💡 Hints: <span id="hints">3</span></span>
+  <span class="pill">🏆 Best: <span id="best">—</span></span>
+</div>
+<div class="diffs" id="diffs">
+  <button data-diff="Easy">Easy</button><button data-diff="Medium">Medium</button>
+  <button data-diff="Hard">Hard</button><button data-diff="Expert">Expert</button>
+</div>
+<div class="board-wrap">
+  <div id="board"></div>
+  <div id="overlay"></div>
+</div>
+<p id="msg"></p>
+<div class="controls">
+  <button id="notesBtn">✏️ Notes: Off</button>
+  <button id="eraseBtn">⌫ Erase</button>
+  <button id="hintBtn">💡 Hint</button>
+  <button id="pauseBtn">⏸ Pause</button>
+  <button id="strikesBtn">3 strikes: On</button>
+  <button id="newBtn" class="primary">↻ New game</button>
+</div>
+<div class="pad" id="pad"></div>
+<p class="hint-text">Arrows/WASD move · 1–9 enter · Backspace erase · N notes · H hint · P pause</p>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+/* LOGIC START — pure puzzle generation (no DOM), extracted by the headless test */
+const DIFFS = { Easy: 40, Medium: 32, Hard: 26, Expert: 22 }; // target givens
+const ROW = new Int8Array(81), COL = new Int8Array(81), BOX = new Int8Array(81);
+for (let i = 0; i < 81; i++) {
+  ROW[i] = (i / 9) | 0; COL[i] = i % 9;
+  BOX[i] = (((i / 27) | 0) * 3) + (((i % 9) / 3) | 0);
+}
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = (Math.random() * (i + 1)) | 0;
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+// Bitmask solver with MRV (fewest-candidates-first) cell choice.
+// Counts solutions of `grid` (array of 81, 0 = empty), stopping at `cap`.
+function countSolutions(grid, cap) {
+  const g = grid.slice();
+  const rm = new Int32Array(9), cm = new Int32Array(9), bm = new Int32Array(9);
+  for (let i = 0; i < 81; i++) {
+    const v = g[i];
+    if (v) {
+      const b = 1 << v;
+      if ((rm[ROW[i]] | cm[COL[i]] | bm[BOX[i]]) & b) return 0; // already conflicting
+      rm[ROW[i]] |= b; cm[COL[i]] |= b; bm[BOX[i]] |= b;
+    }
+  }
+  let count = 0;
+  (function solve() {
+    if (count >= cap) return;
+    let best = -1, bestMask = 0, bestN = 10;
+    for (let i = 0; i < 81; i++) {
+      if (g[i]) continue;
+      const mask = ~(rm[ROW[i]] | cm[COL[i]] | bm[BOX[i]]) & 0x3FE; // bits 1..9
+      let n = 0, m = mask;
+      while (m) { m &= m - 1; n++; }
+      if (n === 0) return; // dead end
+      if (n < bestN) { bestN = n; best = i; bestMask = mask; if (n === 1) break; }
+    }
+    if (best === -1) { count++; return; } // full grid = one solution
+    let m = bestMask;
+    while (m) {
+      const b = m & -m; m &= m - 1;
+      g[best] = 31 - Math.clz32(b);
+      rm[ROW[best]] |= b; cm[COL[best]] |= b; bm[BOX[best]] |= b;
+      solve();
+      g[best] = 0;
+      rm[ROW[best]] &= ~b; cm[COL[best]] &= ~b; bm[BOX[best]] &= ~b;
+      if (count >= cap) return;
+    }
+  })();
+  return count;
+}
+// Random completed grid via MRV backtracking with shuffled digit order.
+function fullSolution() {
+  const g = new Array(81).fill(0);
+  const rm = new Int32Array(9), cm = new Int32Array(9), bm = new Int32Array(9);
+  (function fill() {
+    let best = -1, bestMask = 0, bestN = 10;
+    for (let i = 0; i < 81; i++) {
+      if (g[i]) continue;
+      const mask = ~(rm[ROW[i]] | cm[COL[i]] | bm[BOX[i]]) & 0x3FE;
+      let n = 0, m = mask;
+      while (m) { m &= m - 1; n++; }
+      if (n === 0) return false;
+      if (n < bestN) { bestN = n; best = i; bestMask = mask; if (n === 1) break; }
+    }
+    if (best === -1) return true;
+    const digits = shuffle([1,2,3,4,5,6,7,8,9].filter(d => bestMask & (1 << d)));
+    for (const v of digits) {
+      const b = 1 << v;
+      g[best] = v; rm[ROW[best]] |= b; cm[COL[best]] |= b; bm[BOX[best]] |= b;
+      if (fill()) return true;
+      g[best] = 0; rm[ROW[best]] &= ~b; cm[COL[best]] &= ~b; bm[BOX[best]] &= ~b;
+    }
+    return false;
+  })();
+  return g;
+}
+// Generate a puzzle with a unique solution and (normally) exactly the target
+// number of givens. Cells are removed in random order; a removal is kept only
+// if the puzzle still has exactly one solution. One pass sometimes stalls a
+// few givens above target (mainly Expert), so retry with a fresh solution —
+// each attempt is only a few ms — with a hard time budget as a safety net,
+// keeping the closest puzzle found if the budget runs out.
+function generatePuzzle(diff) {
+  const target = DIFFS[diff];
+  const start = Date.now();
+  let best = null;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const solution = fullSolution();
+    const puzzle = solution.slice();
+    let givens = 81;
+    for (const i of shuffle(Array.from({ length: 81 }, (_, k) => k))) {
+      if (givens <= target) break;
+      const saved = puzzle[i];
+      puzzle[i] = 0;
+      if (countSolutions(puzzle, 2) !== 1) puzzle[i] = saved;
+      else givens--;
+    }
+    if (!best || givens < best.givens) best = { puzzle, solution, givens };
+    if (givens <= target) break;
+    if (Date.now() - start > 1500) break;
+  }
+  return best;
+}
+/* LOGIC END */
+
+const $ = id => document.getElementById(id);
+const boardEl = $("board"), overlayEl = $("overlay"), padEl = $("pad");
+const HINT_LIMIT = 3;
+
+let diff = localStorage.getItem("tools-sudoku-diff") || "Easy";
+if (!DIFFS[diff]) diff = "Easy";
+let strikesOn = localStorage.getItem("tools-sudoku-strikes") !== "off";
+let bestTimes = {};
+try { bestTimes = JSON.parse(localStorage.getItem("tools-sudoku-best") || "{}"); } catch (e) { bestTimes = {}; }
+
+let solution = [], given = [], hinted = [], board = [], notes = [];
+let selected = 0, notesMode = false;
+let mistakes = 0, hintsLeft = HINT_LIMIT, hintsUsed = 0;
+let state = "generating"; // playing | paused | won | over | generating
+let elapsed = 0, startedAt = 0, timerId = null;
+
+const cellEls = [];
+for (let i = 0; i < 81; i++) {
+  const b = document.createElement("button");
+  b.className = "cell";
+  if (COL[i] % 3 === 2 && COL[i] < 8) b.classList.add("thick-r");
+  if (ROW[i] % 3 === 2 && ROW[i] < 8) b.classList.add("thick-b");
+  b.setAttribute("aria-label", "row " + (ROW[i] + 1) + " column " + (COL[i] + 1));
+  b.onclick = () => { if (state === "playing") { selected = i; render(); } };
+  boardEl.appendChild(b);
+  cellEls.push(b);
+}
+const padEls = [];
+for (let d = 1; d <= 9; d++) {
+  const b = document.createElement("button");
+  b.innerHTML = d + "<small></small>";
+  b.onclick = () => enterDigit(d);
+  padEl.appendChild(b);
+  padEls.push(b);
+}
+
+function fmt(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const m = (sec / 60) | 0, s = sec % 60;
+  return m + ":" + String(s).padStart(2, "0");
+}
+function peersOf(i) {
+  const out = [];
+  for (let j = 0; j < 81; j++)
+    if (j !== i && (ROW[j] === ROW[i] || COL[j] === COL[i] || BOX[j] === BOX[i])) out.push(j);
+  return out;
+}
+function msg(t) { $("msg").textContent = t; }
+
+function newGame() {
+  state = "generating";
+  stopTimer();
+  boardEl.classList.add("blurred");
+  showOverlay('<div class="big">Generating…</div>');
+  // Let the overlay paint before the (fast but synchronous) generation runs.
+  setTimeout(() => {
+    const gen = generatePuzzle(diff);
+    solution = gen.solution;
+    given = gen.puzzle.map(v => v !== 0);
+    hinted = new Array(81).fill(false);
+    board = gen.puzzle.slice();
+    notes = Array.from({ length: 81 }, () => new Set());
+    selected = board.findIndex(v => v === 0);
+    if (selected < 0) selected = 0;
+    mistakes = 0; hintsLeft = HINT_LIMIT; hintsUsed = 0;
+    notesMode = false;
+    elapsed = 0;
+    state = "playing";
+    boardEl.classList.remove("blurred");
+    hideOverlay();
+    msg(diff + " · " + gen.givens + " givens · good luck!");
+    startTimer();
+    render();
+  }, 30);
+}
+
+function startTimer() {
+  stopTimer();
+  startedAt = Date.now();
+  timerId = setInterval(() => { $("time").textContent = fmt(currentElapsed()); }, 500);
+}
+function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+function currentElapsed() {
+  return elapsed + (state === "playing" ? (Date.now() - startedAt) / 1000 : 0);
+}
+function pauseGame() {
+  if (state !== "playing") return;
+  elapsed = currentElapsed();
+  state = "paused";
+  stopTimer();
+  boardEl.classList.add("blurred");
+  showOverlay('<div class="big">⏸ Paused</div><button id="ovResume">▶ Resume</button>');
+  $("ovResume").onclick = resumeGame;
+  $("pauseBtn").textContent = "▶ Resume";
+  render();
+}
+function resumeGame() {
+  if (state !== "paused") return;
+  state = "playing";
+  boardEl.classList.remove("blurred");
+  hideOverlay();
+  $("pauseBtn").textContent = "⏸ Pause";
+  startTimer();
+  render();
+}
+
+function showOverlay(html) { overlayEl.innerHTML = html; overlayEl.classList.add("show"); }
+function hideOverlay() { overlayEl.classList.remove("show"); overlayEl.innerHTML = ""; }
+
+function enterDigit(d) {
+  if (state !== "playing") return;
+  const i = selected;
+  if (given[i] || hinted[i]) { msg("That cell is locked."); return; }
+  if (notesMode) {
+    if (board[i]) { msg("Erase the number first to add notes."); return; }
+    if (notes[i].has(d)) notes[i].delete(d); else notes[i].add(d);
+    render();
+    return;
+  }
+  if (board[i] === d) return; // re-entering the same digit changes nothing
+  board[i] = d;
+  notes[i].clear();
+  if (d === solution[i]) {
+    // Auto-remove this digit from peers' pencil notes.
+    for (const p of peersOf(i)) notes[p].delete(d);
+    msg("");
+    if (checkWin()) return;
+  } else {
+    mistakes++;
+    msg("❌ That's not right (" + mistakes + (strikesOn ? "/3" : "") + " mistakes).");
+    if (strikesOn && mistakes >= 3) { gameOver(); render(); return; }
+  }
+  render();
+}
+function eraseCell() {
+  if (state !== "playing") return;
+  const i = selected;
+  if (given[i] || hinted[i]) { msg("That cell is locked."); return; }
+  board[i] = 0;
+  notes[i].clear();
+  render();
+}
+function useHint() {
+  if (state !== "playing") return;
+  if (hintsLeft <= 0) { msg("No hints left this game."); return; }
+  const i = selected;
+  if (board[i] === solution[i]) { msg("Pick an empty or wrong cell for a hint."); return; }
+  hintsLeft--; hintsUsed++;
+  board[i] = solution[i];
+  hinted[i] = true;
+  notes[i].clear();
+  for (const p of peersOf(i)) notes[p].delete(solution[i]);
+  msg("💡 Hint used — " + hintsLeft + " left.");
+  if (checkWin()) return;
+  render();
+}
+function checkWin() {
+  for (let i = 0; i < 81; i++) if (board[i] !== solution[i]) return false;
+  elapsed = currentElapsed();
+  state = "won";
+  stopTimer();
+  const secs = Math.max(1, Math.round(elapsed));
+  const prevBest = bestTimes[diff];
+  const isBest = !prevBest || secs < prevBest;
+  if (isBest) {
+    bestTimes[diff] = secs;
+    localStorage.setItem("tools-sudoku-best", JSON.stringify(bestTimes));
+  }
+  let wins = {};
+  try { wins = JSON.parse(localStorage.getItem("tools-sudoku-wins") || "{}"); } catch (e) { wins = {}; }
+  wins[diff] = (wins[diff] || 0) + 1;
+  localStorage.setItem("tools-sudoku-wins", JSON.stringify(wins));
+  showOverlay(
+    '<div class="big">🎉 Solved!</div>' +
+    '<div class="detail">' + diff + " · " + fmt(secs) + " · " + mistakes + " mistake" + (mistakes === 1 ? "" : "s") +
+    " · " + hintsUsed + " hint" + (hintsUsed === 1 ? "" : "s") +
+    (isBest ? "<br>🏆 New best time for " + diff + "!" : "<br>Best " + diff + ": " + fmt(bestTimes[diff])) +
+    " · " + wins[diff] + " win" + (wins[diff] === 1 ? "" : "s") + "</div>" +
+    '<button id="ovNew">↻ New game</button>'
+  );
+  $("ovNew").onclick = newGame;
+  msg("");
+  render();
+  return true;
+}
+function gameOver() {
+  elapsed = currentElapsed();
+  state = "over";
+  stopTimer();
+  showOverlay(
+    '<div class="big">💀 Three strikes!</div>' +
+    '<div class="detail">' + diff + " · " + fmt(elapsed) + " · 3 mistakes</div>" +
+    '<button id="ovNew">↻ New game</button>' +
+    '<button id="ovKeep" class="alt">Keep playing (strikes off)</button>'
+  );
+  $("ovNew").onclick = newGame;
+  $("ovKeep").onclick = () => {
+    strikesOn = false;
+    localStorage.setItem("tools-sudoku-strikes", "off");
+    state = "playing";
+    hideOverlay();
+    startTimer();
+    msg("Strikes off — keep going!");
+    render();
+  };
+}
+
+function render() {
+  const selVal = board[selected];
+  // Conflicts: same digit twice in a row/col/box.
+  const conflict = new Array(81).fill(false);
+  for (let i = 0; i < 81; i++) {
+    if (!board[i]) continue;
+    for (const p of peersOf(i)) if (board[p] === board[i]) { conflict[i] = true; break; }
+  }
+  for (let i = 0; i < 81; i++) {
+    const el = cellEls[i];
+    el.classList.toggle("peer", i !== selected &&
+      (ROW[i] === ROW[selected] || COL[i] === COL[selected] || BOX[i] === BOX[selected]));
+    el.classList.toggle("same", i !== selected && selVal !== 0 && board[i] === selVal);
+    el.classList.toggle("selected", i === selected);
+    el.classList.toggle("given", !!given[i]);
+    el.classList.toggle("hinted", !!hinted[i]);
+    el.classList.toggle("wrong", board[i] !== 0 && board[i] !== solution[i]);
+    el.classList.toggle("conflict", conflict[i]);
+    if (board[i]) {
+      el.textContent = board[i];
+    } else if (notes[i].size) {
+      let html = '<span class="notes">';
+      for (let d = 1; d <= 9; d++) html += "<span>" + (notes[i].has(d) ? d : "") + "</span>";
+      el.innerHTML = html + "</span>";
+    } else {
+      el.textContent = "";
+    }
+  }
+  // Remaining count per digit (correct placements only).
+  for (let d = 1; d <= 9; d++) {
+    let placed = 0;
+    for (let i = 0; i < 81; i++) if (board[i] === d && solution[i] === d) placed++;
+    const left = 9 - placed;
+    padEls[d - 1].querySelector("small").textContent = left + " left";
+    padEls[d - 1].classList.toggle("done", left === 0);
+  }
+  $("time").textContent = fmt(currentElapsed());
+  $("mistakes").textContent = mistakes + (strikesOn ? "/3" : "");
+  $("mistakes").className = mistakes > 0 ? "bad" : "";
+  $("hints").textContent = hintsLeft;
+  $("best").textContent = bestTimes[diff] ? fmt(bestTimes[diff]) + " (" + diff + ")" : "—";
+  $("notesBtn").textContent = "✏️ Notes: " + (notesMode ? "On" : "Off");
+  $("notesBtn").classList.toggle("on", notesMode);
+  $("strikesBtn").textContent = "3 strikes: " + (strikesOn ? "On" : "Off");
+  $("strikesBtn").classList.toggle("on", strikesOn);
+  $("hintBtn").disabled = hintsLeft <= 0;
+  document.querySelectorAll("#diffs button").forEach(b =>
+    b.classList.toggle("active", b.dataset.diff === diff));
+}
+
+document.querySelectorAll("#diffs button").forEach(b => {
+  b.onclick = () => {
+    diff = b.dataset.diff;
+    localStorage.setItem("tools-sudoku-diff", diff);
+    newGame();
+  };
+});
+$("newBtn").onclick = newGame;
+$("eraseBtn").onclick = eraseCell;
+$("hintBtn").onclick = useHint;
+$("pauseBtn").onclick = () => { state === "paused" ? resumeGame() : pauseGame(); };
+$("notesBtn").onclick = () => { notesMode = !notesMode; render(); };
+$("strikesBtn").onclick = () => {
+  strikesOn = !strikesOn;
+  localStorage.setItem("tools-sudoku-strikes", strikesOn ? "on" : "off");
+  msg("3-strikes game over " + (strikesOn ? "on." : "off — mistakes are just counted."));
+  render();
+};
+
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (k === "p") { state === "paused" ? resumeGame() : pauseGame(); return; }
+  if (state !== "playing") return;
+  const r = ROW[selected], c = COL[selected];
+  const moves = { arrowup: [-1,0], w: [-1,0], arrowdown: [1,0], s: [1,0],
+                  arrowleft: [0,-1], a: [0,-1], arrowright: [0,1], d: [0,1] };
+  if (moves[k]) {
+    e.preventDefault();
+    const nr = Math.min(8, Math.max(0, r + moves[k][0]));
+    const nc = Math.min(8, Math.max(0, c + moves[k][1]));
+    selected = nr * 9 + nc;
+    render();
+  } else if (/^[1-9]$/.test(k)) {
+    enterDigit(+k);
+  } else if (k === "backspace" || k === "delete" || k === "0") {
+    e.preventDefault();
+    eraseCell();
+  } else if (k === "n") {
+    notesMode = !notesMode;
+    render();
+  } else if (k === "h") {
+    useHint();
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) pauseGame();
+});
+
+newGame();
+</script></body></html>

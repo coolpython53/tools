@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rhythm · Tools Arcade</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 520px at 50% -10%,#2b1454,#0f1115 65%);color:#f2f4f8;min-height:100vh;text-align:center}
+main{max-width:780px;margin:0 auto;padding:56px 16px 56px}
+h1{font-size:2.6rem;margin:0 0 6px;background:linear-gradient(90deg,#22d3ee,#f472b6,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:#9aa4b2;margin:0 0 18px;line-height:1.5}a{color:#7dd3fc}
+.scores{display:flex;justify-content:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.pill{background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:9px 16px;font-weight:800}
+.pill.hot{border-color:#f472b6;color:#f9a8d4}
+.songs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0 auto 12px;max-width:680px}
+.song{text-align:left;background:linear-gradient(160deg,#1c1830,#141824);border:2px solid #2e3648;border-radius:16px;padding:14px 16px;color:#eee;cursor:pointer;font:inherit}
+.song:hover{border-color:#5b4a8a}
+.song.sel{border-color:#f472b6;box-shadow:0 0 0 1px #f472b6,0 8px 28px rgba(244,114,182,.22)}
+.song b{font-size:1.12rem;display:block}
+.song .meta{color:#9aa4b2;font-size:.85rem;display:block;margin-top:3px;line-height:1.45}
+.song .best{color:#fbbf24;font-size:.85rem;font-weight:800;display:block;margin-top:6px}
+.row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.seg{display:inline-flex;background:#141824;border:1px solid #2e3648;border-radius:999px;padding:3px}
+.seg button{border:0;background:transparent;color:#c3cbdb;padding:8px 16px;border-radius:999px;font-weight:800;cursor:pointer;font:inherit}
+.seg button.sel{background:linear-gradient(90deg,#0891b2,#db2777);color:#fff}
+select{background:#1a1e27;color:#eee;border:1px solid #2e3648;border-radius:999px;padding:9px 12px;font:inherit;font-weight:700}
+.lbl{color:#9aa4b2;font-weight:700;font-size:.9rem}
+.mini{padding:9px 13px;border-radius:999px;border:1px solid #2e3648;background:#232936;color:#eee;font-weight:800;cursor:pointer;font:inherit}
+.stage{position:relative;width:min(480px,94vw);margin:6px auto 0}
+canvas{display:block;width:100%;height:auto;background:#0a0d1c;border:2px solid #4c3a7d;border-radius:16px;touch-action:none;box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 40px rgba(167,139,250,.22);user-select:none;-webkit-user-select:none}
+#overlay{position:absolute;inset:0;display:none;place-items:center;background:rgba(8,8,20,.78);border-radius:16px;backdrop-filter:blur(3px);z-index:3}
+#overlay.show{display:grid}
+.card{padding:22px 26px;max-width:92%}
+.card h2{margin:0 0 4px;font-size:1.5rem}
+.grade{font-size:5rem;font-weight:900;line-height:1;background:linear-gradient(180deg,#fde68a,#f59e0b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card table{margin:12px auto;border-collapse:collapse;font-weight:800}
+.card td{padding:3px 14px;text-align:left}
+.card td:last-child{text-align:right}
+.card .big{font-size:1.35rem;font-weight:900}
+.card .dim{color:#9aa4b2}
+.controls{display:flex;justify-content:center;gap:10px;margin:16px 0 4px;flex-wrap:wrap}
+.controls button{padding:12px 24px;border-radius:999px;border:0;background:linear-gradient(90deg,#0891b2,#db2777);color:#fff;font-weight:800;cursor:pointer;font:inherit}
+.controls button.alt{background:#232936;color:#eee;border:1px solid #2e3648}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(480px,94vw);margin:12px auto 0}
+.pad button{height:58px;border-radius:14px;border:2px solid #2e3648;background:#141824;color:#fff;font-size:1.15rem;font-weight:900;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.pad button[data-lane="0"]{border-color:#155e75}.pad button[data-lane="1"]{border-color:#831843}
+.pad button[data-lane="2"]{border-color:#713f12}.pad button[data-lane="3"]{border-color:#3b0764}
+.pad button.down[data-lane="0"]{background:#164e63}.pad button.down[data-lane="1"]{background:#831843}
+.pad button.down[data-lane="2"]{background:#854d0e}.pad button.down[data-lane="3"]{background:#581c87}
+#msg{font-weight:800;min-height:1.4em;margin:12px 0 0}
+.keys{color:#7c8698;font-size:.85rem;margin-top:12px;line-height:1.8}
+.keys b{color:#c3cbdb;background:#1a1e27;border:1px solid #2e3648;border-radius:5px;padding:0 7px;font-weight:700}
+body.playing .menu-only{display:none}
+@media(max-width:520px){main{padding-top:40px}h1{font-size:2.1rem}.grade{font-size:4rem}}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🎵 Rhythm</h1>
+<p class="sub">Four lanes, original synth songs. Hit the notes on the line — hold the long ones!</p>
+
+<div class="menu-only">
+  <div class="songs" id="songs"></div>
+  <div class="row">
+    <span class="seg" id="diffs">
+      <button data-diff="easy">Easy</button><button data-diff="normal">Normal</button><button data-diff="hard">Hard</button>
+    </span>
+  </div>
+  <div class="row">
+    <span class="lbl">Note speed</span>
+    <select id="speed" aria-label="Note speed">
+      <option value="0.8">0.8×</option><option value="1">1.0×</option><option value="1.2">1.2×</option>
+      <option value="1.5">1.5×</option><option value="1.8">1.8×</option><option value="2">2.0×</option>
+    </select>
+    <span class="lbl">Timing offset</span>
+    <button class="mini" id="offMinus" aria-label="Decrease timing offset">−</button>
+    <span class="pill" id="offVal" style="padding:7px 12px">0 ms</span>
+    <button class="mini" id="offPlus" aria-label="Increase timing offset">+</button>
+    <button class="mini" id="sound">🔊 Sound</button>
+  </div>
+</div>
+
+<div class="scores">
+  <span class="pill">Score: <span id="score">0</span></span>
+  <span class="pill hot">Combo: <span id="combo">0</span></span>
+  <span class="pill">Accuracy: <span id="acc">100.0%</span></span>
+  <span class="pill">🏆 Best: <span id="best">—</span></span>
+</div>
+
+<div class="stage">
+  <canvas id="game" width="960" height="1280" role="img" aria-label="Rhythm game board: four lanes, notes fall to the judgment line"></canvas>
+  <div id="overlay"><div class="card" id="overlayCard"></div></div>
+</div>
+
+<div class="pad" id="pad">
+  <button data-lane="0" aria-label="Lane 1, key D">D</button>
+  <button data-lane="1" aria-label="Lane 2, key F">F</button>
+  <button data-lane="2" aria-label="Lane 3, key J">J</button>
+  <button data-lane="3" aria-label="Lane 4, key K">K</button>
+</div>
+
+<p id="msg">Pick a song, then press Start</p>
+<div class="controls">
+  <button id="start">▶ Start</button>
+  <button id="pause" class="alt">⏸ Pause</button>
+  <button id="quit" class="alt" style="display:none">✕ Song select</button>
+</div>
+<p class="keys"><b>D</b> <b>F</b> <b>J</b> <b>K</b> hit lanes (or tap / click them) · hold long notes to the end<br>
+<b>Space</b>/<b>P</b> pause · <b>R</b> restart · PERFECT ≤45ms · GREAT ≤90ms · GOOD ≤140ms</p>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+/* ================= Rhythm core (pure: songs, charts, judging) =================
+   Music and charts are generated deterministically from seeds. Melody notes
+   sit on an eighth-note grid; chart notes are selected FROM the melody (plus
+   harmony/echo notes on the same grid), so every note lands on a musical
+   beat you can actually hear. */
+const WINDOWS = { PERFECT: 0.045, GREAT: 0.090, GOOD: 0.140 }; // seconds
+const JUDGE_SCORE = { PERFECT: 1000, GREAT: 700, GOOD: 400, MISS: 0 };
+const JUDGE_WEIGHT = { PERFECT: 1, GREAT: 0.7, GOOD: 0.4, MISS: 0 };
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const PENT_MINOR = [0, 3, 5, 7, 10];
+// progression: [semitone offset from song root, isMinor]
+const SONGS = [
+  { id: "neon", title: "Neon Skyline", vibe: "Bright synth pop", bpm: 132, bars: 32,
+    root: 57, seed: 20261217, style: "pop", energy: 0.82,
+    prog: [[0, true], [-4, false], [3, false], [-2, false]],       // Am F C G
+    colors: ["#22d3ee", "#f472b6"], level: { easy: 6, normal: 14, hard: 22 } },
+  { id: "midnight", title: "Midnight Drive", vibe: "Chill synthwave", bpm: 112, bars: 28,
+    root: 50, seed: 987654, style: "drive", energy: 0.64,
+    prog: [[0, true], [-2, false], [-4, false], [-2, false]],       // Dm C Bb C
+    colors: ["#818cf8", "#22d3ee"], level: { easy: 5, normal: 12, hard: 19 } },
+  { id: "starlight", title: "Starlight Rush", vibe: "Fast & sparkly", bpm: 160, bars: 36,
+    root: 54, seed: 424242, style: "rush", energy: 0.95,
+    prog: [[0, true], [-4, false], [3, false], [-2, false]],       // F#m D A E
+    colors: ["#facc15", "#f472b6"], level: { easy: 8, normal: 17, hard: 26 } },
+];
+const secPerBeat = song => 60 / song.bpm;
+const songDuration = song => song.bars * 4 * secPerBeat(song);
+const degreeMidi = (song, deg) =>
+  song.root + 12 + PENT_MINOR[deg % 5] + 12 * Math.floor(deg / 5);
+
+function chordAt(song, bar) {
+  const [off, minor] = song.prog[bar % song.prog.length];
+  return { off, minor, rootMidi: song.root - 12 + off,
+           tones: (minor ? [0, 3, 7] : [0, 4, 7]).map(i => song.root + off + i) };
+}
+
+/* Deterministic melody: eighth-note grid, pentatonic walk snapped toward
+   chord tones. Bar 0 is an intro (no melody); last bar is a final long note. */
+function buildMelody(song) {
+  const rng = mulberry32(song.seed);
+  const notes = [];
+  let deg = 4;
+  for (let bar = 1; bar < song.bars - 1; bar++) {
+    const chord = chordAt(song, bar);
+    const chordPcs = new Set(chord.tones.map(m => ((m % 12) + 12) % 12));
+    let step = 0; // eighth-note steps within the bar
+    while (step < 8) {
+      const phraseEnd = (bar % 4 === 3) && step >= 6;
+      const restP = (1 - song.energy) * 0.34 + (phraseEnd ? 0.45 : 0);
+      if (rng() < restP) { step += 1; continue; }
+      const roll = rng();
+      let durSteps = roll < 0.46 ? 1 : roll < 0.80 ? 2 : roll < 0.92 ? 3 : 4;
+      durSteps = Math.min(durSteps, 8 - step + 2); // may ring into next bar a little
+      const deltas = [-3, -2, -1, -1, 0, 1, 1, 2, 3];
+      deg += deltas[Math.floor(rng() * deltas.length)];
+      if (rng() < 0.09) deg = rng() < 0.5 ? Math.floor(rng() * 3) : 7 + Math.floor(rng() * 3); // leap to an extreme
+      if (deg < 0) deg = -deg; if (deg > 9) deg = 18 - deg;
+      deg = Math.max(0, Math.min(9, deg));
+      if (rng() < 0.45) { // snap to a nearby chord tone
+        for (const cand of [deg, deg - 1, deg + 1, deg - 2, deg + 2]) {
+          if (cand >= 0 && cand <= 9 &&
+              chordPcs.has(((degreeMidi(song, cand) % 12) + 12) % 12)) { deg = cand; break; }
+        }
+      }
+      notes.push({ beat: bar * 4 + step / 2, durBeats: durSteps / 2, degree: deg,
+                   midi: degreeMidi(song, deg) });
+      step += durSteps;
+      if (rng() < 0.10) step += 1; // breathing room
+    }
+  }
+  notes.push({ beat: (song.bars - 1) * 4, durBeats: 3, degree: 5,
+               midi: degreeMidi(song, 5), final: true });
+  return notes;
+}
+
+const LANE_FOR_DEGREE = [0, 0, 1, 1, 2, 2, 3, 3, 3, 3];
+const DIFFS = {
+  easy:   { keep: 0.96, onBeatOnly: true,  minGapBeats: 1,   holds: false, holdP: 0,    chordP: 0,    echoP: 0 },
+  normal: { keep: 0.86, onBeatOnly: false, minGapBeats: 0.5, holds: true,  holdP: 0.75, chordP: 0.14, echoP: 0 },
+  hard:   { keep: 0.96, onBeatOnly: false, minGapBeats: 0.5, holds: true,  holdP: 0.85, chordP: 0.24, echoP: 0.38 },
+};
+
+/* Chart = a playable subset of the melody. Lane follows pitch height
+   (low = left, high = right), bounced when it would jackhammer one lane. */
+function buildChart(song, diffName) {
+  const P = DIFFS[diffName];
+  const spb = secPerBeat(song);
+  const rng = mulberry32(song.seed ^ (diffName === "easy" ? 0x1111 : diffName === "normal" ? 0x2222 : 0x3333));
+  const melody = buildMelody(song);
+  const notes = [];
+  const laneBusyUntil = [-Infinity, -Infinity, -Infinity, -Infinity]; // in beats
+  let lastBeat = -Infinity, lastLane = -1;
+  const add = (beat, lane, durBeats) => {
+    notes.push({ beat, time: beat * spb, lane, dur: durBeats * spb, durBeats });
+    if (durBeats > 0) laneBusyUntil[lane] = beat + durBeats + 0.5;
+  };
+  melody.forEach((m, i) => {
+    const isFinal = !!m.final;
+    if (!isFinal) {
+      if (P.onBeatOnly && m.beat % 1 !== 0) return;
+      if (m.beat - lastBeat < P.minGapBeats) return;
+      if (m.beat % 4 !== 0 && rng() > P.keep) return;
+    }
+    let lane = LANE_FOR_DEGREE[m.degree];
+    if (lane === lastLane && m.beat - lastBeat <= 0.5 && rng() < 0.75)
+      lane = lane === 0 ? 1 : lane === 3 ? 2 : lane + (rng() < 0.5 ? -1 : 1);
+    if (m.beat < laneBusyUntil[lane]) { // lane held: try a neighbour, else skip
+      const alt = [1, 2, 0, 3].find(l => m.beat >= laneBusyUntil[l] && l !== lastLane);
+      if (alt === undefined || isFinal) { if (!isFinal) return; }
+      else lane = alt;
+    }
+    const isHold = P.holds && m.durBeats >= 1.5 && (isFinal || rng() < P.holdP);
+    add(m.beat, lane, isHold ? m.durBeats : 0);
+    lastBeat = m.beat; lastLane = lane;
+    // Harmony chord note on strong beats (Normal/Hard).
+    if (!isFinal && m.beat % 2 === 0 && rng() < P.chordP) {
+      const other = lane ^ 2;
+      if (m.beat >= laneBusyUntil[other]) add(m.beat, other, 0);
+    }
+    // Echo note in a gap, on the arp's eighth grid (Hard).
+    const next = melody[i + 1];
+    if (!isFinal && P.echoP && m.durBeats >= 1 && next && next.beat - m.beat >= 1 && rng() < P.echoP) {
+      const eb = m.beat + 0.5;
+      const el = lane === 0 ? 1 : lane === 3 ? 2 : lane + (rng() < 0.5 ? -1 : 1);
+      if (eb >= laneBusyUntil[el]) add(eb, el, 0);
+    }
+  });
+  notes.sort((a, b) => a.time - b.time || a.lane - b.lane);
+  // Final safety pass: no note may start inside a hold on its lane, no dupes.
+  const busy = [-Infinity, -Infinity, -Infinity, -Infinity], seen = new Set(), out = [];
+  for (const n of notes) {
+    const key = n.beat + ":" + n.lane;
+    if (seen.has(key) || n.beat < busy[n.lane] - 1e-9) continue;
+    seen.add(key); out.push(n);
+    if (n.durBeats > 0) busy[n.lane] = n.beat + n.durBeats + 0.25;
+  }
+  return out;
+}
+
+/* Full arrangement as timed events (seconds, relative to song start).
+   Count-in clicks live at negative beats -2 and -1. */
+function buildMusic(song) {
+  const spb = secPerBeat(song);
+  const ev = [];
+  const push = (beat, type, midi, durBeats, vel) =>
+    ev.push({ beat, time: beat * spb, type, midi: midi || 0, dur: (durBeats || 0.25) * spb, vel: vel || 0.5 });
+  push(-2, "click", 0, 0.1, 0.5); push(-1, "click", 0, 0.1, 0.8);
+  for (const m of buildMelody(song)) push(m.beat, "melody", m.midi, m.durBeats, 0.9);
+  for (let bar = 0; bar < song.bars; bar++) {
+    const chord = chordAt(song, bar), b0 = bar * 4;
+    const section = bar === 0 ? 0.35 : bar < 8 ? 0.8 : bar < 16 ? 1 :
+                    bar < 20 ? 0.55 : bar < song.bars - 4 ? 1 : 0.85;
+    for (const t of chord.tones) push(b0, "pad", t, 4, 0.32 * section);
+    if (bar === 8 || bar === 20) push(b0, "crash", 0, 2, 0.5);
+    for (let beat = 0; beat < 4; beat++) {
+      const b = b0 + beat;
+      const kick = song.style === "drive" ? (beat === 0 || beat === 2)
+                 : (bar > 0 || beat >= 2);
+      if (kick) push(b, "kick", 0, 0.25, 0.95 * Math.max(section, 0.6));
+      if (song.style === "drive" && beat === 3 && section > 0.6) push(b + 0.5, "kick", 0, 0.25, 0.7);
+      if ((beat === 1 || beat === 3) && section > 0.45) push(b, "snare", 0, 0.2, 0.8 * section);
+      for (let e = 0; e < 2; e++) { // eighth hats + bass
+        const eb = b + e / 2;
+        if (section > 0.4) push(eb, e === 1 ? "hatOpen" : "hat", 0, e === 1 ? 0.22 : 0.06,
+                                (e === 1 ? 0.42 : 0.22) * section);
+        if (song.style === "rush" && section >= 1)
+          push(eb + 0.25, "hat", 0, 0.05, 0.16);
+        const bassOff = [0, 12][e] + (beat === 3 && e === 1 ? 7 : 0);
+        if (bar > 0 || beat >= 2) push(eb, "bass", chord.rootMidi + bassOff, 0.42, 0.75 * Math.max(section, 0.55));
+        if (section >= 0.95 || (song.style === "rush" && section > 0.7)) {
+          const arpTone = chord.tones[(beat * 2 + e) % 3] + 12;
+          push(eb, "arp", arpTone, 0.4, 0.30);
+        }
+      }
+    }
+  }
+  ev.sort((a, b) => a.time - b.time);
+  return ev;
+}
+
+function judgeFor(absOffsetSec) {
+  if (absOffsetSec <= WINDOWS.PERFECT) return "PERFECT";
+  if (absOffsetSec <= WINDOWS.GREAT) return "GREAT";
+  if (absOffsetSec <= WINDOWS.GOOD) return "GOOD";
+  return null;
+}
+function accuracyFromCounts(c) {
+  const total = c.PERFECT + c.GREAT + c.GOOD + c.MISS;
+  if (!total) return 100;
+  return 100 * (c.PERFECT * JUDGE_WEIGHT.PERFECT + c.GREAT * JUDGE_WEIGHT.GREAT +
+                c.GOOD * JUDGE_WEIGHT.GOOD) / total;
+}
+function gradeFor(acc) {
+  return acc >= 95 ? "S" : acc >= 90 ? "A" : acc >= 80 ? "B" : acc >= 70 ? "C" : "D";
+}
+globalThis.RhythmCore = { SONGS, DIFFS, WINDOWS, buildMelody, buildChart, buildMusic,
+  judgeFor, accuracyFromCounts, gradeFor, secPerBeat, songDuration };
+
+/* ================= Game (browser only) =================
+   SYNC MODEL: everything gameplay-related is derived from the AudioContext
+   clock. songStartTime is an ctx.currentTime timestamp; the song position
+   is always ctx.currentTime - songStartTime, note Y positions and judgment
+   offsets are computed from that, and audio events are scheduled ahead of
+   time onto the same clock with a lookahead scheduler. Pausing suspends
+   the AudioContext, which freezes currentTime — so audio, notes and
+   judgments all freeze and resume together with zero drift. */
+if (typeof document !== "undefined") (function init() {
+  const $ = id => document.getElementById(id);
+  const canvas = $("game"), g = canvas.getContext("2d");
+  g.scale(2, 2); // logical 480x640, rendered at 2x for sharpness
+  const W = 480, H = 640, TOP_Y = 84, JUDGE_Y = 536;
+  const LANE_COLORS = ["#22d3ee", "#f472b6", "#facc15", "#a78bfa"];
+  const LANE_KEYS = ["KeyD", "KeyF", "KeyJ", "KeyK"];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const approachTime = () => 1.7 / settings.speed; // seconds a note is visible
+
+  // ---- settings & bests (localStorage) ----
+  let settings = { song: "neon", diff: "normal", speed: 1.2, offsetMs: 0, muted: false };
+  try { Object.assign(settings, JSON.parse(localStorage.getItem("tools-rhythm-settings") || "{}")); } catch (e) {}
+  const saveSettings = () => { try { localStorage.setItem("tools-rhythm-settings", JSON.stringify(settings)); } catch (e) {} };
+  const bestKey = (s, d) => "tools-rhythm-best-" + s + "-" + d;
+  const getBest = (s, d) => { try { return JSON.parse(localStorage.getItem(bestKey(s, d)) || "null"); } catch (e) { return null; } };
+  const song = () => SONGS.find(s => s.id === settings.song) || SONGS[0];
+
+  // ---- state ----
+  let state = "idle"; // idle | playing | paused | finished
+  let chart = [], music = [], duration = 0;
+  let score = 0, combo = 0, maxCombo = 0, life = 100, failed = false;
+  let counts = { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 }, fastCount = 0, lateCount = 0;
+  let missIdx = 0, particles = [], judgePop = null, comboSplash = "";
+  const laneFlash = [0, 0, 0, 0], laneSources = [new Set(), new Set(), new Set(), new Set()];
+  const laneDown = l => laneSources[l].size > 0;
+
+  // ---- audio ----
+  let actx = null, master = null, runBus = null, melodyBus = null, noiseBuf = null;
+  let songStartTime = 0, nextEventIdx = 0, schedulerTimer = null;
+  const activeSources = new Set();
+  const songPos = () => actx ? actx.currentTime - songStartTime : -99;
+  const judgePos = () => songPos() + settings.offsetMs / 1000;
+
+  function ensureAudio() {
+    if (actx) return;
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = actx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.connect(actx.destination);
+    master = actx.createGain();
+    master.gain.value = settings.muted ? 0 : 0.9;
+    master.connect(comp);
+    noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  function track(src) { activeSources.add(src); src.onended = () => activeSources.delete(src); return src; }
+  function envGain(t, peak, dur, attack) {
+    const gn = actx.createGain();
+    gn.gain.setValueAtTime(0, t);
+    gn.gain.linearRampToValueAtTime(peak, t + (attack || 0.005));
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    return gn;
+  }
+  const freq = midi => 440 * Math.pow(2, (midi - 69) / 12);
+  function osc(type, midi, t, dur, peak, dest, detune) {
+    const o = track(actx.createOscillator());
+    o.type = type; o.frequency.value = freq(midi);
+    if (detune) o.detune.value = detune;
+    const gn = envGain(t, peak, dur);
+    o.connect(gn); gn.connect(dest || runBus);
+    o.start(t); o.stop(t + dur + 0.05);
+    return o;
+  }
+  function noise(t, dur, peak, filterType, filterFreq, dest) {
+    const src = track(actx.createBufferSource());
+    src.buffer = noiseBuf; src.loop = true;
+    const f = actx.createBiquadFilter(); f.type = filterType; f.frequency.value = filterFreq;
+    const gn = envGain(t, peak, dur);
+    src.connect(f); f.connect(gn); gn.connect(dest || runBus);
+    src.start(t); src.stop(t + dur + 0.05);
+  }
+  function scheduleEvent(ev, t) {
+    const v = ev.vel;
+    switch (ev.type) {
+      case "click": osc("sine", ev.beat === -1 ? 93 : 86, t, 0.09, 0.25 * v); break;
+      case "kick": {
+        const o = track(actx.createOscillator()), gn = envGain(t, 0.85 * v, 0.26);
+        o.frequency.setValueAtTime(150, t);
+        o.frequency.exponentialRampToValueAtTime(44, t + 0.11);
+        o.connect(gn); gn.connect(runBus); o.start(t); o.stop(t + 0.3); break;
+      }
+      case "snare": noise(t, 0.16, 0.34 * v, "bandpass", 1900); osc("triangle", 62, t, 0.09, 0.18 * v); break;
+      case "hat": noise(t, 0.05, 0.13 * v, "highpass", 7500); break;
+      case "hatOpen": noise(t, 0.24, 0.11 * v, "highpass", 7500); break;
+      case "crash": noise(t, 1.4, 0.16 * v, "highpass", 5200); break;
+      case "bass": {
+        const o = track(actx.createOscillator()), f = actx.createBiquadFilter();
+        o.type = "sawtooth"; o.frequency.value = freq(ev.midi);
+        f.type = "lowpass"; f.frequency.setValueAtTime(750, t);
+        f.frequency.exponentialRampToValueAtTime(220, t + ev.dur);
+        const gn = envGain(t, 0.30 * v, ev.dur);
+        o.connect(f); f.connect(gn); gn.connect(runBus);
+        o.start(t); o.stop(t + ev.dur + 0.05);
+        osc("sine", ev.midi - 12, t, ev.dur, 0.16 * v);
+        break;
+      }
+      case "pad": osc("triangle", ev.midi, t, ev.dur, 0.075 * v, runBus, -5);
+                  osc("triangle", ev.midi, t, ev.dur, 0.075 * v, runBus, 5); break;
+      case "arp": osc("square", ev.midi, t, Math.min(ev.dur, 0.22), 0.055 * v, melodyBus); break;
+      case "melody": {
+        const dur = Math.max(ev.dur, 0.18);
+        osc("sawtooth", ev.midi, t, dur, 0.115 * v, melodyBus, -6);
+        osc("sawtooth", ev.midi, t, dur, 0.115 * v, melodyBus, 6);
+        osc("square", ev.midi + 12, t, dur * 0.7, 0.028 * v, melodyBus);
+        break;
+      }
+    }
+  }
+  // Lookahead scheduler: a dumb 25ms timer whose ONLY job is to hand audio
+  // events to the AudioContext clock ~0.14s early. It never drives gameplay.
+  function schedulerTick() {
+    while (nextEventIdx < music.length &&
+           songStartTime + music[nextEventIdx].time < actx.currentTime + 0.14) {
+      scheduleEvent(music[nextEventIdx], Math.max(songStartTime + music[nextEventIdx].time, actx.currentTime));
+      nextEventIdx++;
+    }
+  }
+  function stopAudio() {
+    if (schedulerTimer) { clearInterval(schedulerTimer); schedulerTimer = null; }
+    for (const s of activeSources) { try { s.stop(); } catch (e) {} }
+    activeSources.clear();
+    if (runBus) { try { runBus.disconnect(); } catch (e) {} runBus = null; }
+  }
+  function tapSound(good) {
+    if (!actx || state !== "playing") return;
+    osc("sine", good ? 96 : 84, actx.currentTime, 0.06, good ? 0.10 : 0.04, master);
+  }
+
+  // ---- game flow ----
+  function startGame() {
+    ensureAudio();
+    stopAudio();
+    actx.resume();
+    const s = song();
+    chart = buildChart(s, settings.diff).map(n => ({ ...n, head: "pending", holding: false,
+      atRiskUntil: 0, nextTick: 0 }));
+    music = buildMusic(s);
+    duration = songDuration(s);
+    score = 0; combo = 0; maxCombo = 0; life = 100; failed = false;
+    counts = { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 }; fastCount = 0; lateCount = 0;
+    missIdx = 0; particles = []; judgePop = null; comboSplash = "";
+    laneSources.forEach(set => set.clear()); syncPad();
+    // Per-run buses (disconnecting runBus silences everything on stop).
+    runBus = actx.createGain(); runBus.gain.value = 1; runBus.connect(master);
+    melodyBus = actx.createGain();
+    const lp = actx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3200;
+    melodyBus.connect(lp); lp.connect(runBus);
+    const delay = actx.createDelay(1); delay.delayTime.value = secPerBeat(s) * 0.75;
+    const fb = actx.createGain(); fb.gain.value = 0.32;
+    const wet = actx.createGain(); wet.gain.value = 0.20;
+    melodyBus.connect(delay); delay.connect(fb); fb.connect(delay);
+    delay.connect(wet); wet.connect(runBus);
+    // Two beats of count-in, then the song clock starts.
+    songStartTime = actx.currentTime + Math.max(1.1, secPerBeat(s) * 2);
+    nextEventIdx = 0;
+    schedulerTick();
+    schedulerTimer = setInterval(schedulerTick, 25);
+    state = "playing";
+    document.body.classList.add("playing");
+    $("overlay").classList.remove("show");
+    $("quit").style.display = "";
+    $("start").textContent = "↻ Restart";
+    $("pause").textContent = "⏸ Pause";
+    $("msg").textContent = "🎵 " + s.title + " · " + settings.diff.toUpperCase();
+    updatePills();
+    canvas.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  function pauseGame() {
+    if (state !== "playing") return;
+    state = "paused";
+    actx.suspend(); // freezes currentTime: audio + notes + judgments freeze together
+    $("pause").textContent = "▶ Resume";
+    showOverlay("<h2>⏸ Paused</h2><p class='dim'>" + song().title + "</p>" +
+      "<div class='controls'><button id='ovResume'>▶ Resume</button>" +
+      "<button id='ovRestart' class='alt'>↻ Restart</button>" +
+      "<button id='ovQuit' class='alt'>✕ Song select</button></div>");
+    $("ovResume").onclick = resumeGame;
+    $("ovRestart").onclick = startGame;
+    $("ovQuit").onclick = quitToMenu;
+  }
+  function resumeGame() {
+    if (state !== "paused") return;
+    state = "playing";
+    actx.resume();
+    $("overlay").classList.remove("show");
+    $("pause").textContent = "⏸ Pause";
+  }
+  function quitToMenu() {
+    stopAudio();
+    if (actx && actx.state === "suspended") actx.resume();
+    state = "idle";
+    document.body.classList.remove("playing");
+    $("overlay").classList.remove("show");
+    $("quit").style.display = "none";
+    $("start").textContent = "▶ Start";
+    $("pause").textContent = "⏸ Pause";
+    $("msg").textContent = "Pick a song, then press Start";
+    refreshMenu();
+  }
+  function finishGame() {
+    state = "finished";
+    stopAudio();
+    const acc = accuracyFromCounts(counts), grade = gradeFor(acc);
+    const prev = getBest(settings.song, settings.diff);
+    const isBest = !failed && (!prev || score > prev.score);
+    if (isBest) { try { localStorage.setItem(bestKey(settings.song, settings.diff),
+      JSON.stringify({ score, grade, acc: Math.round(acc * 10) / 10 })); } catch (e) {} }
+    const fc = counts.MISS === 0 && !failed;
+    const ap = fc && counts.GREAT === 0 && counts.GOOD === 0;
+    showOverlay(
+      "<h2>" + (failed ? "💔 FAILED" : ap ? "🌟 ALL PERFECT!" : fc ? "✨ FULL COMBO!" : "🎵 Clear!") + "</h2>" +
+      "<div class='grade'>" + (failed ? "F" : grade) + "</div>" +
+      "<div class='big'>" + score.toLocaleString() + (isBest ? " 🏆 NEW BEST!" : "") + "</div>" +
+      "<div class='dim'>Accuracy " + acc.toFixed(1) + "% · Max combo " + maxCombo +
+      " · FAST " + fastCount + " / LATE " + lateCount + "</div>" +
+      "<table>" +
+      "<tr><td style='color:#fde68a'>PERFECT</td><td>" + counts.PERFECT + "</td></tr>" +
+      "<tr><td style='color:#f472b6'>GREAT</td><td>" + counts.GREAT + "</td></tr>" +
+      "<tr><td style='color:#22d3ee'>GOOD</td><td>" + counts.GOOD + "</td></tr>" +
+      "<tr><td style='color:#94a3b8'>MISS</td><td>" + counts.MISS + "</td></tr></table>" +
+      "<div class='controls'><button id='ovRetry'>↻ Retry</button>" +
+      "<button id='ovMenu' class='alt'>✕ Song select</button></div>");
+    $("ovRetry").onclick = startGame;
+    $("ovMenu").onclick = quitToMenu;
+    $("msg").textContent = failed ? "Life ran out — try again!" : "Nice play! 🎉";
+    document.body.classList.remove("playing");
+    refreshMenu();
+  }
+  function showOverlay(html) {
+    $("overlayCard").innerHTML = html;
+    $("overlay").classList.add("show");
+  }
+
+  // ---- judging ----
+  function applyJudgment(kind, offsetMs, lane) {
+    counts[kind]++;
+    score += JUDGE_SCORE[kind];
+    if (kind === "MISS") { combo = 0; life -= 5; }
+    else {
+      combo++; maxCombo = Math.max(maxCombo, combo);
+      life += kind === "PERFECT" ? 1.6 : kind === "GREAT" ? 0.9 : -0.8;
+      if (offsetMs !== null && Math.abs(offsetMs) > 10)
+        (offsetMs < 0 ? fastCount++ : lateCount++);
+      if (combo > 0 && combo % 50 === 0) comboSplash = combo + " COMBO!";
+    }
+    life = clamp(life, 0, 100);
+    judgePop = { kind, offsetMs, at: performance.now() };
+    if (kind !== "MISS" && lane !== undefined) spawnParticles(lane, kind === "PERFECT" ? 16 : 10);
+    updatePills();
+    if (life <= 0 && state === "playing") { failed = true; finishGame(); }
+  }
+  function completeHold(note, kind, offsetMs) {
+    note.holding = false; note.head = "done";
+    applyJudgment(kind, offsetMs, note.lane);
+  }
+  function pressLane(lane) {
+    laneFlash[lane] = 1;
+    if (state !== "playing") return;
+    const pos = judgePos();
+    // Re-grabbing a hold you briefly let go of (grace window) beats anything else.
+    const rescue = chart.find(n => n.holding && n.lane === lane && n.atRiskUntil > 0);
+    if (rescue) { rescue.atRiskUntil = 0; return; }
+    let bestNote = null, bestAbs = Infinity;
+    for (const n of chart) {
+      if (n.lane !== lane || n.head !== "pending") continue;
+      const d = Math.abs(pos - n.time);
+      if (d < bestAbs) { bestAbs = d; bestNote = n; }
+      if (n.time > pos + WINDOWS.GOOD) break;
+    }
+    const kind = bestNote && judgeFor(bestAbs);
+    if (!kind) { tapSound(false); return; } // empty tap: flash only, no penalty
+    const offsetMs = Math.round((pos - bestNote.time) * 1000);
+    bestNote.head = bestNote.dur > 0 ? "holding" : "done";
+    if (bestNote.dur > 0) {
+      bestNote.holding = true;
+      bestNote.nextTick = bestNote.time + secPerBeat(song()) / 2;
+    }
+    tapSound(true);
+    applyJudgment(kind, offsetMs, lane);
+  }
+  function releaseLane(lane) {
+    if (state !== "playing") return;
+    const pos = judgePos();
+    const note = chart.find(n => n.holding && n.lane === lane && !n.atRiskUntil);
+    if (!note) return;
+    const tail = note.time + note.dur;
+    if (pos >= tail - WINDOWS.GOOD) {
+      const kind = judgeFor(Math.abs(pos - tail)) || "GOOD";
+      completeHold(note, kind, Math.round((pos - tail) * 1000));
+    } else {
+      note.atRiskUntil = pos + WINDOWS.GOOD; // grace to re-grab before it breaks
+    }
+  }
+  function setLane(lane, source, down) {
+    const set = laneSources[lane], was = set.size > 0;
+    if (down) set.add(source); else set.delete(source);
+    const now = set.size > 0;
+    if (now && !was) pressLane(lane);
+    if (!now && was) releaseLane(lane);
+    syncPad();
+  }
+  function syncPad() {
+    document.querySelectorAll(".pad button").forEach(b =>
+      b.classList.toggle("down", laneDown(+b.dataset.lane)));
+  }
+  // Per-frame gameplay updates, all against the audio clock.
+  function updateGameplay() {
+    if (state !== "playing") return;
+    const pos = judgePos(), spb = secPerBeat(song());
+    while (missIdx < chart.length && chart[missIdx].time < pos - WINDOWS.GOOD) {
+      const n = chart[missIdx++];
+      if (n.head === "pending") { n.head = "missed"; applyJudgment("MISS", null, n.lane); }
+    }
+    for (const n of chart) {
+      if (!n.holding) continue;
+      const tail = n.time + n.dur;
+      if (n.atRiskUntil && pos > n.atRiskUntil) {
+        n.holding = false; n.head = "broken";
+        judgePop = { kind: "MISS", offsetMs: null, at: performance.now() };
+        applyJudgment("MISS", null, n.lane);
+        continue;
+      }
+      if (!n.atRiskUntil && laneDown(n.lane)) {
+        while (n.nextTick <= Math.min(pos, tail)) { // hold ticks: score + combo
+          score += 50; combo++; maxCombo = Math.max(maxCombo, combo);
+          spawnParticles(n.lane, 3);
+          n.nextTick += spb / 2;
+        }
+        updatePills();
+      }
+      if (pos >= tail && !n.atRiskUntil) completeHold(n, "PERFECT", 0);
+    }
+    if (songPos() > duration + 1.2) finishGame();
+  }
+
+  // ---- drawing ----
+  const laneGeom = y => { // perspective: lanes narrow toward the top
+    const p = clamp((y - TOP_Y) / (JUDGE_Y - TOP_Y), 0, 1);
+    const totalW = 240 + (400 - 240) * p;
+    return { x0: (W - totalW) / 2, laneW: totalW / 4 };
+  };
+  const laneCenter = (lane, y) => { const { x0, laneW } = laneGeom(y); return x0 + laneW * (lane + 0.5); };
+  const noteY = (time, pos) => TOP_Y + (JUDGE_Y - TOP_Y) * (1 - (time - pos) / approachTime());
+  function rr(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    g.beginPath();
+    g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function spawnParticles(lane, count) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 220;
+      particles.push({ x: laneCenter(lane, JUDGE_Y), y: JUDGE_Y,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 90,
+        life: 0.45 + Math.random() * 0.3, age: 0,
+        color: LANE_COLORS[lane], size: 2 + Math.random() * 3.5 });
+    }
+  }
+  const stars = Array.from({ length: 70 }, (_, i) => ({
+    x: (i * 137.5) % W, y: (i * 89.3) % H, r: 0.6 + (i % 4) * 0.45, ph: i * 1.7 }));
+  let lastFrame = performance.now();
+  function draw(now) {
+    const dt = Math.min((now - lastFrame) / 1000, 0.05); lastFrame = now;
+    updateGameplay();
+    const pos = (state === "playing" || state === "paused" || state === "finished") ? songPos() : -99;
+    const s = song();
+    // background
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#12082b"); bg.addColorStop(0.6, "#0a0d1c"); bg.addColorStop(1, "#160a2e");
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    for (const st of stars) {
+      g.globalAlpha = 0.25 + 0.55 * Math.abs(Math.sin(now / 900 + st.ph));
+      g.fillStyle = "#c4b5fd"; g.beginPath(); g.arc(st.x, st.y, st.r, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+    // lane field
+    const top = laneGeom(TOP_Y), bot = laneGeom(JUDGE_Y + 46);
+    for (let l = 0; l < 4; l++) {
+      const flash = Math.max(laneFlash[l], laneDown(l) ? 0.55 : 0);
+      g.beginPath();
+      g.moveTo(top.x0 + top.laneW * l, TOP_Y); g.lineTo(top.x0 + top.laneW * (l + 1), TOP_Y);
+      g.lineTo(bot.x0 + bot.laneW * (l + 1), JUDGE_Y + 46); g.lineTo(bot.x0 + bot.laneW * l, JUDGE_Y + 46);
+      g.closePath();
+      g.fillStyle = l % 2 ? "rgba(255,255,255,0.028)" : "rgba(255,255,255,0.055)";
+      g.fill();
+      if (flash > 0.02) {
+        const fg = g.createLinearGradient(0, JUDGE_Y, 0, TOP_Y);
+        fg.addColorStop(0, LANE_COLORS[l] + Math.round(flash * 110).toString(16).padStart(2, "0"));
+        fg.addColorStop(1, LANE_COLORS[l] + "00");
+        g.fillStyle = fg; g.fill();
+      }
+      laneFlash[l] = Math.max(0, laneFlash[l] - dt * 5);
+    }
+    g.strokeStyle = "rgba(196,181,253,0.35)"; g.lineWidth = 1.5;
+    for (let l = 0; l <= 4; l++) {
+      g.beginPath();
+      g.moveTo(top.x0 + top.laneW * l, TOP_Y);
+      g.lineTo(bot.x0 + bot.laneW * l, JUDGE_Y + 46); g.stroke();
+    }
+    // moving beat lines
+    if (pos > -approachTime()) {
+      const spb = secPerBeat(s);
+      const firstBeat = Math.max(0, Math.floor(pos / spb));
+      for (let b = firstBeat; b * spb < pos + approachTime(); b++) {
+        const y = noteY(b * spb, pos);
+        if (y < TOP_Y || y > JUDGE_Y + 46) continue;
+        const { x0, laneW } = laneGeom(y);
+        g.strokeStyle = b % 4 === 0 ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.10)";
+        g.lineWidth = b % 4 === 0 ? 2 : 1;
+        g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + laneW * 4, y); g.stroke();
+      }
+    }
+    // notes: hold bodies first, then heads
+    if (chart.length && pos > -approachTime() - 1) {
+      for (const n of chart) {
+        if (n.dur <= 0 || n.head === "done") continue;
+        const yHead = noteY(n.time, pos), yTail = noteY(n.time + n.dur, pos);
+        if (yTail < TOP_Y - 30 || yHead > H + 40) continue;
+        const y1 = clamp(Math.min(yHead, JUDGE_Y), TOP_Y - 30, H);
+        const y2 = clamp(yTail, TOP_Y - 30, H);
+        if (y2 >= y1) continue;
+        const c1 = laneCenter(n.lane, y1), c2 = laneCenter(n.lane, y2);
+        const w1 = laneGeom(y1).laneW * 0.52, w2 = laneGeom(y2).laneW * 0.52;
+        const broken = n.head === "missed" || n.head === "broken";
+        g.beginPath();
+        g.moveTo(c2 - w2 / 2, y2); g.lineTo(c2 + w2 / 2, y2);
+        g.lineTo(c1 + w1 / 2, y1); g.lineTo(c1 - w1 / 2, y1); g.closePath();
+        g.fillStyle = broken ? "rgba(100,116,139,0.30)"
+          : LANE_COLORS[n.lane] + (n.holding && !n.atRiskUntil ? "cc" : "66");
+        g.fill();
+        g.strokeStyle = broken ? "rgba(100,116,139,0.5)" : LANE_COLORS[n.lane];
+        g.lineWidth = 2; g.stroke();
+        // tail cap
+        const tw = laneGeom(y2).laneW - 16;
+        rr(c2 - tw / 2, y2 - 7, tw, 14, 7);
+        g.fillStyle = broken ? "#475569" : LANE_COLORS[n.lane]; g.fill();
+      }
+      for (const n of chart) {
+        if (n.head === "done" || (n.head === "holding")) continue;
+        const y = noteY(n.time, pos);
+        if (y < TOP_Y - 24 || y > H + 30) continue;
+        const { laneW } = laneGeom(clamp(y, TOP_Y, JUDGE_Y));
+        const w = laneW - 14, h = 17 * (laneW / 100) + 5;
+        const cx = laneCenter(n.lane, clamp(y, TOP_Y, JUDGE_Y + 46));
+        const missed = n.head === "missed" || n.head === "broken";
+        g.save();
+        if (!missed) { g.shadowColor = LANE_COLORS[n.lane]; g.shadowBlur = 14; }
+        const grad = g.createLinearGradient(cx - w / 2, y, cx + w / 2, y);
+        grad.addColorStop(0, missed ? "#334155" : LANE_COLORS[n.lane]);
+        grad.addColorStop(0.5, missed ? "#475569" : "#ffffff");
+        grad.addColorStop(1, missed ? "#334155" : LANE_COLORS[n.lane]);
+        rr(cx - w / 2, y - h / 2, w, h, h / 2);
+        g.fillStyle = grad; g.fill();
+        g.restore();
+        if (n.dur > 0 && !missed) { // hold head ring
+          g.strokeStyle = "#fff"; g.lineWidth = 2.5;
+          rr(cx - w / 2, y - h / 2, w, h, h / 2); g.stroke();
+        }
+      }
+    }
+    // judgment line + receptors (pulse on the beat)
+    const spb = secPerBeat(s);
+    const beatPhase = pos >= 0 ? 1 - ((pos / spb) % 1) : 0;
+    g.strokeStyle = "rgba(255,255,255,0.75)"; g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(bot.x0 - 8, JUDGE_Y); g.lineTo(bot.x0 + bot.laneW * 4 + 8, JUDGE_Y); g.stroke();
+    for (let l = 0; l < 4; l++) {
+      const cx = laneCenter(l, JUDGE_Y), w = bot.laneW - 16;
+      const glow = laneDown(l) ? 1 : Math.max(laneFlash[l], beatPhase * 0.35);
+      g.save();
+      g.shadowColor = LANE_COLORS[l]; g.shadowBlur = 6 + glow * 22;
+      rr(cx - w / 2, JUDGE_Y - 11, w, 22, 11);
+      g.fillStyle = laneDown(l) ? LANE_COLORS[l] : "rgba(15,17,30,0.85)";
+      g.fill();
+      g.strokeStyle = LANE_COLORS[l]; g.lineWidth = 2.5; g.stroke();
+      g.restore();
+      g.fillStyle = laneDown(l) ? "#0b0d18" : LANE_COLORS[l];
+      g.font = "900 14px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText("DFJK"[l], cx, JUDGE_Y + 1);
+    }
+    // particles
+    particles = particles.filter(p => (p.age += dt) < p.life);
+    for (const p of particles) {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt;
+      g.globalAlpha = 1 - p.age / p.life;
+      g.fillStyle = p.color;
+      g.beginPath(); g.arc(p.x, p.y, p.size, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+    // HUD inside canvas: progress, life, combo, judgment
+    if (state === "playing" || state === "paused") {
+      g.fillStyle = "rgba(255,255,255,0.14)"; rr(24, 18, W - 48, 7, 4); g.fill();
+      g.fillStyle = s.colors[1];
+      rr(24, 18, (W - 48) * clamp(pos / duration, 0, 1), 7, 4); g.fill();
+      g.fillStyle = "rgba(255,255,255,0.14)"; rr(24, 32, W - 48, 9, 5); g.fill();
+      g.fillStyle = life > 35 ? "#34d399" : life > 15 ? "#facc15" : "#f87171";
+      if (life > 0) { rr(24, 32, (W - 48) * life / 100, 9, 5); g.fill(); }
+      g.fillStyle = "#9aa4b2"; g.font = "700 11px system-ui"; g.textAlign = "left";
+      g.fillText("LIFE", 24, 54);
+      g.textAlign = "right";
+      g.fillText(s.title + " · " + settings.diff.toUpperCase() + " Lv." + s.level[settings.diff], W - 24, 54);
+      if (combo >= 2) {
+        g.textAlign = "center";
+        g.fillStyle = "#fff"; g.font = "900 44px system-ui";
+        g.save(); g.shadowColor = "#f472b6"; g.shadowBlur = 18;
+        g.fillText(combo, W / 2, 118); g.restore();
+        g.fillStyle = "#f9a8d4"; g.font = "800 13px system-ui";
+        g.fillText(comboSplash && combo % 50 < 12 ? comboSplash : "COMBO", W / 2, 146);
+      }
+      if (judgePop) {
+        const age = (now - judgePop.at) / 1000;
+        if (age < 0.55) {
+          const scale = 1 + Math.max(0, 0.35 - age * 1.6);
+          const colors = { PERFECT: "#fde68a", GREAT: "#f472b6", GOOD: "#22d3ee", MISS: "#94a3b8" };
+          g.save();
+          g.globalAlpha = age > 0.38 ? 1 - (age - 0.38) / 0.17 : 1;
+          g.translate(W / 2, 196); g.scale(scale, scale);
+          g.fillStyle = colors[judgePop.kind];
+          g.font = "900 34px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
+          g.shadowColor = colors[judgePop.kind]; g.shadowBlur = 16;
+          g.fillText(judgePop.kind, 0, 0);
+          g.restore();
+          if (judgePop.offsetMs !== null && Math.abs(judgePop.offsetMs) > 10) {
+            g.fillStyle = judgePop.offsetMs < 0 ? "#7dd3fc" : "#fca5a5";
+            g.font = "800 14px system-ui"; g.textAlign = "center";
+            g.fillText((judgePop.offsetMs < 0 ? "FAST " : "LATE ") +
+                       Math.abs(judgePop.offsetMs) + "ms", W / 2, 228);
+          }
+        }
+      }
+      if (pos < 0) { // count-in
+        g.textAlign = "center"; g.fillStyle = "#fff";
+        g.font = "900 84px system-ui";
+        g.save(); g.shadowColor = "#a78bfa"; g.shadowBlur = 30;
+        g.fillText(String(Math.ceil(-pos / spb)), W / 2, 320); g.restore();
+        g.font = "800 18px system-ui"; g.fillStyle = "#c4b5fd";
+        g.fillText("GET READY…", W / 2, 372);
+      } else if (pos < spb * 4 && chart.length && pos < chart[0].time - approachTime()) {
+        g.textAlign = "center"; g.fillStyle = "#c4b5fd";
+        g.font = "800 20px system-ui";
+        g.fillText("♪ " + s.title + " ♪", W / 2, 320);
+      }
+    } else if (state === "idle") {
+      g.textAlign = "center";
+      g.fillStyle = "#fff"; g.font = "900 30px system-ui";
+      g.fillText("🎵 " + s.title, W / 2, 268);
+      g.fillStyle = "#9aa4b2"; g.font = "700 16px system-ui";
+      g.fillText(s.vibe + " · " + s.bpm + " BPM · " + settings.diff.toUpperCase() +
+                 " Lv." + s.level[settings.diff], W / 2, 300);
+      g.fillStyle = "#c4b5fd"; g.font = "800 17px system-ui";
+      g.fillText("Press Start — notes fall to the line,", W / 2, 348);
+      g.fillText("tap D F J K right on the beat!", W / 2, 374);
+    }
+    requestAnimationFrame(draw);
+  }
+
+  // ---- UI wiring ----
+  function updatePills() {
+    $("score").textContent = score.toLocaleString();
+    $("combo").textContent = combo;
+    $("acc").textContent = accuracyFromCounts(counts).toFixed(1) + "%";
+    const b = getBest(settings.song, settings.diff);
+    $("best").textContent = b ? b.score.toLocaleString() + " (" + b.grade + ")" : "—";
+  }
+  function refreshMenu() {
+    document.querySelectorAll(".song").forEach(card => {
+      const id = card.dataset.song, sg = SONGS.find(x => x.id === id);
+      card.classList.toggle("sel", id === settings.song);
+      const b = getBest(id, settings.diff);
+      card.querySelector(".best").textContent = b
+        ? "🏆 " + settings.diff.toUpperCase() + " best " + b.score.toLocaleString() + " · " + b.grade
+        : "No " + settings.diff + " clear yet — Lv." + sg.level[settings.diff];
+    });
+    document.querySelectorAll("#diffs button").forEach(btn =>
+      btn.classList.toggle("sel", btn.dataset.diff === settings.diff));
+    $("speed").value = String(settings.speed);
+    $("offVal").textContent = (settings.offsetMs > 0 ? "+" : "") + settings.offsetMs + " ms";
+    $("sound").textContent = settings.muted ? "🔇 Muted" : "🔊 Sound";
+    updatePills();
+  }
+  const songsEl = $("songs");
+  for (const sg of SONGS) {
+    const mins = Math.floor(songDuration(sg) / 60), secs = Math.round(songDuration(sg) % 60);
+    const card = document.createElement("button");
+    card.className = "song"; card.dataset.song = sg.id;
+    card.innerHTML = "<b>" + sg.title + "</b><span class='meta'>" + sg.vibe + "<br>" +
+      sg.bpm + " BPM · " + mins + ":" + String(secs).padStart(2, "0") +
+      " · Easy " + sg.level.easy + " / Normal " + sg.level.normal + " / Hard " + sg.level.hard +
+      "</span><span class='best'></span>";
+    card.onclick = () => { settings.song = sg.id; saveSettings(); refreshMenu(); card.blur(); };
+    songsEl.appendChild(card);
+  }
+  document.querySelectorAll("#diffs button").forEach(btn => btn.onclick = () => {
+    settings.diff = btn.dataset.diff; saveSettings(); refreshMenu(); btn.blur();
+  });
+  $("speed").onchange = e => { settings.speed = +e.target.value; saveSettings(); e.target.blur(); };
+  $("offMinus").onclick = e => { settings.offsetMs = clamp(settings.offsetMs - 5, -80, 80); saveSettings(); refreshMenu(); e.target.blur(); };
+  $("offPlus").onclick = e => { settings.offsetMs = clamp(settings.offsetMs + 5, -80, 80); saveSettings(); refreshMenu(); e.target.blur(); };
+  $("sound").onclick = e => {
+    settings.muted = !settings.muted; saveSettings();
+    if (master) master.gain.value = settings.muted ? 0 : 0.9;
+    refreshMenu(); e.target.blur();
+  };
+  $("start").onclick = e => { startGame(); e.target.blur(); };
+  $("pause").onclick = e => {
+    if (state === "playing") pauseGame(); else if (state === "paused") resumeGame();
+    e.target.blur();
+  };
+  $("quit").onclick = e => { quitToMenu(); e.target.blur(); };
+
+  addEventListener("keydown", e => {
+    const lane = LANE_KEYS.indexOf(e.code);
+    if (lane >= 0) { e.preventDefault(); if (!e.repeat) setLane(lane, "key", true); return; }
+    if (e.repeat) return;
+    if (e.code === "Space" || e.code === "KeyP" || e.code === "Escape") {
+      e.preventDefault();
+      if (state === "playing") pauseGame();
+      else if (state === "paused") resumeGame();
+      else if (e.code === "Space") startGame();
+    }
+    if (e.code === "KeyR" && (state === "playing" || state === "paused" || state === "finished")) startGame();
+    if (e.code === "Enter" && state !== "playing") startGame();
+  });
+  addEventListener("keyup", e => {
+    const lane = LANE_KEYS.indexOf(e.code);
+    if (lane >= 0) setLane(lane, "key", false);
+  });
+  // Pointer input: canvas lanes + pad buttons, multi-touch via pointerId.
+  function laneFromEvent(e) {
+    const r = canvas.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * W;
+    const { x0, laneW } = laneGeom(JUDGE_Y);
+    return clamp(Math.floor((x - x0) / laneW), 0, 3);
+  }
+  const pointerLane = new Map();
+  canvas.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    const lane = laneFromEvent(e);
+    pointerLane.set(e.pointerId, lane);
+    setLane(lane, "ptr" + e.pointerId, true);
+  });
+  const endPointer = e => {
+    if (!pointerLane.has(e.pointerId)) return;
+    setLane(pointerLane.get(e.pointerId), "ptr" + e.pointerId, false);
+    pointerLane.delete(e.pointerId);
+  };
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
+  document.querySelectorAll(".pad button").forEach(btn => {
+    const lane = +btn.dataset.lane;
+    btn.addEventListener("pointerdown", e => {
+      e.preventDefault(); btn.setPointerCapture(e.pointerId);
+      setLane(lane, "pad" + e.pointerId, true);
+    });
+    const end = e => setLane(lane, "pad" + e.pointerId, false);
+    btn.addEventListener("pointerup", end);
+    btn.addEventListener("pointercancel", end);
+    btn.addEventListener("contextmenu", e => e.preventDefault());
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && state === "playing") pauseGame();
+  });
+  addEventListener("blur", () => { if (state === "playing") pauseGame(); });
+
+  refreshMenu();
+  requestAnimationFrame(draw);
+})();
+</script></body></html>

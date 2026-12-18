@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2048 · Tools Arcade</title>
+<style>
+:root{color-scheme:dark;--gap:clamp(8px,2.6vw,12px)}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#3a2b12,#0f1115);color:#f2f4f8;min-height:100vh;text-align:center}
+main{max-width:640px;margin:0 auto;padding:64px 20px 40px}
+h1{font-size:2.6rem;margin:0 0 6px;letter-spacing:.01em}.sub{color:#9aa4b2;margin:0 0 18px}a{color:#7dd3fc}
+.scores{position:relative;display:flex;justify-content:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.pill{background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:9px 18px;font-weight:800;min-width:118px}
+.pill .label{color:#9aa4b2;font-weight:700}
+.score-pop{position:absolute;left:50%;top:-4px;transform:translateX(-50%);color:#fbbf24;font-weight:900;font-size:1.15rem;pointer-events:none;animation:rise .8s ease-out both;text-shadow:0 2px 10px rgba(0,0,0,.6);z-index:5}
+@keyframes rise{0%{opacity:0;transform:translate(-50%,8px)}18%{opacity:1}100%{opacity:0;transform:translate(-50%,-34px)}}
+
+.board-wrap{position:relative;width:min(92vw,460px);aspect-ratio:1;margin:0 auto;container-type:inline-size}
+.board-wrap.shake{animation:shake .18s ease-in-out}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.board{position:absolute;inset:0;background:linear-gradient(160deg,#20242f,#161a22);border:2px solid #3a2f18;border-radius:18px;box-shadow:0 18px 44px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);touch-action:none;overflow:hidden}
+.cells{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:var(--gap);padding:var(--gap)}
+.cell{background:rgba(255,255,255,.055);border-radius:12px;box-shadow:inset 0 2px 6px rgba(0,0,0,.35)}
+.tiles{position:absolute;inset:0}
+.tile{position:absolute;left:0;top:0;width:calc((100% - var(--gap)*5)/4);aspect-ratio:1;z-index:2;transition:transform 135ms ease-in-out;will-change:transform;user-select:none;-webkit-user-select:none}
+.tile-inner{width:100%;height:100%;display:flex;align-items:center;justify-content:center;border-radius:12px;font-weight:900;line-height:1;letter-spacing:-.02em;
+  font-size:clamp(1.5rem,8vw,2.5rem);font-size:10.5cqw;
+  box-shadow:inset 0 -3px 0 rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.28),0 4px 12px rgba(0,0,0,.28)}
+.tile[data-digits="3"] .tile-inner{font-size:clamp(1.3rem,7vw,2.15rem);font-size:9cqw}
+.tile[data-digits="4"] .tile-inner{font-size:clamp(1.05rem,5.8vw,1.8rem);font-size:7.4cqw}
+.tile[data-digits="5"] .tile-inner{font-size:clamp(.9rem,4.8vw,1.5rem);font-size:6.1cqw}
+.tile[data-digits="6"] .tile-inner{font-size:clamp(.78rem,4vw,1.25rem);font-size:5.1cqw}
+.tile.spawn .tile-inner{animation:spawn .19s ease both}
+.tile.pop .tile-inner{animation:pop .22s ease both}
+@keyframes spawn{0%{transform:scale(.25);opacity:0}65%{transform:scale(1.08);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.19)}100%{transform:scale(1)}}
+
+/* Tile colours: classic ramp, then beyond 2048 */
+.tile-2 .tile-inner{background:#eee4da;color:#776e65}
+.tile-4 .tile-inner{background:#ede0c8;color:#776e65}
+.tile-8 .tile-inner{background:#f2b179;color:#fff7ed}
+.tile-16 .tile-inner{background:#f59563;color:#fff7ed}
+.tile-32 .tile-inner{background:#f67c5f;color:#fff7ed}
+.tile-64 .tile-inner{background:#f65e3b;color:#fff7ed}
+.tile-128 .tile-inner{background:#edcf72;color:#fffbeb;box-shadow:0 0 18px rgba(237,207,114,.45),inset 0 -3px 0 rgba(0,0,0,.16)}
+.tile-256 .tile-inner{background:#edcc61;color:#fffbeb;box-shadow:0 0 20px rgba(237,204,97,.5),inset 0 -3px 0 rgba(0,0,0,.16)}
+.tile-512 .tile-inner{background:#edc850;color:#fffbeb;box-shadow:0 0 22px rgba(237,200,80,.55),inset 0 -3px 0 rgba(0,0,0,.16)}
+.tile-1024 .tile-inner{background:#edc53f;color:#fffbeb;box-shadow:0 0 26px rgba(237,197,63,.65),inset 0 -3px 0 rgba(0,0,0,.16)}
+.tile-2048 .tile-inner{background:linear-gradient(145deg,#f6d365,#edc22e 55%,#d99a06);color:#fffbeb;box-shadow:0 0 34px rgba(237,194,46,.85),inset 0 -3px 0 rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.5)}
+.tile-4096 .tile-inner{background:linear-gradient(145deg,#a855f7,#ec4899);color:#fff;box-shadow:0 0 30px rgba(217,70,239,.65),inset 0 -3px 0 rgba(0,0,0,.2)}
+.tile-8192 .tile-inner{background:linear-gradient(145deg,#06b6d4,#3b82f6 60%,#6366f1);color:#fff;box-shadow:0 0 30px rgba(56,189,248,.7),inset 0 -3px 0 rgba(0,0,0,.2)}
+.tile-super .tile-inner{background:linear-gradient(120deg,#111827,#7c3aed,#db2777,#f59e0b,#10b981,#111827);background-size:240% 240%;color:#fff;box-shadow:0 0 34px rgba(168,85,247,.8),inset 0 0 0 2px rgba(255,255,255,.35);animation:superShift 2.6s ease infinite}
+@keyframes superShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+
+.overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;border-radius:18px;
+  background:rgba(10,12,16,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  opacity:0;visibility:hidden;transition:opacity .25s ease,visibility .25s}
+.overlay.show{opacity:1;visibility:visible}
+.overlay h2{font-size:clamp(2rem,9vw,3rem);margin:0}
+.overlay p{color:#c7cedb;margin:0 0 8px;font-weight:600}
+.overlay .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#msg{font-weight:800;min-height:1.4em;margin:14px 0 0}
+.controls{display:flex;justify-content:center;gap:10px;margin:16px 0 4px;flex-wrap:wrap}
+.controls button,.overlay button{padding:11px 20px;border-radius:999px;border:0;background:#f59e0b;color:#1c1202;font-weight:800;cursor:pointer;font-family:inherit;font-size:1rem}
+.controls button.alt,.overlay button.alt{background:#232936;color:#eee;border:1px solid #2e3648}
+.controls button:disabled{opacity:.42;cursor:not-allowed}
+.controls button:not(:disabled):active,.overlay button:active,.pad button:active{transform:scale(.96)}
+button:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}
+.pad{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin-top:12px}
+.pad button{height:56px;border-radius:14px;border:1px solid #2e3648;background:#1a1e27;color:#fff;font-size:1.3rem;cursor:pointer;font-family:inherit;touch-action:manipulation}
+.pad .empty{visibility:hidden}
+.hint{color:#798394;font-size:.88rem;margin-top:14px}
+@media (prefers-reduced-motion:reduce){
+  .tile{transition-duration:.01ms}
+  .tile.spawn .tile-inner,.tile.pop .tile-inner,.score-pop,.board-wrap.shake{animation-duration:.01ms}
+}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🧩 2048</h1>
+<p class="sub">Slide the tiles, merge matching numbers, reach <b>2048</b>.</p>
+<div class="scores" id="scores">
+  <span class="pill"><span class="label">Score</span> <span id="score">0</span></span>
+  <span class="pill">🏆 <span class="label">Best</span> <span id="best">0</span></span>
+  <span class="pill"><span class="label">Moves</span> <span id="moves">0</span></span>
+</div>
+
+<div class="board-wrap" id="boardWrap">
+  <div class="board" id="board" role="application" aria-label="2048 board. Use arrow keys, WASD, or swipe to slide tiles.">
+    <div class="cells" aria-hidden="true">
+      <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+      <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+      <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+      <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+
+  <div class="overlay" id="winOverlay" role="dialog" aria-labelledby="winTitle">
+    <h2 id="winTitle">🎉 2048!</h2>
+    <p id="winText">You made the 2048 tile.</p>
+    <div class="row">
+      <button id="keepGoing">Keep going</button>
+      <button id="winNew" class="alt">New game</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="overOverlay" role="dialog" aria-labelledby="overTitle">
+    <h2 id="overTitle">Game over</h2>
+    <p id="overText">No moves left.</p>
+    <div class="row">
+      <button id="overNew">↻ Try again</button>
+      <button id="overUndo" class="alt">↩ Undo last move</button>
+    </div>
+  </div>
+</div>
+
+<p id="msg" aria-live="polite">Arrow keys, WASD, swipe, or the pad below.</p>
+<div class="controls">
+  <button id="newGame">↻ New Game</button>
+  <button id="undo" class="alt" disabled>↩ Undo</button>
+</div>
+<div class="pad" aria-label="Direction pad">
+  <span class="empty"></span><button data-dir="up" aria-label="Slide up">↑</button><span class="empty"></span>
+  <button data-dir="left" aria-label="Slide left">←</button><button data-dir="down" aria-label="Slide down">↓</button><button data-dir="right" aria-label="Slide right">→</button>
+</div>
+<p class="hint">U or Ctrl+Z undoes. Equal tiles merge once per move — plan the chain!</p>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+/* ================= Pure game logic (no DOM; unit-testable in Node) ================= */
+const SIZE = 4;
+const DIRS = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
+
+function emptyGrid() {
+  return Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+}
+function copyGrid(grid) { return grid.map(row => row.slice()); }
+
+/* Positions of each line, leading edge (the side tiles slide toward) first. */
+function linePositions(dir) {
+  const lines = [];
+  for (let i = 0; i < SIZE; i++) {
+    const line = [];
+    for (let j = 0; j < SIZE; j++) {
+      if (dir === "left")  line.push([i, j]);
+      if (dir === "right") line.push([i, SIZE - 1 - j]);
+      if (dir === "up")    line.push([j, i]);
+      if (dir === "down")  line.push([SIZE - 1 - j, i]);
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+/* Slide+merge one move. Each tile merges at most once per move, because a
+   freshly merged tile is written to the result and never reconsidered:
+   [2,2,4] -> [4,4] (not [8]), [2,2,2,2] -> [4,4].
+   Returns the grid BEFORE the random spawn, plus an animation plan:
+   moves:  [{from:[r,c], to:[r,c], value, mergedInto}]
+   merges: [{at:[r,c], value, sources:[[r,c],[r,c]]}]  (value = new tile) */
+function computeMove(grid, dir) {
+  const result = emptyGrid();
+  const moves = [], merges = [];
+  let gained = 0, moved = false;
+  for (const line of linePositions(dir)) {
+    const tiles = [];
+    for (const [r, c] of line) if (grid[r][c]) tiles.push({ r, c, value: grid[r][c] });
+    let dest = 0;
+    for (let i = 0; i < tiles.length; i++) {
+      const [dr, dc] = line[dest];
+      const a = tiles[i], b = tiles[i + 1];
+      if (b && b.value === a.value) {
+        const value = a.value * 2;
+        result[dr][dc] = value;
+        gained += value;
+        moves.push({ from: [a.r, a.c], to: [dr, dc], value: a.value, mergedInto: true });
+        moves.push({ from: [b.r, b.c], to: [dr, dc], value: b.value, mergedInto: true });
+        merges.push({ at: [dr, dc], value, sources: [[a.r, a.c], [b.r, b.c]] });
+        i++; // b is consumed; the merged tile cannot merge again this move
+      } else {
+        result[dr][dc] = a.value;
+        moves.push({ from: [a.r, a.c], to: [dr, dc], value: a.value, mergedInto: false });
+      }
+      dest++;
+    }
+  }
+  for (const m of moves) if (m.from[0] !== m.to[0] || m.from[1] !== m.to[1]) moved = true;
+  return { grid: result, gained, moved, moves, merges };
+}
+
+function emptyCells(grid) {
+  const cells = [];
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++)
+    if (!grid[r][c]) cells.push([r, c]);
+  return cells;
+}
+function spawnValue(rand) { return (rand || Math.random)() < 0.9 ? 2 : 4; }
+
+/* Full turn: slide/merge, then spawn one random tile — but only if the
+   board actually changed. A no-change move spawns nothing. */
+function tryMove(grid, dir, rand) {
+  rand = rand || Math.random;
+  const plan = computeMove(grid, dir);
+  if (!plan.moved) {
+    return { moved: false, gained: 0, moves: [], merges: [], spawned: null,
+             grid: copyGrid(grid), gridBeforeSpawn: copyGrid(grid) };
+  }
+  const next = copyGrid(plan.grid);
+  const empties = emptyCells(next);
+  let spawned = null;
+  if (empties.length) {
+    const [r, c] = empties[Math.floor(rand() * empties.length)];
+    const value = spawnValue(rand);
+    next[r][c] = value;
+    spawned = { r, c, value };
+  }
+  return { moved: true, gained: plan.gained, moves: plan.moves, merges: plan.merges,
+           spawned, grid: next, gridBeforeSpawn: plan.grid };
+}
+
+function canMove(grid) {
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+    if (!grid[r][c]) return true;
+    if (c + 1 < SIZE && grid[r][c] === grid[r][c + 1]) return true;
+    if (r + 1 < SIZE && grid[r][c] === grid[r + 1][c]) return true;
+  }
+  return false;
+}
+function isGameOver(grid) { return !canMove(grid); }
+function maxTile(grid) {
+  let m = 0;
+  for (const row of grid) for (const v of row) if (v > m) m = v;
+  return m;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { SIZE, DIRS, emptyGrid, copyGrid, computeMove, tryMove,
+                     emptyCells, spawnValue, canMove, isGameOver, maxTile };
+}
+
+/* ================= Browser UI ================= */
+if (typeof document !== "undefined") {
+  const $ = id => document.getElementById(id);
+  const boardWrap = $("boardWrap"), boardEl = $("board"), tilesEl = $("tiles");
+  const scoreEl = $("score"), bestEl = $("best"), movesEl = $("moves"), msgEl = $("msg");
+  const undoBtn = $("undo"), winOverlay = $("winOverlay"), overOverlay = $("overOverlay");
+  const reduced = typeof matchMedia !== "undefined" &&
+                  matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const MOVE_MS = reduced ? 0 : 140;
+
+  let grid = emptyGrid();
+  let tiles = [];            // {id, value, r, c, el}
+  let nextId = 1;
+  let score = 0, moveCount = 0;
+  let best = +localStorage.getItem("tools-2048-best") || 0;
+  let history = [];          // undo stack of snapshots
+  let animating = false, queuedDir = null, gameGen = 0;
+  let wonShown = false, keepGoing = false, gameOver = false;
+
+  function tileClass(value) { return value > 8192 ? "tile-super" : "tile-" + value; }
+  function positionOf(r, c) {
+    return "translate(calc(" + c + " * (100% + var(--gap)) + var(--gap))," +
+           "calc(" + r + " * (100% + var(--gap)) + var(--gap)))";
+  }
+  function createTile(r, c, value, animClass) {
+    const el = document.createElement("div");
+    el.className = "tile " + tileClass(value) + (animClass ? " " + animClass : "");
+    el.dataset.digits = String(value).length;
+    const inner = document.createElement("div");
+    inner.className = "tile-inner";
+    inner.textContent = value;
+    el.appendChild(inner);
+    el.style.transform = positionOf(r, c);
+    tilesEl.appendChild(el);
+    const tile = { id: nextId++, value, r, c, el };
+    tiles.push(tile);
+    return tile;
+  }
+  function removeTile(tile) {
+    tile.el.remove();
+    tiles = tiles.filter(t => t !== tile);
+  }
+  function rebuildTiles(animClass) {
+    tilesEl.innerHTML = "";
+    tiles = [];
+    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++)
+      if (grid[r][c]) createTile(r, c, grid[r][c], animClass);
+  }
+  function updatePills() {
+    if (score > best) {
+      best = score;
+      localStorage.setItem("tools-2048-best", String(best));
+    }
+    scoreEl.textContent = score;
+    bestEl.textContent = best;
+    movesEl.textContent = moveCount;
+    undoBtn.disabled = !history.length || animating;
+  }
+  function scorePopup(gained) {
+    const pop = document.createElement("span");
+    pop.className = "score-pop";
+    pop.textContent = "+" + gained;
+    $("scores").appendChild(pop);
+    setTimeout(() => pop.remove(), 850);
+  }
+  function snapshot() {
+    return { grid: copyGrid(grid), score, moveCount, wonShown, keepGoing, gameOver };
+  }
+  function hideOverlays() {
+    winOverlay.classList.remove("show");
+    overOverlay.classList.remove("show");
+  }
+
+  function spawnRandom() {
+    const empties = emptyCells(grid);
+    if (!empties.length) return null;
+    const [r, c] = empties[Math.floor(Math.random() * empties.length)];
+    const value = spawnValue(Math.random);
+    grid[r][c] = value;
+    return createTile(r, c, value, "spawn");
+  }
+
+  function newGame() {
+    gameGen++; // invalidate any in-flight slide animation
+    grid = emptyGrid();
+    score = 0; moveCount = 0;
+    history = []; queuedDir = null; animating = false;
+    wonShown = false; keepGoing = false; gameOver = false;
+    hideOverlays();
+    tilesEl.innerHTML = ""; tiles = [];
+    spawnRandom(); spawnRandom();
+    msgEl.textContent = "Arrow keys, WASD, swipe, or the pad below.";
+    updatePills();
+  }
+
+  function undo() {
+    if (animating || !history.length) return;
+    const s = history.pop();
+    grid = copyGrid(s.grid);
+    score = s.score; moveCount = s.moveCount;
+    wonShown = s.wonShown; keepGoing = s.keepGoing; gameOver = s.gameOver;
+    queuedDir = null;
+    hideOverlays();
+    rebuildTiles("spawn");
+    msgEl.textContent = "↩ Undone. Your move!";
+    updatePills();
+  }
+
+  function showWin() {
+    $("winText").textContent = "You made the 2048 tile in " + moveCount +
+      " moves — score " + score + ". Keep going for 4096?";
+    winOverlay.classList.add("show");
+    $("keepGoing").focus({ preventScroll: true });
+  }
+  function showGameOver() {
+    gameOver = true;
+    $("overText").textContent = "No moves left. Score " + score +
+      " · best tile " + maxTile(grid) + (score >= best && score > 0 ? " · new best! 🏆" : "");
+    overOverlay.classList.add("show");
+    $("overNew").focus({ preventScroll: true });
+  }
+
+  function doMove(dir) {
+    if (gameOver || winOverlay.classList.contains("show")) return;
+    if (animating) { queuedDir = dir; return; }  // buffer one fast input
+    const result = tryMove(grid, dir, Math.random);
+    if (!result.moved) {
+      boardWrap.classList.remove("shake");
+      void boardWrap.offsetWidth; // restart the shake animation
+      boardWrap.classList.add("shake");
+      return;
+    }
+    history.push(snapshot());
+    if (history.length > 50) history.shift();
+
+    // Slide every tile to its destination (CSS transition does the motion).
+    const byPos = {};
+    for (const t of tiles) byPos[t.r + "," + t.c] = t;
+    const mergingTiles = [];
+    for (const m of result.moves) {
+      const tile = byPos[m.from[0] + "," + m.from[1]];
+      if (!tile) continue;
+      tile.r = m.to[0]; tile.c = m.to[1];
+      tile.el.style.transform = positionOf(tile.r, tile.c);
+      if (m.mergedInto) { tile.el.style.zIndex = 3; mergingTiles.push(tile); }
+    }
+    grid = result.grid;
+    score += result.gained;
+    moveCount++;
+    if (result.gained) scorePopup(result.gained);
+    animating = true;
+    updatePills();
+    const gen = gameGen;
+
+    setTimeout(() => {
+      if (gen !== gameGen) return; // a new game started mid-slide
+      // Merge sources disappear; the doubled tile pops in their place.
+      for (const t of mergingTiles) removeTile(t);
+      for (const merge of result.merges)
+        createTile(merge.at[0], merge.at[1], merge.value, "pop");
+      if (result.spawned)
+        createTile(result.spawned.r, result.spawned.c, result.spawned.value, "spawn");
+      animating = false;
+      updatePills();
+
+      const made2048 = result.merges.some(m => m.value === 2048);
+      if (made2048 && !wonShown && !keepGoing) {
+        wonShown = true;
+        queuedDir = null;
+        msgEl.textContent = "🎉 2048!";
+        showWin();
+        return;
+      }
+      if (isGameOver(grid)) {
+        queuedDir = null;
+        msgEl.textContent = "💀 Game over — score " + score;
+        showGameOver();
+        return;
+      }
+      if (queuedDir) { const d = queuedDir; queuedDir = null; doMove(d); }
+    }, MOVE_MS);
+  }
+
+  $("newGame").onclick = newGame;
+  $("winNew").onclick = newGame;
+  $("overNew").onclick = newGame;
+  undoBtn.onclick = undo;
+  $("overUndo").onclick = undo;
+  $("keepGoing").onclick = () => {
+    keepGoing = true;
+    hideOverlays();
+    msgEl.textContent = "🚀 Going beyond 2048 — good luck!";
+    if (isGameOver(grid)) showGameOver();
+  };
+  document.querySelectorAll(".pad button").forEach(b => {
+    b.addEventListener("click", () => doMove(b.dataset.dir));
+  });
+
+  addEventListener("keydown", e => {
+    const k = e.key.toLowerCase();
+    const map = { arrowup: "up", w: "up", arrowdown: "down", s: "down",
+                  arrowleft: "left", a: "left", arrowright: "right", d: "right" };
+    if (map[k]) { e.preventDefault(); doMove(map[k]); return; }
+    if (k === " ") {
+      e.preventDefault();
+      if (winOverlay.classList.contains("show")) $("keepGoing").click();
+      else if (overOverlay.classList.contains("show")) newGame();
+      return;
+    }
+    if (k === "u" || ((e.ctrlKey || e.metaKey) && k === "z")) {
+      e.preventDefault(); undo();
+    }
+  });
+
+  // Swipe (touch + mouse drag) on the board; touch-action:none stops scrolling.
+  let startX = null, startY = null;
+  boardEl.addEventListener("pointerdown", e => { startX = e.clientX; startY = e.clientY; });
+  boardEl.addEventListener("pointerup", e => {
+    if (startX === null) return;
+    const dx = e.clientX - startX, dy = e.clientY - startY;
+    startX = startY = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    doMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left")
+                                       : (dy > 0 ? "down" : "up"));
+  });
+  boardEl.addEventListener("pointercancel", () => { startX = startY = null; });
+
+  window.Game2048Logic = { computeMove, tryMove, canMove, isGameOver };
+  newGame();
+}
+</script></body></html>

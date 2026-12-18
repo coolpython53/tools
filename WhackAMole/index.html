@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whack-a-Mole · Tools Arcade</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#3a2a12,#0f1115);color:#f2f4f8;min-height:100vh;text-align:center;user-select:none;-webkit-user-select:none}
+main{max-width:640px;margin:0 auto;padding:48px 20px 40px}
+h1{font-size:2.6rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 18px}a{color:#7dd3fc}
+.scores{display:flex;justify-content:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.pill{background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:9px 16px;font-weight:800;min-width:104px}
+.pill.hot{border-color:#f59e0b;color:#fcd34d}
+.pill.urgent{border-color:#ef4444;color:#fca5a5;animation:pulse .5s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
+#timerWrap{max-width:560px;height:14px;margin:0 auto 14px;background:#1a1e27;border:1px solid #2e3648;border-radius:999px;overflow:hidden}
+#timerBar{height:100%;width:100%;background:linear-gradient(90deg,#22c55e,#4ade80);border-radius:999px;transition:width .1s linear}
+#timerBar.warn{background:linear-gradient(90deg,#f59e0b,#fbbf24)}
+#timerBar.danger{background:linear-gradient(90deg,#ef4444,#f87171);animation:pulse .4s infinite alternate}
+#boardWrap{position:relative;max-width:560px;margin:0 auto}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:16px;border-radius:20px;touch-action:manipulation;cursor:none;
+  background:radial-gradient(120% 100% at 50% 0%,#2f7d3a,#1d5626 70%,#17451e);border:2px solid #2e7d46;box-shadow:inset 0 2px 18px rgba(0,0,0,.45)}
+#board.shake{animation:shake .35s}
+@keyframes shake{0%,100%{transform:translate(0)}20%{transform:translate(-8px,3px)}40%{transform:translate(7px,-3px)}60%{transform:translate(-5px,-2px)}80%{transform:translate(4px,2px)}}
+#flash{position:absolute;inset:0;border-radius:20px;background:radial-gradient(circle,transparent 30%,rgba(239,68,68,.55));opacity:0;pointer-events:none;transition:opacity .45s}
+.hole{position:relative;aspect-ratio:1/.94;border-radius:16px;overflow:hidden;
+  background:radial-gradient(90% 70% at 50% 88%,rgba(0,0,0,.35),transparent 60%),linear-gradient(#3c9a4a,#2c7a38)}
+.hole .tuft{position:absolute;font-size:.8rem;opacity:.75;pointer-events:none}
+.key{position:absolute;top:5px;left:7px;z-index:5;font-size:.68rem;font-weight:800;color:rgba(255,255,255,.55);
+  background:rgba(0,0,0,.28);border-radius:5px;padding:1px 5px;pointer-events:none}
+.dirt{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);width:92%;height:36%;z-index:3;pointer-events:none;
+  background:radial-gradient(60% 90% at 50% 18%,#8a5a33,#6b4226 55%,#4e2e18);border-radius:50% 50% 46% 46%/78% 78% 30% 30%;
+  box-shadow:inset 0 -8px 12px rgba(0,0,0,.45),0 3px 5px rgba(0,0,0,.35)}
+.dirt::before{content:"";position:absolute;left:50%;top:8%;transform:translateX(-50%);width:58%;height:44%;
+  background:radial-gradient(50% 60% at 50% 50%,#1c0f06,#33200f 75%,transparent);border-radius:50%}
+.dirt::after{content:"🪨";position:absolute;right:4%;bottom:8%;font-size:.75rem;filter:grayscale(.3)}
+.mole{position:absolute;left:50%;bottom:15%;width:58%;aspect-ratio:.92;z-index:2;pointer-events:none;
+  transform:translate(-50%,112%);transition:transform .17s cubic-bezier(.34,1.45,.64,1)}
+.mole.up{transform:translate(-50%,0)}
+.mole .body{position:absolute;inset:0;border-radius:50% 50% 44% 44%/56% 56% 40% 40%;
+  background:radial-gradient(70% 60% at 50% 30%,#b07a4a,#8a5a33 60%,#6e4525);box-shadow:inset 0 -10px 14px rgba(0,0,0,.3)}
+.mole .belly{position:absolute;left:50%;bottom:2%;transform:translateX(-50%);width:56%;height:44%;border-radius:50%;
+  background:radial-gradient(60% 60% at 50% 40%,#e8c39a,#d9ab7c)}
+.mole .eye{position:absolute;top:30%;width:11%;aspect-ratio:1;border-radius:50%;background:#1c1208;z-index:2}
+.mole .eye.l{left:27%}.mole .eye.r{right:27%}
+.mole .eye::after{content:"";position:absolute;top:14%;left:16%;width:38%;height:38%;border-radius:50%;background:#fff}
+.mole.dizzy .eye{background:none;font-size:1.05rem;font-weight:900;color:#1c1208;line-height:1;text-align:center}
+.mole.dizzy .eye::after{display:none}
+.mole .nose{position:absolute;left:50%;top:43%;transform:translateX(-50%);width:24%;height:15%;border-radius:50%;z-index:2;
+  background:radial-gradient(60% 60% at 50% 35%,#f9a8c9,#ec6fa5)}
+.mole .teeth{position:absolute;left:50%;top:57%;transform:translateX(-50%);width:22%;height:15%;z-index:2;
+  background:linear-gradient(#fff,#e5e7eb);border-radius:0 0 5px 5px;box-shadow:inset -2px 0 0 rgba(0,0,0,.18)}
+.mole .cheek{position:absolute;top:47%;width:17%;aspect-ratio:1.4;border-radius:50%;background:rgba(244,114,182,.5);z-index:1}
+.mole .cheek.l{left:12%}.mole .cheek.r{right:12%}
+.mole.golden .body{background:radial-gradient(70% 60% at 50% 30%,#fde68a,#f59e0b 60%,#b45309)}
+.mole.golden .belly{background:radial-gradient(60% 60% at 50% 40%,#fff7d6,#fcd34d)}
+.mole.golden .spark{position:absolute;z-index:3;animation:twinkle .55s infinite alternate;pointer-events:none}
+@keyframes twinkle{from{opacity:.25;transform:scale(.7) rotate(-14deg)}to{opacity:1;transform:scale(1.15) rotate(14deg)}}
+.mole .bombIcon{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:clamp(2.6rem,11vw,4.4rem);z-index:2}
+.mole.bomb .body,.mole.bomb .belly,.mole.bomb .eye,.mole.bomb .nose,.mole.bomb .teeth,.mole.bomb .cheek{display:none}
+.mole.bomb .bombIcon{display:flex;animation:bob .3s infinite alternate}
+@keyframes bob{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-4px) rotate(4deg)}}
+.popup{position:absolute;z-index:6;transform:translate(-50%,-50%);font-weight:900;font-size:1.35rem;color:#fff;
+  text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none;animation:floatUp .85s ease-out forwards;white-space:nowrap}
+.popup.gold{color:#fcd34d;font-size:1.6rem}.popup.bad{color:#f87171}.popup.miss{color:#d1d5db;font-size:1rem}
+@keyframes floatUp{0%{opacity:0;margin-top:8px}18%{opacity:1}100%{opacity:0;margin-top:-52px}}
+.star{position:absolute;z-index:6;pointer-events:none;font-size:1.05rem;transform:translate(-50%,-50%)}
+#hammer{position:fixed;left:0;top:0;z-index:50;font-size:2.5rem;pointer-events:none;opacity:0;
+  transform:translate(-30%,-78%) rotate(-18deg);transform-origin:35% 85%;filter:drop-shadow(0 4px 5px rgba(0,0,0,.45))}
+#overlay{position:absolute;inset:0;z-index:10;display:none;align-items:center;justify-content:center;border-radius:20px;
+  background:rgba(8,10,14,.78);backdrop-filter:blur(3px);padding:18px}
+#overlay.show{display:flex}
+.card{background:#1a1e27;border:1px solid #2e3648;border-radius:18px;padding:24px 28px;max-width:400px;width:100%}
+.card h2{margin:0 0 4px;font-size:1.9rem}.card .big{font-size:2.6rem;font-weight:900;margin:6px 0}
+.card table{margin:12px auto;border-collapse:collapse;font-weight:700}
+.card td{padding:4px 14px;text-align:left}.card td:last-child{text-align:right;color:#fcd34d}
+#msg{font-weight:800;min-height:1.4em;margin:14px 0 4px}
+.controls{display:flex;justify-content:center;gap:10px;margin:12px 0;flex-wrap:wrap}
+.controls button{padding:11px 20px;border-radius:999px;border:0;background:#f59e0b;color:#241300;font-weight:800;cursor:pointer;font-size:1rem}
+.controls button.alt{background:#232936;color:#eee;border:1px solid #2e3648}
+.diff{display:inline-flex;background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:4px;gap:4px}
+.diff button{padding:8px 16px;border-radius:999px;border:0;background:transparent;color:#9aa4b2;font-weight:800;cursor:pointer}
+.diff button.sel{background:#f59e0b;color:#241300}
+.legend{color:#9aa4b2;font-size:.9rem;margin-top:8px;line-height:1.7}
+@media (max-width:520px){main{padding-top:32px}h1{font-size:2.1rem}.pill{min-width:86px;padding:8px 12px}#board{gap:8px;padding:10px}}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🔨 Whack-a-Mole</h1>
+<p class="sub">Bonk the moles, grab the golden one, <b>don't</b> hit the bomb. 60 seconds!</p>
+<div class="scores">
+  <span class="pill">Score: <span id="score">0</span></span>
+  <span class="pill" id="comboPill">🔥 Combo: <span id="combo">0</span> · <span id="mult">×1</span></span>
+  <span class="pill" id="timePill">⏱ <span id="time">60</span>s</span>
+  <span class="pill">🏆 Best: <span id="best">0</span></span>
+</div>
+<div id="timerWrap"><div id="timerBar"></div></div>
+<div id="boardWrap">
+  <div id="board" aria-label="Whack-a-mole board"></div>
+  <div id="flash"></div>
+  <div id="overlay"><div class="card">
+    <h2 id="ovTitle">⏰ Time's up!</h2>
+    <div class="big" id="ovScore">0</div>
+    <div id="ovBest" style="font-weight:800;color:#fcd34d;min-height:1.3em"></div>
+    <table>
+      <tr><td>🎯 Accuracy</td><td id="ovAcc">–</td></tr>
+      <tr><td>🔥 Max combo</td><td id="ovCombo">0</td></tr>
+      <tr><td>🐹 Moles bonked</td><td id="ovHits">0</td></tr>
+      <tr><td>💣 Bombs hit</td><td id="ovBombs">0</td></tr>
+    </table>
+    <div class="controls"><button id="again">▶ Play again</button></div>
+  </div></div>
+</div>
+<p id="msg" aria-live="polite">Pick a difficulty, then press Start!</p>
+<div class="controls">
+  <span class="diff" id="diff">
+    <button data-d="easy">😌 Easy</button><button data-d="normal" class="sel">🙂 Normal</button><button data-d="hard">😈 Hard</button>
+  </span>
+</div>
+<div class="controls">
+  <button id="start">▶ Start</button>
+  <button id="pause" class="alt">⏸ Pause</button>
+  <button id="sound" class="alt">🔊 Sound</button>
+</div>
+<p class="legend">🐹 Mole <b>+10</b> · ✨ Golden mole <b>+50</b> (fast!) · 💣 Bomb <b>−30 &amp; −3s</b> (just let it leave)<br>
+Chain hits to raise your multiplier up to ×5 — a missed whack or a bomb resets it.<br>
+⌨️ Keys <b>1–9</b> or <b>QWE / ASD / ZXC</b> whack a hole · Space = start/pause</p>
+</main>
+<div id="hammer">🔨</div>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const DIFFS={
+  easy:  {label:"Easy",   spawn:980, up:1200, maxActive:2, extra:.12, bomb:.08, golden:.07},
+  normal:{label:"Normal", spawn:760, up:920,  maxActive:3, extra:.30, bomb:.12, golden:.07},
+  hard:  {label:"Hard",   spawn:560, up:690,  maxActive:4, extra:.45, bomb:.16, golden:.08}
+};
+const GAME_MS=60000, HOLES=9;
+const KEYMAP={"1":0,"2":1,"3":2,"4":3,"5":4,"6":5,"7":6,"8":7,"9":8,
+              q:0,w:1,e:2,a:3,s:4,d:5,z:6,x:7,c:8};
+const KEYLABEL=["1","2","3","4","5","6","7","8","9"];
+
+/* ---- pure scoring logic (unit-tested) ---- */
+function multiplierFor(combo){ return Math.min(5, 1+Math.floor(Math.max(0,combo-1)/5)); }
+function pointsFor(type,combo){
+  if(type==="golden") return 50*multiplierFor(combo);
+  if(type==="bomb") return -30;
+  return 10*multiplierFor(combo);
+}
+function accuracyOf(hits,whacks){ return whacks? Math.round(100*hits/whacks) : 0; }
+
+/* ---- state ---- */
+const state={
+  diff:"normal", playing:false, paused:false, over:false,
+  score:0, combo:0, maxCombo:0, hits:0, whacks:0, bombs:0,
+  elapsed:0, timeLeft:GAME_MS, nextSpawnAt:0, sound:true,
+  moles:Array.from({length:HOLES},()=>({type:null,phase:"down",until:0}))
+};
+let best=+localStorage.getItem("tools-whack-best-"+state.diff)||0;
+
+/* ---- build board ---- */
+const board=$("board"), holeEls=[], moleEls=[];
+for(let i=0;i<HOLES;i++){
+  const h=document.createElement("div"); h.className="hole"; h.dataset.i=i;
+  h.setAttribute("role","button"); h.setAttribute("aria-label","Hole "+(i+1));
+  h.innerHTML='<span class="tuft" style="left:6%;top:8%">🌱</span>'+
+    '<span class="tuft" style="right:7%;top:16%">🌿</span>'+
+    '<span class="key">'+KEYLABEL[i]+'</span>'+
+    '<div class="mole"><div class="body"></div><div class="belly"></div>'+
+    '<span class="cheek l"></span><span class="cheek r"></span>'+
+    '<span class="eye l"></span><span class="eye r"></span>'+
+    '<span class="nose"></span><span class="teeth"></span>'+
+    '<span class="bombIcon">💣</span></div><div class="dirt"></div>';
+  board.appendChild(h); holeEls.push(h); moleEls.push(h.querySelector(".mole"));
+}
+
+/* ---- sound (tiny synth, no assets) ---- */
+let AC=null;
+function beep(freq,dur,type,vol,slideTo){
+  if(!state.sound) return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==="suspended") AC.resume();
+    const o=AC.createOscillator(), g=AC.createGain(), t=AC.currentTime;
+    o.type=type||"sine"; o.frequency.setValueAtTime(freq,t);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+    g.gain.setValueAtTime(vol||.12,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g).connect(AC.destination); o.start(t); o.stop(t+dur);
+  }catch(e){}
+}
+const sfx={
+  pop:()=>beep(520,.09,"sine",.05,900),
+  bonk:()=>{beep(190,.13,"square",.1,70);beep(880,.07,"triangle",.06,1400);},
+  gold:()=>{[880,1174,1568].forEach((f,i)=>setTimeout(()=>beep(f,.14,"triangle",.09),i*65));},
+  boom:()=>beep(140,.45,"sawtooth",.16,38),
+  miss:()=>beep(160,.1,"sine",.05,90),
+  tick:()=>beep(1050,.06,"square",.05),
+  end:()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.2,"triangle",.1),i*110));}
+};
+
+/* ---- UI helpers ---- */
+function msg(t){ $("msg").textContent=t; }
+function updateHUD(){
+  $("score").textContent=state.score;
+  $("combo").textContent=state.combo;
+  $("mult").textContent="×"+multiplierFor(state.combo);
+  $("comboPill").classList.toggle("hot",multiplierFor(state.combo)>=2);
+  $("best").textContent=best;
+  const secs=Math.max(0,Math.ceil(state.timeLeft/1000));
+  $("time").textContent=secs;
+  const bar=$("timerBar"), frac=Math.max(0,state.timeLeft/GAME_MS);
+  bar.style.width=(frac*100)+"%";
+  bar.className=secs<=10?"danger":secs<=20?"warn":"";
+  $("timePill").classList.toggle("urgent",state.playing&&secs<=10);
+}
+function popup(i,text,cls){
+  const p=document.createElement("div");
+  p.className="popup"+(cls?" "+cls:""); p.textContent=text;
+  p.style.left="50%"; p.style.top="26%";
+  holeEls[i].appendChild(p); setTimeout(()=>p.remove(),880);
+}
+function stars(i,golden){
+  for(let k=0;k<6;k++){
+    const s=document.createElement("span");
+    s.className="star"; s.textContent=golden?"✨":"⭐";
+    s.style.left="50%"; s.style.top="34%";
+    holeEls[i].appendChild(s);
+    const ang=(k/6)*Math.PI*2+Math.random()*.5, dist=34+Math.random()*30;
+    if(s.animate) s.animate([
+      {transform:"translate(-50%,-50%) scale(.6)",opacity:1},
+      {transform:"translate(calc(-50% + "+(Math.cos(ang)*dist)+"px),calc(-50% + "+(Math.sin(ang)*dist-16)+"px)) scale(1.15) rotate(120deg)",opacity:0}
+    ],{duration:520,easing:"ease-out"}).onfinish=()=>s.remove();
+    else setTimeout(()=>s.remove(),520);
+  }
+}
+
+/* ---- hammer ---- */
+const hammer=$("hammer");
+let hammerX=innerWidth/2, hammerY=innerHeight/2;
+function placeHammer(x,y){
+  hammerX=x; hammerY=y;
+  hammer.style.left=x+"px"; hammer.style.top=y+"px"; hammer.style.opacity=1;
+}
+function swingHammer(){
+  if(hammer.animate) hammer.animate([
+    {transform:"translate(-30%,-78%) rotate(-18deg)"},
+    {transform:"translate(-30%,-62%) rotate(38deg)",offset:.35},
+    {transform:"translate(-30%,-78%) rotate(-18deg)"}
+  ],{duration:190,easing:"ease-out"});
+}
+board.addEventListener("pointermove",e=>placeHammer(e.clientX,e.clientY));
+board.addEventListener("pointerleave",()=>{hammer.style.opacity=0;});
+
+/* ---- mole lifecycle ---- */
+function showMole(i,type){
+  const m=moleEls[i];
+  m.className="mole up"+(type==="golden"?" golden":type==="bomb"?" bomb":"");
+  m.querySelectorAll(".spark").forEach(s=>s.remove());
+  m.querySelectorAll(".eye").forEach(e=>e.textContent="");
+  if(type==="golden"){
+    [["4%","2%"],["82%","10%"],["70%","-6%"]].forEach(([l,t],k)=>{
+      const s=document.createElement("span");
+      s.className="spark"; s.textContent="✨";
+      s.style.left=l; s.style.top=t; s.style.animationDelay=(k*.18)+"s";
+      m.appendChild(s);
+    });
+  }
+}
+function hideMoleVisual(i){ moleEls[i].classList.remove("up"); }
+function ramp(){ return 1-.28*Math.min(1,state.elapsed/GAME_MS); } // speeds up over the minute
+function spawnOne(){
+  const d=DIFFS[state.diff];
+  const active=state.moles.filter(m=>m.phase==="up").length;
+  if(active>=d.maxActive) return false;
+  const empty=state.moles.map((m,i)=>m.phase==="down"?i:-1).filter(i=>i>=0);
+  if(!empty.length) return false;
+  const i=empty[Math.floor(Math.random()*empty.length)];
+  const r=Math.random();
+  const type=r<d.golden?"golden":r<d.golden+d.bomb?"bomb":"normal";
+  const upMs=d.up*ramp()*(0.8+Math.random()*.45)*(type==="golden"?.62:type==="bomb"?.9:1);
+  state.moles[i]={type:type,phase:"up",until:state.elapsed+upMs};
+  showMole(i,type); sfx.pop();
+  return true;
+}
+function scheduleSpawn(){
+  const d=DIFFS[state.diff];
+  state.nextSpawnAt=state.elapsed+d.spawn*ramp()*(0.7+Math.random()*.6);
+}
+
+/* ---- whacking ---- */
+function whack(i){
+  swingHammer();
+  if(!state.playing||state.paused) return;
+  const m=state.moles[i];
+  if(m.phase==="hit"||m.phase==="leaving") return; // already dealt with / escaping
+  state.whacks++;
+  if(m.phase!=="up"){ // empty hole: miss
+    if(state.combo>=5) msg("💨 Missed! Combo lost.");
+    state.combo=0; popup(i,"miss","miss"); sfx.miss(); updateHUD(); return;
+  }
+  const type=m.type;
+  m.phase="hit"; m.until=state.elapsed+(type==="bomb"?140:260);
+  if(type==="bomb"){
+    state.bombs++; state.combo=0;
+    state.score=Math.max(0,state.score+pointsFor("bomb",0));
+    state.timeLeft-=3000;
+    popup(i,"💥 −30 · −3s","bad"); sfx.boom();
+    board.classList.remove("shake"); void board.offsetWidth; board.classList.add("shake");
+    const f=$("flash"); f.style.transition="none"; f.style.opacity=1;
+    requestAnimationFrame(()=>{f.style.transition="opacity .45s"; f.style.opacity=0;});
+    msg("💣 Boom! −30 points, −3 seconds. Let bombs leave on their own!");
+    hideMoleVisual(i);
+    if(state.timeLeft<=0){ updateHUD(); endGame(); return; }
+  }else{
+    const before=multiplierFor(state.combo);
+    state.combo++; state.maxCombo=Math.max(state.maxCombo,state.combo); state.hits++;
+    const pts=pointsFor(type,state.combo);
+    state.score+=pts;
+    const after=multiplierFor(state.combo);
+    popup(i,"+"+pts,type==="golden"?"gold":"");
+    stars(i,type==="golden");
+    moleEls[i].classList.add("dizzy");
+    moleEls[i].querySelectorAll(".eye").forEach(e=>e.textContent="×");
+    if(type==="golden"){ sfx.gold(); msg("✨ Golden mole! +"+pts); }
+    else sfx.bonk();
+    if(after>before){
+      msg("🔥 Combo ×"+after+"! Keep bonking!");
+      const pill=$("comboPill");
+      if(pill.animate) pill.animate([{transform:"scale(1.22)"},{transform:"scale(1)"}],{duration:280});
+    }
+    setTimeout(()=>hideMoleVisual(i),150);
+  }
+  updateHUD();
+}
+holeEls.forEach((h,i)=>h.addEventListener("pointerdown",e=>{
+  e.preventDefault(); placeHammer(e.clientX,e.clientY); whack(i);
+  if(e.pointerType==="touch") setTimeout(()=>{hammer.style.opacity=0;},450);
+}));
+
+/* ---- game flow ---- */
+let timer=null,lastTs=0,lastWholeSec=60;
+function tick(dtMs){
+  if(!state.playing||state.paused) return;
+  state.elapsed+=dtMs; state.timeLeft-=dtMs;
+  const secs=Math.ceil(state.timeLeft/1000);
+  if(secs!==lastWholeSec){ lastWholeSec=secs; if(secs<=5&&secs>0) sfx.tick(); }
+  if(state.timeLeft<=0){ state.timeLeft=0; updateHUD(); endGame(); return; }
+  // mole expiry / retreat
+  state.moles.forEach((m,i)=>{
+    if(m.phase==="up"&&state.elapsed>=m.until){
+      m.phase="leaving"; m.until=state.elapsed+200; hideMoleVisual(i);
+    }else if((m.phase==="leaving"||m.phase==="hit")&&state.elapsed>=m.until){
+      m.phase="down"; m.type=null;
+      moleEls[i].className="mole";
+    }
+  });
+  // spawning
+  if(state.elapsed>=state.nextSpawnAt){
+    if(spawnOne()&&Math.random()<DIFFS[state.diff].extra) spawnOne();
+    scheduleSpawn();
+  }
+  updateHUD();
+}
+function startGame(){
+  state.score=0; state.combo=0; state.maxCombo=0; state.hits=0;
+  state.whacks=0; state.bombs=0; state.elapsed=0; state.timeLeft=GAME_MS;
+  state.playing=true; state.paused=false; state.over=false; lastWholeSec=60;
+  state.moles.forEach((m,i)=>{m.type=null;m.phase="down";moleEls[i].className="mole";});
+  $("overlay").classList.remove("show");
+  $("start").textContent="↻ Restart"; $("pause").textContent="⏸ Pause";
+  state.nextSpawnAt=350;
+  msg("Go! 🔨 Bonk those moles!");
+  if(timer) clearInterval(timer);
+  lastTs=performance.now();
+  timer=setInterval(()=>{const now=performance.now();const dt=Math.min(120,now-lastTs);lastTs=now;tick(dt);},33);
+  updateHUD();
+}
+function endGame(){
+  state.playing=false; state.over=true;
+  if(timer){clearInterval(timer);timer=null;}
+  state.moles.forEach((m,i)=>{m.phase="down";m.type=null;hideMoleVisual(i);});
+  hammer.style.opacity=0;
+  const isBest=state.score>best;
+  if(isBest){ best=state.score; localStorage.setItem("tools-whack-best-"+state.diff,best); }
+  $("ovScore").textContent=state.score+" pts";
+  $("ovBest").textContent=isBest&&state.score>0?"🏆 New best on "+DIFFS[state.diff].label+"!":
+    "🏆 Best ("+DIFFS[state.diff].label+"): "+best;
+  $("ovAcc").textContent=accuracyOf(state.hits,state.whacks)+"% ("+state.hits+"/"+state.whacks+")";
+  $("ovCombo").textContent=state.maxCombo+" (×"+multiplierFor(state.maxCombo)+")";
+  $("ovHits").textContent=state.hits;
+  $("ovBombs").textContent=state.bombs;
+  $("overlay").classList.add("show");
+  $("start").textContent="▶ Play again";
+  msg("⏰ Time's up! You scored "+state.score+".");
+  sfx.end(); updateHUD();
+}
+function togglePause(){
+  if(!state.playing){ startGame(); return; }
+  state.paused=!state.paused;
+  $("pause").textContent=state.paused?"▶ Resume":"⏸ Pause";
+  msg(state.paused?"⏸ Paused":"Go! 🔨");
+  lastTs=performance.now();
+}
+function setDifficulty(d){
+  state.diff=d;
+  best=+localStorage.getItem("tools-whack-best-"+d)||0;
+  document.querySelectorAll("#diff button").forEach(b=>b.classList.toggle("sel",b.dataset.d===d));
+  if(state.playing||state.over){ // reset to a clean ready state
+    state.playing=false; state.over=false; state.paused=false;
+    if(timer){clearInterval(timer);timer=null;}
+    state.score=0;state.combo=0;state.timeLeft=GAME_MS;state.elapsed=0;
+    state.moles.forEach((m,i)=>{m.phase="down";m.type=null;moleEls[i].className="mole";});
+    $("overlay").classList.remove("show");
+    $("start").textContent="▶ Start"; $("pause").textContent="⏸ Pause";
+  }
+  msg(DIFFS[d].label+" mode — press Start!");
+  updateHUD();
+}
+$("start").onclick=startGame;
+$("again").onclick=startGame;
+$("pause").onclick=togglePause;
+$("sound").onclick=e=>{
+  state.sound=!state.sound;
+  e.target.textContent=state.sound?"🔊 Sound":"🔇 Muted";
+};
+document.querySelectorAll("#diff button").forEach(b=>b.onclick=()=>setDifficulty(b.dataset.d));
+addEventListener("keydown",e=>{
+  const k=e.key.toLowerCase();
+  if(k===" "){ e.preventDefault(); state.playing?togglePause():startGame(); return; }
+  if(k in KEYMAP){
+    const i=KEYMAP[k], r=holeEls[i].getBoundingClientRect();
+    placeHammer(r.left+r.width/2,r.top+r.height*.42);
+    whack(i);
+  }
+});
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden&&state.playing&&!state.paused) togglePause();
+});
+/* idle peek so the board isn't empty before starting */
+showMole(4,"normal");
+updateHUD();
+
+window.__WAM__={DIFFS,state,multiplierFor,pointsFor,accuracyOf,whack,tick,startGame,endGame,setDifficulty,spawnOne};
+</script></body></html>

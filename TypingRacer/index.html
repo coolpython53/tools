@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Typing Racer · Tools Arcade</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#332211,#0f1115);color:#f2f4f8;min-height:100vh;text-align:center}
+main{max-width:860px;margin:0 auto;padding:64px 20px 48px}
+h1{font-size:2.6rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 18px}a{color:#7dd3fc}
+.scores{display:flex;justify-content:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.pill{background:#1a1e27;border:1px solid #2e3648;border-radius:999px;padding:9px 18px;font-weight:800}
+.pill b{color:#fbbf24}
+.modes{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.modes button{padding:9px 16px;border-radius:999px;border:1px solid #2e3648;background:#1a1e27;color:#cbd5e1;font-weight:800;cursor:pointer}
+.modes button.on{background:#f59e0b;border-color:#f59e0b;color:#221100}
+.track{background:#141922;border:1px solid #2e3648;border-radius:16px;padding:16px 18px 10px;margin-bottom:16px;text-align:left}
+.lane{position:relative;height:38px;border-bottom:2px dashed #334155}
+.lane:last-child{border-bottom:0}
+.lane .who{position:absolute;left:0;top:9px;font-size:.78rem;font-weight:800;color:#94a3b8;width:52px}
+.road{position:absolute;left:58px;right:34px;top:0;bottom:0}
+.car{position:absolute;top:2px;font-size:26px;transform:translateX(-50%);transition:left .12s linear;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
+.flag{position:absolute;right:2px;top:6px;font-size:20px}
+#textBox{position:relative;background:#141922;border:2px solid #2e3648;border-radius:16px;padding:26px 28px;cursor:text;text-align:left;transition:border-color .15s}
+#textBox:focus-within{border-color:#f59e0b}
+#text{font:1.45rem/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#64748b;letter-spacing:.01em;word-break:break-word;user-select:none}
+#text .ok{color:#f8fafc}
+#text .bad{color:#f87171;background:rgba(248,113,113,.13);border-radius:3px}
+#text .badSpace{background:rgba(248,113,113,.45);border-radius:3px}
+#text .cur{position:relative;color:#e2e8f0}
+#text .cur::before{content:"";position:absolute;left:-2px;top:8%;height:84%;width:3px;border-radius:2px;background:#f59e0b;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#hidden{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;outline:0;cursor:text;font-size:16px}
+#hint{color:#9aa4b2;min-height:1.4em;font-weight:700}
+.controls{display:flex;justify-content:center;gap:10px;margin:8px 0;flex-wrap:wrap}
+.controls button{padding:11px 20px;border-radius:999px;border:0;background:#f59e0b;color:#221100;font-weight:800;cursor:pointer}
+.controls button.alt{background:#232936;color:#eee;border:1px solid #2e3648}
+#results{display:none;background:linear-gradient(160deg,#232936,#1a1e27);border:1px solid #f59e0b;border-radius:18px;padding:22px;margin-top:18px}
+#results.show{display:block}
+#results h2{margin:0 0 4px;font-size:1.7rem}
+#verdict{color:#fbbf24;font-weight:800;margin:0 0 16px}
+.statGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.stat{background:#11141b;border:1px solid #2e3648;border-radius:14px;padding:14px}
+.stat .v{font-size:1.9rem;font-weight:900}
+.stat .k{color:#9aa4b2;font-size:.82rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+@media(max-width:560px){#text{font-size:1.15rem}#textBox{padding:20px}}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>⌨️ Typing Racer</h1>
+<p class="sub">Type the text as fast and accurately as you can. Beat the ghost car!</p>
+<div class="scores">
+  <span class="pill">⚡ <b id="wpm">0</b> WPM</span>
+  <span class="pill">🎯 <b id="acc">100</b>% accuracy</span>
+  <span class="pill">⏱ <b id="clock">0.0</b>s</span>
+  <span class="pill">🏆 Best: <b id="best">0</b> WPM</span>
+</div>
+<div class="modes" id="modes">
+  <button data-mode="quote" class="on">💬 Quote race</button>
+  <button data-mode="15">Words · 15s</button>
+  <button data-mode="30">Words · 30s</button>
+  <button data-mode="60">Words · 60s</button>
+</div>
+<div class="track">
+  <div class="lane"><span class="who">YOU</span><div class="road"><span class="car" id="playerCar" style="left:0%">🏎️</span></div><span class="flag">🏁</span></div>
+  <div class="lane"><span class="who">GHOST</span><div class="road"><span class="car" id="ghostCar" style="left:0%">👻</span></div><span class="flag">🏁</span></div>
+</div>
+<div id="textBox">
+  <div id="text" aria-label="Text to type"></div>
+  <input id="hidden" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type here">
+</div>
+<p id="hint">Click the text and start typing — the clock starts on your first key.</p>
+<div class="controls">
+  <button id="restart">↻ Restart</button>
+  <button id="newText" class="alt">🎲 New text</button>
+  <button id="ghostBtn" class="alt">👻 Ghost: 45 WPM</button>
+</div>
+<section id="results">
+  <h2 id="resultTitle">🏁 Finished!</h2>
+  <p id="verdict"></p>
+  <div class="statGrid">
+    <div class="stat"><div class="v" id="rWpm">0</div><div class="k">WPM</div></div>
+    <div class="stat"><div class="v" id="rAcc">0%</div><div class="k">Accuracy</div></div>
+    <div class="stat"><div class="v" id="rCons">0%</div><div class="k">Consistency</div></div>
+    <div class="stat"><div class="v" id="rRaw">0</div><div class="k">Raw WPM</div></div>
+    <div class="stat"><div class="v" id="rChars">0</div><div class="k">Characters</div></div>
+    <div class="stat"><div class="v" id="rTime">0s</div><div class="k">Time</div></div>
+  </div>
+  <div class="controls"><button id="again">▶ Race again</button></div>
+</section>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+/*PURE-START*/
+function calcWpm(correctChars, seconds){
+  if(seconds<=0) return 0;
+  return (correctChars/5)/(seconds/60);
+}
+function calcAccuracy(correctKeys, totalKeys){
+  if(totalKeys<=0) return 100;
+  return correctKeys/totalKeys*100;
+}
+function calcConsistency(samples){
+  const s=samples.filter(x=>isFinite(x));
+  if(s.length<2) return 100;
+  const mean=s.reduce((a,b)=>a+b,0)/s.length;
+  if(mean<=0) return 100;
+  const variance=s.reduce((a,b)=>a+(b-mean)*(b-mean),0)/s.length;
+  const cv=Math.sqrt(variance)/mean;
+  return Math.max(0,Math.min(100,100-cv*100));
+}
+function ghostProgress(ghostWpm, seconds, totalChars){
+  if(totalChars<=0) return 0;
+  return Math.min(1,(ghostWpm*5*seconds/60)/totalChars);
+}
+/*PURE-END*/
+
+const QUOTES=[
+"The quick brown fox jumps over the lazy dog near the river bank at dawn.",
+"Practice makes progress, and every small step forward counts more than perfection.",
+"A journey of a thousand miles begins with a single step, so lace up and go.",
+"She sells seashells by the seashore while the tide rolls in under a silver moon.",
+"The best way to predict the future is to invent it, one bold idea at a time.",
+"Typing fast is a superpower that turns your thoughts into text at the speed of light.",
+"When the going gets tough, the tough take a deep breath and keep on going.",
+"Stars cannot shine without darkness, and neither can the bravest of dreamers.",
+"To be or not to be, that is the question we ask when the night grows quiet.",
+"All that glitters is not gold, but a kind heart is worth more than treasure.",
+"The early bird catches the worm, yet the second mouse gets the cheese.",
+"Imagination is more important than knowledge, for knowledge is limited to what we know.",
+"Whether you think you can or you think you cannot, you are probably right.",
+"Life is what happens to us while we are busy making other plans for tomorrow.",
+"The only true wisdom is in knowing that you know nothing at all about everything.",
+"In the middle of difficulty lies opportunity, waiting patiently for those who look.",
+"Do not watch the clock; do what it does and keep moving forward every single day.",
+"Success is not final and failure is not fatal; it is the courage to continue that counts.",
+"A room without books is like a body without a soul, empty and strangely silent.",
+"The future belongs to those who believe in the beauty of their dreams and chase them.",
+"It always seems impossible until it is done, and then everyone calls it obvious.",
+"Quality is not an act, it is a habit built from a thousand tiny careful choices.",
+"Wherever you go, go with all your heart, and leave a little kindness behind you.",
+"The secret of getting ahead is getting started, even before you feel fully ready.",
+"Light tomorrow with today, and let yesterday rest quietly in the pages of memory.",
+"Adventure is worthwhile in itself, especially when the road bends beyond the hills.",
+"Nothing is particularly hard if you divide it into small jobs and tackle them one by one.",
+"Happiness depends upon ourselves, not on the weather, the traffic, or the news.",
+"Turn your wounds into wisdom, and your mistakes into maps for the road ahead.",
+"What lies in our power to do, lies in our power not to do, so choose wisely."
+];
+const WORDS=("time way people man world life hand part child eye woman place work week case point government company system program question night play power number course war history result change morning reason research girl boy moment air teacher force education love human nature light sound water room event idea body information nothing month lot right study book word business issue side kind head house service friend father power hour game line end member law car city community name team minute idea kid body information back parent face others level office door health person art war history party result change morning reason research girl moment teacher force education foot second boy").split(" ");
+const $=id=>document.getElementById(id);
+let mode="quote", target="", typed="", startedAt=0, finished=false, timer=null;
+let correctKeys=0, totalKeys=0, samples=[], lastSampleAt=0, lastSampleChars=0;
+let ghostWpm=45;
+let best=+localStorage.getItem("tools-typing-best")||0;
+$("best").textContent=best;
+
+function makeWords(count){
+  const out=[]; let last="";
+  for(let i=0;i<count;i++){
+    let w=WORDS[Math.floor(Math.random()*WORDS.length)];
+    if(w===last) w=WORDS[Math.floor(Math.random()*WORDS.length)];
+    out.push(w); last=w;
+  }
+  return out.join(" ");
+}
+function newRace(keepText){
+  if(!keepText){
+    target = mode==="quote"
+      ? QUOTES[Math.floor(Math.random()*QUOTES.length)]
+      : makeWords(mode==="15"?60:mode==="30"?110:230);
+  }
+  typed=""; startedAt=0; finished=false;
+  correctKeys=0; totalKeys=0; samples=[]; lastSampleAt=0; lastSampleChars=0;
+  clearInterval(timer); timer=null;
+  $("hidden").value="";
+  $("results").classList.remove("show");
+  $("hint").textContent="Click the text and start typing — the clock starts on your first key.";
+  render(); updateStats(0);
+}
+function correctCount(){
+  let n=0;
+  for(let i=0;i<typed.length;i++) if(typed[i]===target[i]) n++;
+  return n;
+}
+function elapsed(){
+  return startedAt ? (performance.now()-startedAt)/1000 : 0;
+}
+function render(){
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<target.length;i++){
+    const s=document.createElement("span");
+    s.textContent=target[i];
+    if(i<typed.length){
+      s.className = typed[i]===target[i] ? "ok"
+        : (target[i]===" " ? "badSpace" : "bad");
+    }else if(i===typed.length && !finished){
+      s.className="cur";
+    }
+    frag.appendChild(s);
+  }
+  const box=$("text");
+  box.innerHTML=""; box.appendChild(frag);
+}
+function updateStats(sec){
+  const wpm=calcWpm(correctCount(),sec);
+  $("wpm").textContent=Math.round(wpm);
+  $("acc").textContent=Math.round(calcAccuracy(correctKeys,totalKeys));
+  if(mode==="quote"){
+    $("clock").textContent=sec.toFixed(1);
+    $("playerCar").style.left=(target.length?typed.length/target.length*100:0)+"%";
+    $("ghostCar").style.left=(ghostProgress(ghostWpm,sec,target.length)*100)+"%";
+  }else{
+    const limit=+mode, left=Math.max(0,limit-sec);
+    $("clock").textContent=left.toFixed(1);
+    const ghostTotal=ghostWpm*5*limit/60;
+    $("playerCar").style.left=Math.min(100,typed.length/ghostTotal*100)+"%";
+    $("ghostCar").style.left=Math.min(100,sec/limit*100)+"%";
+  }
+}
+function tick(){
+  const sec=elapsed();
+  if(sec-lastSampleAt>=1){
+    const chars=correctCount();
+    samples.push(calcWpm(chars-lastSampleChars,sec-lastSampleAt));
+    lastSampleAt=sec; lastSampleChars=chars;
+  }
+  updateStats(sec);
+  if(mode!=="quote" && sec>=+mode) finish();
+}
+function startClock(){
+  if(startedAt) return;
+  startedAt=performance.now();
+  lastSampleAt=0; lastSampleChars=0;
+  $("hint").textContent="🏎️ Go, go, go!";
+  timer=setInterval(tick,100);
+}
+function processChar(ch){
+  if(finished || typed.length>=target.length) return;
+  startClock();
+  totalKeys++;
+  if(ch===target[typed.length]) correctKeys++;
+  typed+=ch;
+  render(); updateStats(elapsed());
+  if(mode==="quote" && typed.length>=target.length) finish();
+}
+function processBackspace(){
+  if(finished || !typed.length) return;
+  typed=typed.slice(0,-1);
+  render(); updateStats(elapsed());
+}
+function finish(){
+  if(finished) return;
+  finished=true;
+  clearInterval(timer); timer=null;
+  const sec = mode==="quote" ? elapsed() : +mode;
+  const correct=correctCount();
+  const wpm=calcWpm(correct,sec);
+  const raw=calcWpm(typed.length,sec);
+  const acc=calcAccuracy(correctKeys,totalKeys);
+  const cons=calcConsistency(samples);
+  const rounded=Math.round(wpm);
+  const isBest=rounded>best && totalKeys>=10;
+  if(isBest){ best=rounded; localStorage.setItem("tools-typing-best",best); $("best").textContent=best; }
+  $("rWpm").textContent=rounded;
+  $("rAcc").textContent=Math.round(acc)+"%";
+  $("rCons").textContent=Math.round(cons)+"%";
+  $("rRaw").textContent=Math.round(raw);
+  $("rChars").textContent=correct+"/"+typed.length;
+  $("rTime").textContent=sec.toFixed(1)+"s";
+  const beatGhost=wpm>=ghostWpm;
+  $("resultTitle").textContent=beatGhost?"🏆 You beat the ghost!":"🏁 Finished!";
+  $("verdict").textContent=
+    (isBest?"🌟 New personal best! ":"")+
+    (beatGhost
+      ? "You typed "+rounded+" WPM vs the ghost's "+ghostWpm+" WPM."
+      : "The ghost did "+ghostWpm+" WPM — you did "+rounded+". Rematch?");
+  $("hint").textContent="Press Tab + Enter, or hit Race again, for another run.";
+  $("results").classList.add("show");
+  render(); updateStats(sec);
+  $("hidden").blur();
+}
+
+/* Input: a transparent field over the text captures desktop + mobile keyboards. */
+const hidden=$("hidden");
+hidden.addEventListener("keydown",e=>{
+  if(e.key==="Backspace"){ e.preventDefault(); processBackspace(); }
+  else if(e.key==="Tab"){ e.preventDefault(); newRace(false); hidden.focus(); }
+  else if(e.key.length===1){ e.preventDefault(); processChar(e.key); }
+});
+hidden.addEventListener("input",()=>{
+  // Mobile keyboards may not send usable keydown events; diff the value instead.
+  const v=hidden.value;
+  if(!v) return;
+  hidden.value="";
+  if(finished) return;
+  for(const ch of v) processChar(ch);
+});
+$("textBox").addEventListener("click",()=>hidden.focus());
+
+$("modes").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  mode=b.dataset.mode;
+  document.querySelectorAll("#modes button").forEach(x=>x.classList.toggle("on",x===b));
+  newRace(false); hidden.focus();
+});
+$("restart").onclick=()=>{ newRace(true); hidden.focus(); };
+$("newText").onclick=()=>{ newRace(false); hidden.focus(); };
+$("again").onclick=()=>{ newRace(false); hidden.focus(); };
+const GHOSTS=[25,35,45,60,80,100];
+$("ghostBtn").onclick=()=>{
+  ghostWpm=GHOSTS[(GHOSTS.indexOf(ghostWpm)+1)%GHOSTS.length];
+  $("ghostBtn").textContent="👻 Ghost: "+ghostWpm+" WPM";
+  updateStats(elapsed());
+};
+newRace(false);
+</script></body></html>
