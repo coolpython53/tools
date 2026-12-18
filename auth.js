@@ -3,6 +3,38 @@
    - Background work (saving/loading chats, notepad-style saves): small "Loading…" pill, top right. Page stays usable.
    - One-time buttons (log in, register, log out): full-screen loading overlay so it can't be clicked twice. */
 (function () {
+  /* No textbox on Tools should ever be autofilled with a username/password.
+     Runs on every page (auth.js is included everywhere), including inputs
+     added later. The actual sign-in fields are the only exception. */
+  function noAutofill(el) {
+    if (!el || el.dataset.toolsNoAutofill) return;
+    if (el.id && el.id.indexOf("tools-auth-") === 0) return; // real sign-in form
+    el.dataset.toolsNoAutofill = "1";
+    el.setAttribute("autocomplete", "off");
+    el.setAttribute("autocorrect", "off");
+    el.setAttribute("data-1p-ignore", "true");   // 1Password
+    el.setAttribute("data-lpignore", "true");    // LastPass
+    el.setAttribute("data-bwignore", "true");    // Bitwarden
+    el.setAttribute("data-form-type", "other");  // Dashlane etc.
+    if (el.tagName === "INPUT" && (!el.type || el.type === "text" || el.type === "search" || el.type === "email")) {
+      el.setAttribute("readonly", "readonly");
+      el.addEventListener("focus", function () { el.removeAttribute("readonly"); }, { once: true });
+    }
+  }
+  function sweepNoAutofill(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll("input, textarea, select").forEach(noAutofill);
+    if (root.matches && root.matches("input, textarea, select")) noAutofill(root);
+  }
+  function startNoAutofill() {
+    sweepNoAutofill(document);
+    new MutationObserver(function (muts) {
+      muts.forEach(function (m) { m.addedNodes.forEach(sweepNoAutofill); });
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startNoAutofill);
+  else startNoAutofill();
+
   var DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby76CU7_xbOMQJtzz-Cg42pwDT2HGpI8hhSHjD8mvxz8c981Xb4-fhFkxibrq7X3wU/exec"; // optional: paste deployed Apps Script Web app URL here
   var LS = { url: "tools-script-url", token: "tools-token", user: "tools-user" };
   var pillCount = 0;
