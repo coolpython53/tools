@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spreadsheet · Tools</title>
+<script src="/tools/auth.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f1115;color:#e8ecf3}
+a{color:#7dd3fc;text-decoration:none}header{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid #2e3648;background:#141821;flex-wrap:wrap}
+header h1{font-size:19px;margin:0}.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#171c26;border-bottom:1px solid #2e3648}
+button,select,input[type=color]{background:#232b3a;color:#e8ecf3;border:1px solid #39445c;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px}
+button:hover{background:#2b3548}button.on{background:#155e86;border-color:#38bdf8}
+input[type=color]{padding:2px;width:38px;height:30px}
+#formulaBar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#12161f;border-bottom:1px solid #2e3648}
+#addr{font-weight:700;min-width:52px;text-align:center;background:#232b3a;border-radius:6px;padding:6px}
+#fx{flex:1;background:#0b0e13;color:#e8ecf3;border:1px solid #39445c;border-radius:8px;padding:8px 10px;font-family:ui-monospace,monospace;font-size:14px}
+#wrap{overflow:auto;height:calc(100vh - 238px);outline:none}
+table{border-collapse:collapse;table-layout:fixed}
+th,td{border:1px solid #2a3244;height:26px;padding:2px 6px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#12161f}
+th{background:#1d2432;color:#9fb0c9;text-align:center;position:sticky;top:0;z-index:3;font-weight:600}
+th.rowh{left:0;z-index:4;width:44px;min-width:44px}
+td.sel{outline:2px solid #38bdf8;outline-offset:-2px;background:#16283a}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+td.err{color:#f87171}
+.resize{position:absolute;right:-3px;top:0;width:7px;height:100%;cursor:col-resize;z-index:5}
+th.colh{position:sticky}
+#tabs{display:flex;gap:6px;align-items:center;padding:8px 12px;background:#141821;border-top:1px solid #2e3648;flex-wrap:wrap}
+.tab{background:#232b3a;border:1px solid #39445c;border-radius:8px 8px 0 0;padding:7px 14px;cursor:pointer}
+.tab.on{background:#155e86}
+#cellEditor{position:absolute;display:none;z-index:10;background:#0b0e13;color:#fff;border:2px solid #38bdf8;padding:3px 6px;font-size:13.5px;font-family:inherit}
+.hint{color:#8fa1ba;font-size:12.5px;padding:6px 12px}
+label{font-size:12.5px;color:#9fb0c9}
+</style></head><body>
+<header><a href="/tools/">← Tools</a><h1>📊 Spreadsheet</h1><span class="hint" style="padding:0">Formulas: =SUM(A1:A5), =AVERAGE, =IF(A1&gt;10,"big","small")…</span></header>
+<div class="bar">
+  <button id="undoBtn" title="Undo (Ctrl+Z)">↩ Undo</button>
+  <button id="boldBtn"><b>B</b></button>
+  <label>Text <input type="color" id="fg" value="#e8ecf3"></label>
+  <label>Fill <input type="color" id="bg" value="#1d4ed8"></label>
+  <button data-align="left">⬅</button><button data-align="center">↔</button><button data-align="right">➡</button>
+  <select id="fmt"><option value="">Number: General</option><option value="0.00">0.00</option><option value="currency">$ Currency</option><option value="percent">% Percent</option><option value="comma">1,000</option></select>
+  <button id="clearFmt">Clear format</button>
+  <span style="flex:1"></span>
+  <button id="addRows">＋ 25 rows</button>
+  <button id="importBtn">📥 Import CSV</button><input type="file" id="file" accept=".csv,text/csv" hidden>
+  <button id="exportBtn">📤 Export CSV</button>
+  <button id="sampleBtn">Sample budget</button>
+</div>
+<div id="formulaBar"><span id="addr">A1</span><span style="color:#8fa1ba;font-style:italic">fx</span><input id="fx" placeholder="Type a value or formula, e.g. =SUM(B2:B6) — Enter to apply"></div>
+<div id="wrap" tabindex="0"><table id="grid"></table></div>
+<input id="cellEditor">
+<div id="tabs"></div>
+<div class="hint">Click a cell, type to edit · Enter/Tab commits and moves · Arrow keys navigate · Double-click a sheet tab to rename · Drag column edges to resize · Autosaves on this device</div>
+<script>
+"use strict";
+const COLS=26, LS="tools-spreadsheet";
+let state, sel={r:0,c:0}, editing=false;
+const $=id=>document.getElementById(id);
+const colName=c=>String.fromCharCode(65+c);
+const addr=(r,c)=>colName(c)+(r+1);
+function parseAddr(a){const m=/^\$?([A-Z])\$?([0-9]+)$/.exec(a);return m?{c:m[1].charCodeAt(0)-65,r:+m[2]-1}:null;}
+function sample(){const cells={};
+ const put=(a,v,extra)=>cells[a]=Object.assign({v:String(v)},extra||{});
+ put("A1","Monthly Budget",{b:1});put("A2","Item",{b:1,bg:"#1d4ed8"});put("B2","Cost",{b:1,bg:"#1d4ed8"});put("C2","Notes",{b:1,bg:"#1d4ed8"});
+ [["Rent",900,""],["Food",320,"groceries"],["Transport",120,"bus pass"],["Games",60,""],["Savings",200,""]].forEach((row,i)=>{put("A"+(3+i),row[0]);put("B"+(3+i),row[1],{fmt:"currency"});put("C"+(3+i),row[2]);});
+ put("A8","Total",{b:1});put("B8","=SUM(B3:B7)",{b:1,fmt:"currency"});
+ put("A9","Average",{b:1});put("B9","=AVERAGE(B3:B7)",{fmt:"currency"});
+ put("A10","Biggest",{b:1});put("B10","=MAX(B3:B7)",{fmt:"currency"});
+ put("A11","Status",{b:1});put("B11",'=IF(B8>1500,"Over budget","OK")');
+ return {sheets:[{name:"Budget",cells,widths:{0:150,1:110,2:170}}],active:0,rows:50};}
+try{state=JSON.parse(localStorage.getItem(LS))||sample();}catch(e){state=sample();}
+if(!state.sheets||!state.sheets.length)state=sample();
+state.rows=state.rows||50;
+const sheet=()=>state.sheets[state.active];
+const undoStack=[];
+function snapshot(){undoStack.push(JSON.stringify(state));if(undoStack.length>60)undoStack.shift();}
+function save(){try{localStorage.setItem(LS,JSON.stringify(state));}catch(e){}}
+function cellAt(r,c){return sheet().cells[addr(r,c)]||null;}
+
+/* ---------- formula parser (no eval) ---------- */
+function tokenize(s){const t=[];let i=0;
+ while(i<s.length){const ch=s[i];
+  if(/\s/.test(ch)){i++;continue;}
+  if(/[0-9.]/.test(ch)){let j=i;while(j<s.length&&/[0-9.]/.test(s[j]))j++;t.push({t:"num",v:parseFloat(s.slice(i,j))});i=j;continue;}
+  if(ch==='"'){let j=i+1,out="";while(j<s.length&&s[j]!=='"'){out+=s[j++];}t.push({t:"str",v:out});i=j+1;continue;}
+  if(/[A-Za-z$]/.test(ch)){let j=i;while(j<s.length&&/[A-Za-z0-9_$]/.test(s[j]))j++;t.push({t:"id",v:s.slice(i,j).toUpperCase()});i=j;continue;}
+  const two=s.slice(i,i+2);
+  if(["<=",">=","<>"].includes(two)){t.push({t:"op",v:two});i+=2;continue;}
+  if("+-*/%^(),:=<>".includes(ch)){t.push({t:"op",v:ch});i++;continue;}
+  throw new Error("bad char "+ch);}
+ t.push({t:"end"});return t;}
+function parseFormula(s){const toks=tokenize(s);let p=0;
+ const peek=()=>toks[p],next=()=>toks[p++];
+ function expr(){return comparison();}
+ function comparison(){let l=add();while(peek().t==="op"&&["=","<>","<",">","<=",">="].includes(peek().v)){const op=next().v;l={k:"bin",op,l,r:add()};}return l;}
+ function add(){let l=mul();while(peek().t==="op"&&(peek().v==="+"||peek().v==="-")){const op=next().v;l={k:"bin",op,l,r:mul()};}return l;}
+ function mul(){let l=pow();while(peek().t==="op"&&["*","/","%"].includes(peek().v)){const op=next().v;l={k:"bin",op,l,r:pow()};}return l;}
+ function pow(){let l=unary();if(peek().t==="op"&&peek().v==="^"){next();l={k:"bin",op:"^",l,r:pow()};}return l;}
+ function unary(){if(peek().t==="op"&&peek().v==="-"){next();return{k:"neg",x:unary()};}if(peek().t==="op"&&peek().v==="+"){next();return unary();}return primary();}
+ function primary(){const tk=next();
+  if(tk.t==="num")return{k:"num",v:tk.v};
+  if(tk.t==="str")return{k:"str",v:tk.v};
+  if(tk.t==="op"&&tk.v==="("){const e=expr();if(!(peek().t==="op"&&peek().v===")"))throw new Error(") expected");next();return e;}
+  if(tk.t==="id"){
+   if(peek().t==="op"&&peek().v==="("){next();const args=[];
+    if(!(peek().t==="op"&&peek().v===")")){args.push(arg());while(peek().t==="op"&&peek().v===","){next();args.push(arg());}}
+    if(!(peek().t==="op"&&peek().v===")"))throw new Error(") expected");next();
+    return{k:"call",name:tk.v,args};}
+   if(parseAddr(tk.v))return{k:"ref",a:tk.v.replace(/\$/g,"")};
+   if(tk.v==="TRUE")return{k:"num",v:1};if(tk.v==="FALSE")return{k:"num",v:0};
+   throw new Error("unknown name "+tk.v);}
+  throw new Error("unexpected token");}
+ function arg(){ // range or expr
+  const save=p,tk=peek();
+  if(tk.t==="id"&&parseAddr(tk.v)&&toks[p+1]&&toks[p+1].t==="op"&&toks[p+1].v===":"){
+   next();next();const end=next();
+   if(end.t!=="id"||!parseAddr(end.v))throw new Error("bad range");
+   return{k:"range",a:tk.v.replace(/\$/g,""),b:end.v.replace(/\$/g,"")};}
+  p=save;return expr();}
+ const ast=expr();if(peek().t!=="end")throw new Error("trailing input");return ast;}
+function evalAST(n,seen){
+ switch(n.k){
+  case "num":return n.v;case "str":return n.v;
+  case "neg":return -num(evalAST(n.x,seen));
+  case "ref":{const v=cellValue(n.a,seen);return v===""?0:v;}
+  case "range":return rangeValues(n,seen);
+  case "bin":{const l=evalAST(n.l,seen),r=evalAST(n.r,seen);
+   switch(n.op){case "+":return num(l)+num(r);case "-":return num(l)-num(r);
+    case "*":return num(l)*num(r);case "/":if(num(r)===0)throw new Error("#DIV/0!");return num(l)/num(r);
+    case "%":return num(l)%num(r);case "^":return Math.pow(num(l),num(r));
+    case "=":return l==r?1:0;case "<>":return l!=r?1:0;
+    case "<":return l<r?1:0;case ">":return l>r?1:0;
+    case "<=":return l<=r?1:0;case ">=":return l>=r?1:0;}}
+  case "call":{const name=n.name;
+   if(name==="IF"){if(n.args.length<2)throw new Error("IF needs 2+ args");
+    return num(evalAST(n.args[0],seen))!==0?evalAST(n.args[1],seen):(n.args[2]?evalAST(n.args[2],seen):0);}
+   const vals=[];n.args.forEach(a=>{const v=evalAST(a,seen);if(Array.isArray(v))vals.push(...v);else vals.push(v);});
+   const nums=vals.filter(v=>v!==""&&v!==null&&!isNaN(Number(v))).map(Number);
+   switch(name){
+    case "SUM":return nums.reduce((a,b)=>a+b,0);
+    case "AVERAGE":if(!nums.length)throw new Error("#DIV/0!");return nums.reduce((a,b)=>a+b,0)/nums.length;
+    case "MIN":return nums.length?Math.min(...nums):0;
+    case "MAX":return nums.length?Math.max(...nums):0;
+    case "COUNT":return nums.length;
+    case "COUNTA":return vals.filter(v=>v!=="").length;
+    case "ABS":return Math.abs(num(vals[0]));
+    case "ROUND":return Math.round(num(vals[0])*Math.pow(10,vals[1]||0))/Math.pow(10,vals[1]||0);
+    case "SQRT":return Math.sqrt(num(vals[0]));
+    default:throw new Error("#NAME? "+name);}}
+ }
+ throw new Error("#VALUE!");}
+function num(v){if(Array.isArray(v))throw new Error("#VALUE!");const n=Number(v);if(isNaN(n))throw new Error("#VALUE!");return n;}
+function rangeValues(n,seen){const a=parseAddr(n.a),b=parseAddr(n.b),out=[];
+ for(let r=Math.min(a.r,b.r);r<=Math.max(a.r,b.r);r++)
+  for(let c=Math.min(a.c,b.c);c<=Math.max(a.c,b.c);c++)out.push(cellValue(addr(r,c),seen));
+ return out;}
+function cellValue(a,seen){seen=seen||new Set();
+ const cell=sheet().cells[a];if(!cell||cell.v===""||cell.v==null)return "";
+ const raw=String(cell.v);
+ if(raw.startsWith("=")){if(seen.has(a))throw new Error("#CIRC!");seen.add(a);
+  try{return evalAST(parseFormula(raw.slice(1)),seen);}finally{seen.delete(a);}}
+ const n=Number(raw);return raw.trim()!==""&&!isNaN(n)?n:raw;}
+function displayValue(a){try{return{val:cellValue(a)};}catch(e){return{val:e.message,err:true};}}
+function formatVal(v,fmt){if(typeof v!=="number")return String(v);
+ if(fmt==="currency")return "$"+v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+ if(fmt==="percent")return (v*100).toFixed(1)+"%";
+ if(fmt==="comma")return v.toLocaleString(undefined,{maximumFractionDigits:2});
+ if(fmt==="0.00")return v.toFixed(2);
+ return String(Math.round(v*1e10)/1e10);}
+
+/* ---------- rendering ---------- */
+function render(){
+ const sh=sheet(),grid=$("grid");let html="<tr><th class='rowh'></th>";
+ for(let c=0;c<COLS;c++){const w=(sh.widths&&sh.widths[c])||96;
+  html+=`<th class="colh" style="width:${w}px;min-width:${w}px">${colName(c)}<span class="resize" data-col="${c}"></span></th>`;}
+ html+="</tr>";
+ for(let r=0;r<state.rows;r++){html+=`<tr><th class="rowh">${r+1}</th>`;
+  for(let c=0;c<COLS;c++){const a=addr(r,c),cell=sh.cells[a],d=displayValue(a);
+   const styles=[];
+   if(cell){if(cell.b)styles.push("font-weight:700");if(cell.color)styles.push("color:"+cell.color);
+    if(cell.bg)styles.push("background:"+cell.bg);if(cell.align)styles.push("text-align:"+cell.align);}
+   const cls=[r===sel.r&&c===sel.c?"sel":"",typeof d.val==="number"?"num":"",d.err?"err":""].join(" ");
+   html+=`<td data-r="${r}" data-c="${c}" class="${cls}" style="${styles.join(";")}">${escapeHtml(formatVal(d.val,cell&&cell.fmt))}</td>`;}
+  html+="</tr>";}
+ grid.innerHTML=html;
+ grid.querySelectorAll("td").forEach(td=>{
+  td.addEventListener("mousedown",()=>{select(+td.dataset.r,+td.dataset.c);$("wrap").focus();});
+  td.addEventListener("dblclick",()=>startEdit());});
+ grid.querySelectorAll(".resize").forEach(h=>{
+  h.addEventListener("mousedown",e=>{e.preventDefault();e.stopPropagation();
+   const col=+h.dataset.col,startX=e.clientX,startW=(sheet().widths&&sheet().widths[col])||96;
+   const move=ev=>{sheet().widths=sheet().widths||{};sheet().widths[col]=Math.max(36,startW+ev.clientX-startX);render();};
+   const up=()=>{document.removeEventListener("mousemove",move);document.removeEventListener("mouseup",up);save();};
+   document.addEventListener("mousemove",move);document.addEventListener("mouseup",up);});});
+ renderTabs();updateBar();}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+function renderTabs(){const t=$("tabs");t.innerHTML="";
+ state.sheets.forEach((s,i)=>{const b=document.createElement("button");b.className="tab"+(i===state.active?" on":"");
+  b.textContent=s.name;b.onclick=()=>{state.active=i;sel={r:0,c:0};save();render();};
+  b.ondblclick=()=>{const name=prompt("Sheet name",s.name);if(name){snapshot();s.name=name.slice(0,30);save();render();}};
+  t.appendChild(b);});
+ const add=document.createElement("button");add.textContent="＋ Sheet";
+ add.onclick=()=>{snapshot();state.sheets.push({name:"Sheet"+(state.sheets.length+1),cells:{},widths:{}});state.active=state.sheets.length-1;save();render();};
+ t.appendChild(add);
+ if(state.sheets.length>1){const del=document.createElement("button");del.textContent="🗑 Delete sheet";
+  del.onclick=()=>{if(confirm("Delete sheet "+sheet().name+"?")){snapshot();state.sheets.splice(state.active,1);state.active=0;save();render();}};
+  t.appendChild(del);}}
+function updateBar(){const a=addr(sel.r,sel.c),cell=cellAt(sel.r,sel.c);
+ $("addr").textContent=a;if(document.activeElement!==$("fx"))$("fx").value=cell?cell.v:"";
+ $("boldBtn").classList.toggle("on",!!(cell&&cell.b));
+ $("fmt").value=cell&&cell.fmt||"";}
+function select(r,c){sel={r:Math.max(0,Math.min(state.rows-1,r)),c:Math.max(0,Math.min(COLS-1,c))};
+ document.querySelectorAll("td.sel").forEach(td=>td.classList.remove("sel"));
+ const td=document.querySelector(`td[data-r="${sel.r}"][data-c="${sel.c}"]`);
+ if(td){td.classList.add("sel");td.scrollIntoView({block:"nearest",inline:"nearest"});}
+ updateBar();}
+function setCell(r,c,value){snapshot();const a=addr(r,c),sh=sheet();
+ if(value===""){if(sh.cells[a]){delete sh.cells[a].v;if(!Object.keys(sh.cells[a]).length)delete sh.cells[a];}}
+ else{sh.cells[a]=sh.cells[a]||{};sh.cells[a].v=value;}
+ save();render();}
+function mutateSel(fn){snapshot();const a=addr(sel.r,sel.c),sh=sheet();
+ sh.cells[a]=sh.cells[a]||{v:""};fn(sh.cells[a]);save();render();}
+
+/* ---------- editing ---------- */
+const editor=$("cellEditor");
+function startEdit(initial){const td=document.querySelector(`td[data-r="${sel.r}"][data-c="${sel.c}"]`);
+ if(!td)return;editing=true;const rect=td.getBoundingClientRect();
+ editor.style.display="block";editor.style.left=(rect.left+scrollX)+"px";editor.style.top=(rect.top+scrollY)+"px";
+ editor.style.width=Math.max(rect.width,140)+"px";editor.style.height=rect.height+"px";
+ const cell=cellAt(sel.r,sel.c);
+ editor.value=initial!==undefined?initial:(cell?cell.v:"");
+ editor.focus();if(initial===undefined)editor.select();}
+function commitEdit(move){if(!editing)return;editing=false;editor.style.display="none";
+ setCell(sel.r,sel.c,editor.value);
+ if(move==="down")select(sel.r+1,sel.c);else if(move==="right")select(sel.r,sel.c+1);
+ else if(move==="up")select(sel.r-1,sel.c);else if(move==="left")select(sel.r,sel.c-1);
+ $("wrap").focus();}
+editor.addEventListener("keydown",e=>{
+ if(e.key==="Enter"){e.preventDefault();commitEdit(e.shiftKey?"up":"down");}
+ else if(e.key==="Tab"){e.preventDefault();commitEdit(e.shiftKey?"left":"right");}
+ else if(e.key==="Escape"){editing=false;editor.style.display="none";$("wrap").focus();}});
+editor.addEventListener("blur",()=>{if(editing)commitEdit();});
+$("fx").addEventListener("keydown",e=>{if(e.key==="Enter"){setCell(sel.r,sel.c,$("fx").value);select(sel.r+1,sel.c);$("wrap").focus();}});
+$("wrap").addEventListener("keydown",e=>{
+ if(editing)return;
+ const k=e.key;
+ if(k==="ArrowDown"){e.preventDefault();select(sel.r+1,sel.c);}
+ else if(k==="ArrowUp"){e.preventDefault();select(sel.r-1,sel.c);}
+ else if(k==="ArrowRight"){e.preventDefault();select(sel.r,sel.c+1);}
+ else if(k==="ArrowLeft"){e.preventDefault();select(sel.r,sel.c-1);}
+ else if(k==="Tab"){e.preventDefault();select(sel.r,sel.c+(e.shiftKey?-1:1));}
+ else if(k==="Enter"||k==="F2"){e.preventDefault();startEdit();}
+ else if(k==="Delete"||k==="Backspace"){e.preventDefault();setCell(sel.r,sel.c,"");}
+ else if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==="z"){e.preventDefault();undo();}
+ else if(k.length===1&&!e.ctrlKey&&!e.metaKey){e.preventDefault();startEdit(k);}});
+function undo(){const prev=undoStack.pop();if(!prev)return;state=JSON.parse(prev);save();render();}
+$("undoBtn").onclick=undo;
+$("boldBtn").onclick=()=>mutateSel(c=>c.b=!c.b);
+$("fg").oninput=e=>mutateSel(c=>c.color=e.target.value);
+$("bg").oninput=e=>mutateSel(c=>c.bg=e.target.value);
+document.querySelectorAll("[data-align]").forEach(b=>b.onclick=()=>mutateSel(c=>c.align=b.dataset.align));
+$("fmt").onchange=e=>mutateSel(c=>c.fmt=e.target.value||undefined);
+$("clearFmt").onclick=()=>mutateSel(c=>{const v=c.v;Object.keys(c).forEach(k=>delete c[k]);c.v=v;});
+$("addRows").onclick=()=>{snapshot();state.rows+=25;save();render();};
+$("sampleBtn").onclick=()=>{if(confirm("Replace with sample budget?")){snapshot();state=sample();sel={r:0,c:0};save();render();}};
+
+/* ---------- CSV ---------- */
+function toCSV(){const sh=sheet();let maxR=0,maxC=0;
+ Object.keys(sh.cells).forEach(a=>{const p=parseAddr(a);if(p){maxR=Math.max(maxR,p.r);maxC=Math.max(maxC,p.c);}});
+ const lines=[];
+ for(let r=0;r<=maxR;r++){const row=[];
+  for(let c=0;c<=maxC;c++){const d=displayValue(addr(r,c));let v=String(d.val);
+   if(/[",\n]/.test(v))v='"'+v.replace(/"/g,'""')+'"';row.push(v);}
+  lines.push(row.join(","));}
+ return lines.join("\n");}
+function parseCSV(text){const rows=[];let row=[],cur="",q=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+  else if(ch==='"')q=true;
+  else if(ch===","){row.push(cur);cur="";}
+  else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&text[i+1]==="\n")i++;row.push(cur);cur="";rows.push(row);row=[];}
+  else cur+=ch;}
+ if(cur!==""||row.length){row.push(cur);rows.push(row);}
+ return rows;}
+$("exportBtn").onclick=()=>{const blob=new Blob([toCSV()],{type:"text/csv"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=sheet().name+".csv";a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);};
+$("importBtn").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ const rows=parseCSV(await f.text());snapshot();
+ const cells={};rows.forEach((row,r)=>row.forEach((v,c)=>{if(c<COLS&&v!=="")cells[addr(r,c)]={v};}));
+ state.sheets.push({name:f.name.replace(/\.csv$/i,"").slice(0,30)||"Imported",cells,widths:{}});
+ state.active=state.sheets.length-1;state.rows=Math.max(state.rows,rows.length);
+ sel={r:0,c:0};save();render();e.target.value="";};
+render();
+</script></body></html>

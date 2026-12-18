@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Color Palette · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#1d2a44,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:1180px;margin:0 auto;padding:56px 20px 70px}
+h1{font-size:2.2rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 20px}
+a{color:#7dd3fc;text-decoration:none}
+.panel{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:16px;margin:16px 0}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.controls label{color:#9aa4b2;font-size:.85rem;display:flex;align-items:center;gap:6px}
+select,input[type=text]{padding:10px 12px;border-radius:10px;border:1px solid #2e3648;background:#12151d;color:#fff;font-size:.95rem;outline:none}
+select:focus,input[type=text]:focus{border-color:#7dd3fc}
+button{padding:10px 16px;border:1px solid #2e3648;border-radius:10px;background:#232a3a;color:#f2f4f8;font-weight:700;cursor:pointer;font-size:.95rem}
+button:hover{border-color:#7dd3fc}
+button.primary{background:#7dd3fc;color:#06202f;border-color:#7dd3fc}
+kbd{background:#12151d;border:1px solid #2e3648;border-bottom-width:3px;border-radius:6px;padding:1px 7px;font-size:.8rem;color:#9aa4b2}
+.stepper{display:flex;align-items:center;gap:4px}
+.stepper button{padding:6px 12px}
+.stepper b{min-width:1.4em;text-align:center}
+#cols{display:flex;gap:0;border-radius:18px;overflow:hidden;border:1px solid #2e3648;min-height:440px}
+.col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:space-between;padding:14px 10px 0;transition:background .25s;position:relative}
+.col .top{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.iconbtn{background:rgba(0,0,0,.18);border:0;border-radius:9px;padding:6px 9px;font-size:1rem;cursor:pointer;color:inherit;line-height:1}
+.iconbtn:hover{background:rgba(0,0,0,.32)}
+.pickwrap{position:relative;overflow:hidden}
+.pickwrap input[type=color]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.col .mid{text-align:center;padding:8px 2px}
+.hex{font-size:clamp(1rem,2.4vw,1.5rem);font-weight:800;letter-spacing:.02em;cursor:pointer;background:none;border:0;color:inherit;padding:2px 4px;font-family:ui-monospace,monospace}
+.hex:hover{text-decoration:underline}
+.val{font-family:ui-monospace,monospace;font-size:.72rem;opacity:.85;cursor:pointer;background:none;border:0;color:inherit;display:block;margin:3px auto;padding:1px 4px;white-space:nowrap}
+.val:hover{text-decoration:underline;opacity:1}
+.hexin{width:92px;text-align:center;font-family:ui-monospace,monospace;text-transform:uppercase;background:rgba(0,0,0,.18);border:1px solid rgba(128,128,128,.45);color:inherit;border-radius:8px;padding:5px 4px;font-size:.82rem;outline:none;margin-top:8px}
+.copybtn{margin-top:10px;background:rgba(0,0,0,.22);border:0;color:inherit;border-radius:9px;padding:7px 14px;font-weight:700;cursor:pointer}
+.copybtn:hover{background:rgba(0,0,0,.38)}
+.shades{display:flex;margin:14px -10px 0;height:52px}
+.shade{flex:1;cursor:pointer;border:0;padding:0}
+.shade:hover{filter:brightness(1.12)}
+h2{font-size:1.05rem;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}#cols{min-height:380px}.val{display:none}}
+textarea{width:100%;min-height:118px;background:#12151d;border:1px solid #2e3648;border-radius:10px;color:#cfe8ff;font-family:ui-monospace,monospace;font-size:.82rem;padding:10px;resize:vertical;outline:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.saved{display:flex;flex-direction:column;gap:10px}
+.saveditem{display:flex;align-items:center;gap:12px;background:#12151d;border:1px solid #2e3648;border-radius:12px;padding:10px 12px;flex-wrap:wrap}
+.swatches{display:flex;border-radius:8px;overflow:hidden;flex:0 0 auto}
+.swatches i{width:34px;height:34px;display:block}
+.saveditem .nm{font-weight:700;flex:1;min-width:120px}
+.saveditem .dt{color:#9aa4b2;font-size:.8rem}
+.empty{color:#9aa4b2;text-align:center;padding:18px}
+.note{color:#9aa4b2;font-size:.85rem;margin:10px 2px 0}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#7dd3fc;color:#06202f;font-weight:800;padding:11px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:.2s;z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+#toast.show{opacity:1;transform:translateX(-50%)}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🎨 Color Palette</h1>
+<p class="sub">Press <kbd>Space</kbd> for a new palette. Click any value to copy it. Lock colors you like — they survive generation.</p>
+
+<div class="panel controls">
+  <button class="primary" id="genBtn">↻ Generate</button>
+  <label>Harmony
+    <select id="harmony">
+      <option value="analogous">Analogous</option>
+      <option value="complementary">Complementary</option>
+      <option value="triadic">Triadic</option>
+      <option value="monochrome">Monochrome</option>
+      <option value="pastel">Pastel</option>
+      <option value="vibrant">Vibrant</option>
+      <option value="random">Random</option>
+    </select>
+  </label>
+  <label>Colors
+    <span class="stepper"><button id="minus" title="Fewer colors">−</button><b id="countLabel">5</b><button id="plus" title="More colors">+</button></span>
+  </label>
+  <label>Vision preview
+    <select id="vision">
+      <option value="normal">Normal vision</option>
+      <option value="deuteranopia">Deuteranopia (green-blind)</option>
+      <option value="protanopia">Protanopia (red-blind)</option>
+      <option value="tritanopia">Tritanopia (blue-blind)</option>
+    </select>
+  </label>
+  <span style="flex:1"></span>
+  <input type="text" id="saveName" placeholder="Palette name (optional)" maxlength="60">
+  <button id="saveBtn">💾 Save palette</button>
+</div>
+
+<div id="cols"></div>
+<p class="note" id="visionNote" style="display:none">👁 Vision preview is on: columns show an <b>approximate</b> simulation (color-matrix transform). The HEX/RGB/HSL values are still the real colors.</p>
+<p class="note">Tip: the strip at the bottom of each column is its tints &amp; shades — click one to use it (it also copies the hex).</p>
+
+<div class="grid">
+  <div class="panel">
+    <h2>Export</h2>
+    <label style="color:#9aa4b2;font-size:.85rem">CSS variables</label>
+    <textarea id="cssOut" readonly spellcheck="false"></textarea>
+    <div class="row">
+      <button id="copyCss">Copy CSS</button>
+      <button id="copyHexes">Copy all HEX</button>
+      <button id="dlPng">⬇ Download PNG</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>&nbsp;</h2>
+    <label style="color:#9aa4b2;font-size:.85rem">JSON</label>
+    <textarea id="jsonOut" readonly spellcheck="false"></textarea>
+    <div class="row">
+      <button id="copyJson">Copy JSON</button>
+      <button id="dlJson">⬇ Download JSON</button>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Saved palettes</h2>
+  <div class="saved" id="savedList"></div>
+  <div class="empty" id="savedEmpty">No saved palettes yet. Generate one you like and press “Save palette”.</div>
+</div>
+</main>
+<div id="toast"></div>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+/* ---------- color math ---------- */
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function hslToRgb(h,s,l){ // h 0-360, s/l 0-100 -> [r,g,b] 0-255
+  h=((h%360)+360)%360; s/=100; l/=100;
+  const c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs((h/60)%2-1)), m=l-c/2;
+  let r,g,b;
+  if(h<60){r=c;g=x;b=0}else if(h<120){r=x;g=c;b=0}else if(h<180){r=0;g=c;b=x}
+  else if(h<240){r=0;g=x;b=c}else if(h<300){r=x;g=0;b=c}else{r=c;g=0;b=x}
+  return [Math.round((r+m)*255),Math.round((g+m)*255),Math.round((b+m)*255)];
+}
+function rgbToHsl(r,g,b){ // -> [h 0-360, s 0-100, l 0-100]
+  r/=255;g/=255;b/=255;
+  const mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn, l=(mx+mn)/2;
+  if(d===0) return [0,0,Math.round(l*100)];
+  const s=l>0.5? d/(2-mx-mn) : d/(mx+mn);
+  let h;
+  if(mx===r) h=((g-b)/d)%6; else if(mx===g) h=(b-r)/d+2; else h=(r-g)/d+4;
+  h*=60; if(h<0)h+=360;
+  return [Math.round(h),Math.round(s*100),Math.round(l*100)];
+}
+const rgbToHex=(r,g,b)=>"#"+[r,g,b].map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,"0")).join("").toUpperCase();
+function hexToRgb(hex){
+  let m=String(hex).trim().replace(/^#/,"");
+  if(/^[0-9a-fA-F]{3}$/.test(m)) m=m.split("").map(c=>c+c).join("");
+  if(!/^[0-9a-fA-F]{6}$/.test(m)) return null;
+  return [parseInt(m.slice(0,2),16),parseInt(m.slice(2,4),16),parseInt(m.slice(4,6),16)];
+}
+function luminance(r,g,b){ // relative luminance, for black/white text choice
+  const f=v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)};
+  return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b);
+}
+const textOn=(r,g,b)=>luminance(r,g,b)>0.35?"#111318":"#FFFFFF";
+function mix(rgb,target,t){return rgb.map((v,i)=>Math.round(v+(target[i]-v)*t));}
+function shadesOf(rgb){ // 3 tints, base, 3 shades
+  return [0.72,0.48,0.24].map(t=>mix(rgb,[255,255,255],t))
+    .concat([rgb.slice()])
+    .concat([0.24,0.48,0.72].map(t=>mix(rgb,[0,0,0],t)));
+}
+/* Approximate color-vision-deficiency simulation matrices (commonly used values). */
+const VISION={
+  deuteranopia:[0.625,0.375,0, 0.7,0.3,0, 0,0.3,0.7],
+  protanopia:  [0.567,0.433,0, 0.558,0.442,0, 0,0.242,0.758],
+  tritanopia:  [0.95,0.05,0,   0,0.433,0.567, 0,0.475,0.525]
+};
+function simulate(rgb,mode){
+  const m=VISION[mode]; if(!m) return rgb.slice();
+  return [0,1,2].map(i=>clamp(Math.round(m[i*3]*rgb[0]+m[i*3+1]*rgb[1]+m[i*3+2]*rgb[2]),0,255));
+}
+
+/* ---------- palette generation ---------- */
+function harmonyColors(mode,n,baseHue){
+  const out=[];
+  const base=(baseHue==null?rnd(0,360):baseHue);
+  for(let i=0;i<n;i++){
+    const t=n===1?0.5:i/(n-1); // 0..1 across columns
+    let h,s,l;
+    switch(mode){
+      case "analogous":
+        h=base+(t-0.5)*90+rnd(-6,6); s=rnd(55,85); l=rnd(42,64); break;
+      case "complementary":
+        h=base+(i%2?180:0)+rnd(-14,14); s=rnd(55,88); l=38+((i*17)%34)+rnd(-4,4); break;
+      case "triadic":
+        h=base+(i%3)*120+rnd(-10,10); s=rnd(55,88); l=rnd(42,62); break;
+      case "monochrome":
+        h=base+rnd(-4,4); s=rnd(35,80); l=22+t*58; break;
+      case "pastel":
+        h=rnd(0,360); s=rnd(55,85); l=rnd(74,86); break;
+      case "vibrant":
+        h=rnd(0,360); s=rnd(85,100); l=rnd(44,60); break;
+      default: // random
+        h=rnd(0,360); s=rnd(35,95); l=rnd(30,72);
+    }
+    out.push(hslToRgb(h,s,l));
+  }
+  return out;
+}
+
+/* ---------- state ---------- */
+let state={colors:[],locked:[],harmony:"analogous",vision:"normal"};
+let saved=[];
+try{
+  const s=JSON.parse(localStorage.getItem("tools-palette-state")||"null");
+  if(s&&Array.isArray(s.colors)&&s.colors.length) state=s;
+  saved=JSON.parse(localStorage.getItem("tools-palette-saved")||"[]");
+  if(!Array.isArray(saved)) saved=[];
+}catch(e){}
+if(!state.colors.length){
+  state.colors=harmonyColors(state.harmony||"analogous",5,null).map(c=>rgbToHex(c[0],c[1],c[2]));
+  state.locked=state.colors.map(()=>false);
+}
+function persist(){
+  try{localStorage.setItem("tools-palette-state",JSON.stringify(state));}catch(e){}
+}
+function persistSaved(){
+  try{localStorage.setItem("tools-palette-saved",JSON.stringify(saved));}catch(e){}
+}
+
+/* ---------- DOM ---------- */
+const $=id=>document.getElementById(id);
+const colsEl=$("cols");
+let toastTimer;
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),1600);
+}
+function copyText(text,label){
+  const done=()=>toast("Copied "+(label||text));
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text,done));
+  }else fallbackCopy(text,done);
+}
+function fallbackCopy(text,done){
+  const ta=document.createElement("textarea");
+  ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  try{document.execCommand("copy");done();}catch(e){toast("Copy failed — select it manually");}
+  ta.remove();
+}
+
+function render(){
+  $("harmony").value=state.harmony;
+  $("vision").value=state.vision;
+  $("countLabel").textContent=state.colors.length;
+  $("visionNote").style.display=state.vision==="normal"?"none":"block";
+  colsEl.innerHTML="";
+  state.colors.forEach((hex,i)=>{
+    const rgb=hexToRgb(hex)||[128,128,128];
+    const disp=simulate(rgb,state.vision);
+    const hsl=rgbToHsl(rgb[0],rgb[1],rgb[2]);
+    const col=document.createElement("div");
+    col.className="col";
+    col.style.background=rgbToHex(disp[0],disp[1],disp[2]);
+    col.style.color=textOn(disp[0],disp[1],disp[2]);
+
+    const top=document.createElement("div"); top.className="top";
+    const lock=document.createElement("button");
+    lock.className="iconbtn";
+    lock.textContent=state.locked[i]?"🔒":"🔓";
+    lock.title=state.locked[i]?"Locked — click to unlock":"Click to lock this color";
+    lock.onclick=()=>{state.locked[i]=!state.locked[i];persist();render();};
+    const pick=document.createElement("span");
+    pick.className="pickwrap iconbtn"; pick.title="Pick a color"; pick.textContent="🎨";
+    const picker=document.createElement("input");
+    picker.type="color"; picker.value=hex.toLowerCase();
+    picker.oninput=()=>{state.colors[i]=picker.value.toUpperCase();persist();render();};
+    pick.appendChild(picker);
+    top.append(lock,pick);
+
+    const mid=document.createElement("div"); mid.className="mid";
+    const hexBtn=document.createElement("button");
+    hexBtn.className="hex"; hexBtn.textContent=hex; hexBtn.title="Copy HEX";
+    hexBtn.onclick=()=>copyText(hex);
+    const rgbStr="rgb("+rgb.join(", ")+")";
+    const hslStr="hsl("+hsl[0]+", "+hsl[1]+"%, "+hsl[2]+"%)";
+    const rgbBtn=document.createElement("button");
+    rgbBtn.className="val"; rgbBtn.textContent=rgbStr; rgbBtn.title="Copy RGB";
+    rgbBtn.onclick=()=>copyText(rgbStr);
+    const hslBtn=document.createElement("button");
+    hslBtn.className="val"; hslBtn.textContent=hslStr; hslBtn.title="Copy HSL";
+    hslBtn.onclick=()=>copyText(hslStr);
+    const hexIn=document.createElement("input");
+    hexIn.className="hexin"; hexIn.value=hex; hexIn.maxLength=7; hexIn.spellcheck=false;
+    hexIn.title="Type a hex color and press Enter";
+    hexIn.onchange=()=>{
+      const parsed=hexToRgb(hexIn.value);
+      if(parsed){state.colors[i]=rgbToHex(parsed[0],parsed[1],parsed[2]);persist();render();}
+      else{toast("Not a valid hex color");hexIn.value=hex;}
+    };
+    hexIn.onkeydown=e=>{if(e.key==="Enter")hexIn.blur();};
+    const copyBtn=document.createElement("button");
+    copyBtn.className="copybtn"; copyBtn.textContent="⧉ Copy";
+    copyBtn.onclick=()=>copyText(hex);
+    mid.append(hexBtn,rgbBtn,hslBtn,hexIn,document.createElement("br"),copyBtn);
+
+    const shades=document.createElement("div"); shades.className="shades";
+    shadesOf(rgb).forEach(sh=>{
+      const shHex=rgbToHex(sh[0],sh[1],sh[2]);
+      const sd=simulate(sh,state.vision);
+      const b=document.createElement("button");
+      b.className="shade";
+      b.style.background=rgbToHex(sd[0],sd[1],sd[2]);
+      b.title=shHex+" — click to use & copy";
+      b.onclick=()=>{state.colors[i]=shHex;persist();render();copyText(shHex);};
+      shades.appendChild(b);
+    });
+
+    col.append(top,mid,shades);
+    colsEl.appendChild(col);
+  });
+  updateExports();
+  renderSaved();
+}
+
+function updateExports(){
+  $("cssOut").value=":root {\n"+state.colors.map((c,i)=>"  --color-"+(i+1)+": "+c+";").join("\n")+"\n}";
+  $("jsonOut").value=JSON.stringify(state.colors.map(hex=>{
+    const rgb=hexToRgb(hex), hsl=rgbToHsl(rgb[0],rgb[1],rgb[2]);
+    return {hex:hex,rgb:rgb,hsl:hsl};
+  }),null,2);
+}
+
+function renderSaved(){
+  const list=$("savedList"); list.innerHTML="";
+  $("savedEmpty").style.display=saved.length?"none":"block";
+  saved.forEach((p,idx)=>{
+    const item=document.createElement("div"); item.className="saveditem";
+    const sw=document.createElement("span"); sw.className="swatches";
+    p.colors.forEach(c=>{const i=document.createElement("i");i.style.background=c;i.title=c;sw.appendChild(i);});
+    const nm=document.createElement("span"); nm.className="nm"; nm.textContent=p.name;
+    const dt=document.createElement("span"); dt.className="dt";
+    dt.textContent=new Date(p.ts).toLocaleDateString()+" · "+p.colors.join(" ");
+    const load=document.createElement("button"); load.textContent="Load";
+    load.onclick=()=>{
+      state.colors=p.colors.slice();
+      state.locked=p.colors.map(()=>false);
+      persist(); render(); toast("Loaded “"+p.name+"”");
+      window.scrollTo({top:0,behavior:"smooth"});
+    };
+    const del=document.createElement("button"); del.textContent="🗑";
+    del.title="Delete saved palette";
+    del.onclick=()=>{saved.splice(idx,1);persistSaved();renderSaved();toast("Deleted “"+p.name+"”");};
+    item.append(sw,nm,dt,load,del);
+    list.appendChild(item);
+  });
+}
+
+/* ---------- actions ---------- */
+function generate(){
+  const n=state.colors.length;
+  let baseHue=null;
+  const firstLocked=state.colors.findIndex((c,i)=>state.locked[i]);
+  if(firstLocked>=0&&["analogous","complementary","triadic","monochrome"].includes(state.harmony)){
+    const rgb=hexToRgb(state.colors[firstLocked]);
+    if(rgb) baseHue=rgbToHsl(rgb[0],rgb[1],rgb[2])[0];
+  }
+  const fresh=harmonyColors(state.harmony,n,baseHue);
+  state.colors=state.colors.map((c,i)=>state.locked[i]?c:rgbToHex(fresh[i][0],fresh[i][1],fresh[i][2]));
+  persist(); render();
+}
+function setCount(n){
+  n=clamp(n,3,8);
+  while(state.colors.length<n){
+    const c=harmonyColors(state.harmony,1,null)[0];
+    state.colors.push(rgbToHex(c[0],c[1],c[2])); state.locked.push(false);
+  }
+  state.colors.length=n; state.locked.length=n;
+  persist(); render();
+}
+$("genBtn").onclick=generate;
+$("harmony").onchange=e=>{state.harmony=e.target.value;persist();generate();};
+$("vision").onchange=e=>{state.vision=e.target.value;persist();render();};
+$("plus").onclick=()=>setCount(state.colors.length+1);
+$("minus").onclick=()=>setCount(state.colors.length-1);
+$("saveBtn").onclick=()=>{
+  const name=$("saveName").value.trim()||("Palette "+(saved.length+1));
+  saved.unshift({name:name,colors:state.colors.slice(),ts:Date.now()});
+  persistSaved(); renderSaved();
+  $("saveName").value="";
+  toast("Saved “"+name+"”");
+};
+$("saveName").onkeydown=e=>{if(e.key==="Enter")$("saveBtn").click();};
+$("copyCss").onclick=()=>copyText($("cssOut").value,"CSS variables");
+$("copyJson").onclick=()=>copyText($("jsonOut").value,"JSON");
+$("copyHexes").onclick=()=>copyText(state.colors.join(", "),"all HEX values");
+$("dlJson").onclick=()=>{
+  download(new Blob([$("jsonOut").value],{type:"application/json"}),"palette.json");
+};
+$("dlPng").onclick=()=>{
+  const W=1200,H=630,n=state.colors.length,cw=W/n;
+  const cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  const ctx=cv.getContext("2d");
+  state.colors.forEach((hex,i)=>{
+    const rgb=hexToRgb(hex);
+    ctx.fillStyle=hex; ctx.fillRect(i*cw,0,cw+1,H);
+    ctx.fillStyle=textOn(rgb[0],rgb[1],rgb[2]);
+    ctx.textAlign="center";
+    ctx.font="800 "+Math.min(44,cw/4.2)+"px system-ui, sans-serif";
+    ctx.fillText(hex,i*cw+cw/2,H-56);
+    const hsl=rgbToHsl(rgb[0],rgb[1],rgb[2]);
+    ctx.font="400 "+Math.min(24,cw/7)+"px system-ui, sans-serif";
+    ctx.globalAlpha=0.85;
+    ctx.fillText("hsl("+hsl[0]+", "+hsl[1]+"%, "+hsl[2]+"%)",i*cw+cw/2,H-24);
+    ctx.globalAlpha=1;
+  });
+  cv.toBlob(b=>{if(b)download(b,"palette.png");},"image/png");
+};
+function download(blob,name){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast("Downloaded "+name);
+}
+document.addEventListener("keydown",e=>{
+  if(e.code!=="Space"&&e.key!==" ") return;
+  const t=e.target;
+  const tag=(t&&t.tagName||"").toLowerCase();
+  if(tag==="input"||tag==="textarea"||tag==="select"||(t&&t.isContentEditable)) return;
+  e.preventDefault();
+  generate();
+});
+render();
+</script>
+</body></html>

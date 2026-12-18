@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR Code Generator · Tools</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--panel:#1a1e27;--panel2:#232936;--text:#f2f4f8;--muted:#9aa4b2;--line:#2e3648;--accent:#7dd3fc;--green:#4ade80;--red:#f87171;--amber:#fcd34d}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 50% -10%,#1d2a44,var(--bg));color:var(--text);min-height:100vh}
+main{max-width:1180px;margin:0 auto;padding:56px 20px 44px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:2.2rem;margin:6px 0 4px;letter-spacing:-.02em}
+.sub{color:var(--muted);margin:0 0 18px;max-width:760px;line-height:1.5}
+.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:16px;align-items:start}
+@media(max-width:880px){.layout{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.panel h2{font-size:.95rem;margin:0 0 12px;letter-spacing:.01em}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tabs button{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:7px 14px;font-size:.9rem;cursor:pointer;font-family:inherit}
+.tabs button:hover{color:var(--text);border-color:var(--accent)}
+.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#08111c;font-weight:750}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:5px;font-weight:600}
+.field .hint{font-size:.8rem;color:var(--muted);margin-top:4px;line-height:1.4}
+input[type=text],input[type=password],input[type=email],input[type=tel],input[type=url],input[type=number],select,textarea{width:100%;background:#12151d;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px 12px;font-size:.95rem;outline:none;font-family:inherit}
+textarea{resize:vertical;line-height:1.45}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{min-width:0}
+.check{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:.92rem;cursor:pointer;padding:6px 0}
+.check input{width:17px;height:17px;accent-color:var(--accent)}
+button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 14px;font-size:.92rem;cursor:pointer;font-family:inherit;white-space:nowrap}
+button.btn:hover:not(:disabled){border-color:var(--accent)}
+button.btn.primary{background:var(--accent);color:#08111c;font-weight:750;border-color:var(--accent)}
+button.btn:disabled{opacity:.45;cursor:not-allowed}
+.payload{background:#12151d;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;color:#c9d6e8;max-height:130px;overflow:auto;margin:0}
+.controls{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:64px;background:#12151d;border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:8px 4px;cursor:pointer;font-family:inherit;font-size:.92rem}
+.seg button small{display:block;font-size:.72rem;margin-top:1px}
+.seg button:hover{border-color:var(--accent);color:var(--text)}
+.seg button[aria-checked="true"]{background:var(--accent);border-color:var(--accent);color:#08111c;font-weight:750}
+input[type=range]{flex:1;accent-color:var(--accent);min-width:80px}
+.num{width:86px!important;flex:none}
+.colorwrap{display:flex;gap:8px;align-items:center}
+input[type=color]{width:46px;height:40px;flex:none;border:1px solid var(--line);border-radius:10px;background:#12151d;padding:3px;cursor:pointer}
+.hex{font-family:ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase}
+.preview-panel{position:sticky;top:16px}
+@media(max-width:880px){.preview-panel{position:static}}
+.canvas-wrap{display:flex;justify-content:center;background:#12151d;border:1px solid var(--line);border-radius:12px;padding:18px}
+canvas#preview{width:min(100%,380px);height:auto;image-rendering:pixelated;border-radius:4px;background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 10px}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:.83rem;color:var(--muted)}
+.chip b{color:var(--text);font-weight:650}
+.bar{height:8px;background:#12151d;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.bar>div{height:100%;background:var(--accent);border-radius:999px;transition:width .15s}
+.bar>div.full{background:var(--amber)}
+.bar>div.over{background:var(--red)}
+.cap{font-size:.85rem;color:var(--muted);margin:7px 0 0;line-height:1.45}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.actions .wide{grid-column:1/-1}
+#status{display:none;border-radius:12px;padding:10px 14px;margin-top:12px;font-size:.92rem;border:1px solid var(--line);background:#12151d;line-height:1.45}
+#status.ok{display:block;border-color:#14532d;color:var(--green)}
+#status.err{display:block;border-color:#7f1d1d;color:#fca5a5}
+#status.warn{display:block;border-color:#713f12;color:var(--amber)}
+.note{color:var(--muted);font-size:.83rem;line-height:1.5;margin:14px 0 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <a href="/tools/">← Tools</a>
+  <h1>QR Code Generator</h1>
+  <p class="sub">Make QR codes for links, WiFi, contacts, email and texts. The encoder runs entirely in your browser — nothing you type is sent anywhere or saved.</p>
+
+  <div class="layout">
+    <section class="panel" aria-label="QR content and options">
+      <div class="tabs" role="tablist" aria-label="QR type">
+        <button role="tab" data-tab="text" aria-selected="true">Text / URL</button>
+        <button role="tab" data-tab="wifi" aria-selected="false">WiFi</button>
+        <button role="tab" data-tab="vcard" aria-selected="false">Contact (vCard)</button>
+        <button role="tab" data-tab="email" aria-selected="false">Email</button>
+        <button role="tab" data-tab="sms" aria-selected="false">SMS</button>
+      </div>
+
+      <div data-pane="text">
+        <div class="field">
+          <label for="fText">Text or URL</label>
+          <textarea id="fText" rows="4" placeholder="https://example.com" spellcheck="false">https://coolpython53.github.io/tools/</textarea>
+          <div class="hint">URLs should start with https:// so phones open them as links. Emoji and other Unicode work too.</div>
+        </div>
+      </div>
+
+      <div data-pane="wifi" hidden>
+        <div class="field"><label for="fSsid">Network name (SSID)</label><input id="fSsid" type="text" placeholder="MyWiFi" autocomplete="off"></div>
+        <div class="grid2">
+          <div class="field">
+            <label for="fWifiPass">Password</label>
+            <div class="row"><input id="fWifiPass" type="password" autocomplete="off"><button class="btn" id="togglePass" type="button">Show</button></div>
+          </div>
+          <div class="field"><label for="fSecurity">Security</label>
+            <select id="fSecurity"><option value="WPA">WPA / WPA2 / WPA3</option><option value="WEP">WEP</option><option value="nopass">None (open)</option></select>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="fHidden"> Hidden network</label>
+        <div class="hint">Scanning the code offers to join this network. Anyone who can see the code can read the password from it — treat it like the password itself.</div>
+      </div>
+
+      <div data-pane="vcard" hidden>
+        <div class="field"><label for="fName">Full name</label><input id="fName" type="text" placeholder="Ada Lovelace" autocomplete="off"></div>
+        <div class="grid2">
+          <div class="field"><label for="fPhone">Phone</label><input id="fPhone" type="tel" placeholder="+1 555 010 1234" autocomplete="off"></div>
+          <div class="field"><label for="fVEmail">Email</label><input id="fVEmail" type="email" placeholder="ada@example.com" autocomplete="off"></div>
+          <div class="field"><label for="fOrg">Organization</label><input id="fOrg" type="text" placeholder="Analytical Engines Inc." autocomplete="off"></div>
+          <div class="field"><label for="fUrl">Website</label><input id="fUrl" type="url" placeholder="https://example.com" autocomplete="off"></div>
+        </div>
+        <div class="hint">Scanning offers to save this as a contact (vCard 3.0). Only the name is required.</div>
+      </div>
+
+      <div data-pane="email" hidden>
+        <div class="field"><label for="fTo">To</label><input id="fTo" type="email" placeholder="someone@example.com" autocomplete="off"></div>
+        <div class="field"><label for="fSubject">Subject</label><input id="fSubject" type="text" autocomplete="off"></div>
+        <div class="field"><label for="fBody">Body</label><textarea id="fBody" rows="3"></textarea></div>
+      </div>
+
+      <div data-pane="sms" hidden>
+        <div class="field"><label for="fSmsNum">Phone number</label><input id="fSmsNum" type="tel" placeholder="+1 555 010 1234" autocomplete="off"></div>
+        <div class="field"><label for="fSmsMsg">Message</label><textarea id="fSmsMsg" rows="3"></textarea></div>
+      </div>
+
+      <div class="field" style="margin-top:14px">
+        <label>Encoded content</label>
+        <pre class="payload" id="payloadView"></pre>
+      </div>
+
+      <div class="controls">
+        <h2>Options</h2>
+        <div class="field">
+          <label>Error correction</label>
+          <div class="seg" id="ecSeg" role="radiogroup" aria-label="Error correction level">
+            <button data-ec="L" aria-checked="false">L<small>~7% repair</small></button>
+            <button data-ec="M" aria-checked="true">M<small>~15% repair</small></button>
+            <button data-ec="Q" aria-checked="false">Q<small>~25% repair</small></button>
+            <button data-ec="H" aria-checked="false">H<small>~30% repair</small></button>
+          </div>
+          <div class="hint">Higher levels survive more damage or a logo on top, but fit less text and make a denser code.</div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="sizeRange">Image size (px)</label>
+            <div class="row"><input type="range" id="sizeRange" min="128" max="1024" step="16" value="512"><input type="number" class="num" id="sizeNum" min="128" max="1024" step="16" value="512"></div>
+          </div>
+          <div class="field"><label for="marginRange">Quiet-zone margin (modules)</label>
+            <div class="row"><input type="range" id="marginRange" min="0" max="8" step="1" value="4"><input type="number" class="num" id="marginNum" min="0" max="8" step="1" value="4"></div>
+            <div class="hint">4 is the standard scanners expect. 0 can fail to scan.</div>
+          </div>
+          <div class="field"><label for="fgColor">Foreground</label>
+            <div class="colorwrap"><input type="color" id="fgColor" value="#000000"><input type="text" class="hex" id="fgHex" value="#000000" maxlength="7" spellcheck="false"></div>
+          </div>
+          <div class="field"><label for="bgColor">Background</label>
+            <div class="colorwrap"><input type="color" id="bgColor" value="#ffffff"><input type="text" class="hex" id="bgHex" value="#FFFFFF" maxlength="7" spellcheck="false"></div>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn" id="swapColors" type="button">Swap colors</button>
+          <button class="btn" id="resetColors" type="button">Black on white</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel preview-panel" aria-label="Preview and download">
+      <h2>Preview</h2>
+      <div class="canvas-wrap"><canvas id="preview" width="512" height="512"></canvas></div>
+      <div class="chips" id="infoChips"></div>
+      <div class="bar" aria-hidden="true"><div id="capBar" style="width:0%"></div></div>
+      <p class="cap" id="capText"></p>
+      <div class="actions">
+        <button class="btn primary" id="dlPng" type="button">Download PNG</button>
+        <button class="btn" id="dlSvg" type="button">Download SVG</button>
+        <button class="btn" id="copyImg" type="button">Copy image</button>
+        <button class="btn" id="copyText" type="button">Copy encoded text</button>
+      </div>
+      <div id="status" role="status"></div>
+      <p class="note">Byte-mode QR, UTF-8, versions 1–10 chosen automatically. Settings (type, size, colors…) are remembered on this device; the content you type — including WiFi passwords — is not stored.</p>
+    </section>
+  </div>
+</main>
+
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+/* QR-ENCODER-START
+   Self-contained QR encoder: byte mode, UTF-8, versions 1-10,
+   Reed-Solomon over GF(256), mask chosen by the four penalty rules. */
+const QrEncoder = (() => {
+  // Per version (1-10) and EC level: [EC codewords per block,
+  // [[number of blocks, data codewords per block], ...group1, group2]]
+  const EC_TABLE = {
+    1:{L:[7,[[1,19]]],       M:[10,[[1,16]]],       Q:[13,[[1,13]]],            H:[17,[[1,9]]]},
+    2:{L:[10,[[1,34]]],      M:[16,[[1,28]]],       Q:[22,[[1,22]]],            H:[28,[[1,16]]]},
+    3:{L:[15,[[1,55]]],      M:[26,[[1,44]]],       Q:[18,[[2,17]]],            H:[22,[[2,13]]]},
+    4:{L:[20,[[1,80]]],      M:[18,[[2,32]]],       Q:[26,[[2,24]]],            H:[16,[[4,9]]]},
+    5:{L:[26,[[1,108]]],     M:[24,[[2,43]]],       Q:[18,[[2,15],[2,16]]],    H:[22,[[2,11],[2,12]]]},
+    6:{L:[18,[[2,68]]],      M:[16,[[4,27]]],       Q:[24,[[4,19]]],            H:[28,[[4,15]]]},
+    7:{L:[20,[[2,78]]],      M:[18,[[4,31]]],       Q:[18,[[2,14],[4,15]]],    H:[26,[[4,13],[1,14]]]},
+    8:{L:[24,[[2,97]]],      M:[22,[[2,38],[2,39]]],Q:[22,[[4,18],[2,19]]],    H:[26,[[4,14],[2,15]]]},
+    9:{L:[30,[[2,116]]],     M:[22,[[3,36],[2,37]]],Q:[20,[[4,16],[4,17]]],    H:[24,[[4,12],[4,13]]]},
+    10:{L:[18,[[2,68],[2,69]]],M:[26,[[4,43],[1,44]]],Q:[24,[[6,19],[2,20]]],  H:[28,[[6,15],[2,16]]]}
+  };
+  const ALIGNMENT = {1:[],2:[6,18],3:[6,22],4:[6,26],5:[6,30],6:[6,34],
+                     7:[6,22,38],8:[6,24,42],9:[6,26,46],10:[6,28,50]};
+  const REMAINDER_BITS = {1:0,2:7,3:7,4:7,5:7,6:7,7:0,8:0,9:0,10:0};
+  const EC_FORMAT_BITS = {L:0b01, M:0b00, Q:0b11, H:0b10};
+  const MAX_VERSION = 10;
+
+  // GF(256) with primitive polynomial x^8+x^4+x^3+x^2+1 (0x11D), generator 2.
+  const GF_EXP = new Array(512), GF_LOG = new Array(256);
+  (() => { let x = 1; for (let i = 0; i < 255; i++) { GF_EXP[i] = x; GF_LOG[x] = i;
+    x <<= 1; if (x & 0x100) x ^= 0x11D; } for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255]; })();
+  const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
+
+  function rsDivisor(degree) {
+    const result = new Array(degree).fill(0);
+    result[degree - 1] = 1;
+    let root = 1;
+    for (let i = 0; i < degree; i++) {
+      for (let j = 0; j < result.length; j++) {
+        result[j] = gfMul(result[j], root);
+        if (j + 1 < result.length) result[j] ^= result[j + 1];
+      }
+      root = gfMul(root, 0x02);
+    }
+    return result;
+  }
+  function rsRemainder(data, divisor) {
+    const result = new Array(divisor.length).fill(0);
+    for (const b of data) {
+      const factor = b ^ result.shift();
+      result.push(0);
+      divisor.forEach((coef, i) => { result[i] ^= gfMul(coef, factor); });
+    }
+    return result;
+  }
+
+  function utf8Bytes(str) {
+    const out = [];
+    for (let i = 0; i < str.length; i++) {
+      let cp = str.codePointAt(i);
+      if (cp > 0xFFFF) i++; // skip low surrogate
+      if (cp < 0x80) out.push(cp);
+      else if (cp < 0x800) out.push(0xC0 | (cp >> 6), 0x80 | (cp & 0x3F));
+      else if (cp < 0x10000) out.push(0xE0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+      else out.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3F), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+    }
+    return out;
+  }
+
+  const dataCodewords = (version, ec) =>
+    EC_TABLE[version][ec][1].reduce((sum, [n, per]) => sum + n * per, 0);
+  const countBits = version => version <= 9 ? 8 : 16; // byte mode
+  const maxBytes = (version, ec) =>
+    Math.floor((dataCodewords(version, ec) * 8 - 4 - countBits(version)) / 8);
+
+  function buildDataCodewords(bytes, version, ec) {
+    const capacityBits = dataCodewords(version, ec) * 8;
+    const bits = [];
+    const push = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    push(0b0100, 4);                       // byte mode
+    push(bytes.length, countBits(version));
+    bytes.forEach(b => push(b, 8));
+    push(0, Math.min(4, capacityBits - bits.length)); // terminator
+    while (bits.length % 8) bits.push(0);
+    for (let pad = 0xEC; bits.length < capacityBits; pad ^= 0xEC ^ 0x11)
+      push(pad, 8);
+    const out = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let byte = 0;
+      for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j];
+      out.push(byte);
+    }
+    return out;
+  }
+
+  function interleaveWithEc(data, version, ec) {
+    const [ecPerBlock, groups] = EC_TABLE[version][ec];
+    const divisor = rsDivisor(ecPerBlock);
+    const blocks = [], ecBlocks = [];
+    let offset = 0;
+    for (const [count, per] of groups) {
+      for (let i = 0; i < count; i++) {
+        const block = data.slice(offset, offset + per);
+        offset += per;
+        blocks.push(block);
+        ecBlocks.push(rsRemainder(block, divisor));
+      }
+    }
+    const out = [];
+    const maxData = Math.max(...blocks.map(b => b.length));
+    for (let i = 0; i < maxData; i++)
+      for (const block of blocks) if (i < block.length) out.push(block[i]);
+    for (let i = 0; i < ecPerBlock; i++)
+      for (const block of ecBlocks) out.push(block[i]);
+    return { codewords: out, blocks, ecBlocks };
+  }
+
+  function formatBits(ec, mask) {
+    const data = (EC_FORMAT_BITS[ec] << 3) | mask;
+    let rem = data;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ (((rem >>> 9) & 1) * 0x537);
+    return ((data << 10) | rem) ^ 0x5412;
+  }
+  function versionBits(version) {
+    let rem = version;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ (((rem >>> 11) & 1) * 0x1F25);
+    return (version << 12) | rem;
+  }
+  const bitAt = (value, i) => ((value >>> i) & 1) === 1;
+
+  function buildBaseMatrix(version) {
+    const size = version * 4 + 17;
+    const modules = Array.from({length: size}, () => new Array(size).fill(false));
+    const isFunction = Array.from({length: size}, () => new Array(size).fill(false));
+    const setFn = (x, y, dark) => {
+      if (x >= 0 && x < size && y >= 0 && y < size) { modules[y][x] = dark; isFunction[y][x] = true; }
+    };
+    // Timing patterns (finder patterns overwrite their parts below).
+    for (let i = 0; i < size; i++) { setFn(6, i, i % 2 === 0); setFn(i, 6, i % 2 === 0); }
+    // Finder patterns with separators.
+    const finder = (cx, cy) => {
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const dist = Math.max(Math.abs(dx), Math.abs(dy));
+        setFn(cx + dx, cy + dy, dist !== 2 && dist !== 4);
+      }
+    };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    // Alignment patterns (skipping the three finder corners).
+    const centers = ALIGNMENT[version];
+    for (const cy of centers) for (const cx of centers) {
+      const first = centers[0], last = centers[centers.length - 1];
+      if ((cx === first && cy === first) || (cx === first && cy === last) ||
+          (cx === last && cy === first)) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++)
+        setFn(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }
+    // Reserve format-information cells (real bits drawn per mask later).
+    drawFormat(modules, setFn, size, 0);
+    // Version information (versions 7+).
+    if (version >= 7) {
+      const bits = versionBits(version);
+      for (let i = 0; i < 18; i++) {
+        const dark = bitAt(bits, i);
+        setFn(size - 11 + (i % 3), Math.floor(i / 3), dark);
+        setFn(Math.floor(i / 3), size - 11 + (i % 3), dark);
+      }
+    }
+    return { size, modules, isFunction };
+  }
+
+  function drawFormat(modules, setFn, size, bits) {
+    for (let i = 0; i <= 5; i++) setFn(8, i, bitAt(bits, i));
+    setFn(8, 7, bitAt(bits, 6));
+    setFn(8, 8, bitAt(bits, 7));
+    setFn(7, 8, bitAt(bits, 8));
+    for (let i = 9; i < 15; i++) setFn(14 - i, 8, bitAt(bits, i));
+    for (let i = 0; i < 8; i++) setFn(size - 1 - i, 8, bitAt(bits, i));
+    for (let i = 8; i < 15; i++) setFn(8, size - 15 + i, bitAt(bits, i));
+    setFn(8, size - 8, true); // dark module
+  }
+
+  function placeData(modules, isFunction, size, codewords, version) {
+    const bits = [];
+    codewords.forEach(b => { for (let i = 7; i >= 0; i--) bits.push((b >>> i) & 1); });
+    for (let i = 0; i < REMAINDER_BITS[version]; i++) bits.push(0);
+    let idx = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5; // skip vertical timing column
+      const upward = ((right + 1) & 2) === 0;
+      for (let vert = 0; vert < size; vert++) {
+        for (let j = 0; j < 2; j++) {
+          const x = right - j;
+          const y = upward ? size - 1 - vert : vert;
+          if (!isFunction[y][x]) {
+            modules[y][x] = idx < bits.length && bits[idx] === 1;
+            idx++;
+          }
+        }
+      }
+    }
+  }
+
+  const MASK_FNS = [
+    (r, c) => (r + c) % 2 === 0,
+    (r, c) => r % 2 === 0,
+    (r, c) => c % 3 === 0,
+    (r, c) => (r + c) % 3 === 0,
+    (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+    (r, c) => ((r * c) % 2 + (r * c) % 3) === 0,
+    (r, c) => (((r * c) % 2 + (r * c) % 3) % 2) === 0,
+    (r, c) => (((r + c) % 2 + (r * c) % 3) % 2) === 0
+  ];
+
+  function penaltyScore(m) {
+    const size = m.length;
+    let score = 0;
+    const lines = [];
+    for (let y = 0; y < size; y++) lines.push(m[y]);
+    for (let x = 0; x < size; x++) lines.push(m.map(row => row[x]));
+    // Rule 1: runs of 5+ same-color modules.
+    for (const line of lines) {
+      let runColor = line[0], runLen = 1;
+      for (let i = 1; i <= size; i++) {
+        if (i < size && line[i] === runColor) runLen++;
+        else {
+          if (runLen >= 5) score += 3 + (runLen - 5);
+          if (i < size) { runColor = line[i]; runLen = 1; }
+        }
+      }
+    }
+    // Rule 2: 2x2 blocks of the same color.
+    for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++)
+      if (m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1])
+        score += 3;
+    // Rule 3: finder-like 1:1:3:1:1 pattern with 4 light modules on a side
+    // (the quiet zone beyond the edge counts as light).
+    const patterns = [[1,0,1,1,1,0,1,0,0,0,0], [0,0,0,0,1,0,1,1,1,0,1]];
+    for (const line of lines) {
+      const padded = [0,0,0,0, ...line.map(v => v ? 1 : 0), 0,0,0,0];
+      for (let i = 0; i + 11 <= padded.length; i++)
+        for (const p of patterns)
+          if (p.every((v, j) => padded[i + j] === v)) score += 40;
+    }
+    // Rule 4: deviation of the dark-module proportion from 50%.
+    let dark = 0;
+    m.forEach(row => row.forEach(v => { if (v) dark++; }));
+    const total = size * size;
+    const k = Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1;
+    score += Math.max(0, k) * 10;
+    return score;
+  }
+
+  function encode(text, ec) {
+    if (!EC_FORMAT_BITS.hasOwnProperty(ec)) throw new Error("Unknown EC level: " + ec);
+    const bytes = utf8Bytes(text);
+    let version = 0;
+    for (let v = 1; v <= MAX_VERSION; v++) {
+      if (4 + countBits(v) + bytes.length * 8 <= dataCodewords(v, ec) * 8) { version = v; break; }
+    }
+    if (!version) {
+      const err = new Error("Text is too long: " + bytes.length + " bytes, but version " +
+        MAX_VERSION + "-" + ec + " holds at most " + maxBytes(MAX_VERSION, ec) + " bytes.");
+      err.code = "TOO_LONG"; err.byteLength = bytes.length;
+      err.maxBytes = maxBytes(MAX_VERSION, ec);
+      throw err;
+    }
+    const data = buildDataCodewords(bytes, version, ec);
+    const { codewords, blocks, ecBlocks } = interleaveWithEc(data, version, ec);
+    const base = buildBaseMatrix(version);
+    placeData(base.modules, base.isFunction, base.size, codewords, version);
+
+    let best = null;
+    for (let mask = 0; mask < 8; mask++) {
+      const modules = base.modules.map(row => row.slice());
+      for (let y = 0; y < base.size; y++) for (let x = 0; x < base.size; x++)
+        if (!base.isFunction[y][x] && MASK_FNS[mask](y, x)) modules[y][x] = !modules[y][x];
+      drawFormat(modules, (x, y, dark) => { modules[y][x] = dark; },
+                 base.size, formatBits(ec, mask));
+      const penalty = penaltyScore(modules);
+      if (!best || penalty < best.penalty) best = { modules, mask, penalty };
+    }
+    return {
+      version, size: base.size, modules: best.modules, mask: best.mask,
+      penalty: best.penalty, ecLevel: ec, byteLength: bytes.length,
+      dataCodewordCount: dataCodewords(version, ec),
+      maxBytesForVersion: maxBytes(version, ec),
+      maxBytesOverall: maxBytes(MAX_VERSION, ec),
+      dataCodewords: data, codewords, blocks, ecBlocks
+    };
+  }
+
+  return { encode, utf8Bytes, formatBits, versionBits, rsDivisor, rsRemainder,
+           gfMul, maxBytes, dataCodewords, MAX_VERSION };
+})();
+/* QR-ENCODER-END */
+if (typeof module !== "undefined" && module.exports) module.exports = QrEncoder;
+
+/* ---------------- UI ---------------- */
+const $ = id => document.getElementById(id);
+const SETTINGS_KEY = "tools.qrcode.settings.v1";
+const state = { tab: "text", ec: "M", size: 512, margin: 4, fg: "#000000", bg: "#ffffff" };
+try {
+  const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+  for (const k of Object.keys(state)) if (saved[k] !== undefined) state[k] = saved[k];
+} catch (e) { /* settings are best-effort */ }
+const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state)); } catch (e) {} };
+
+let current = null;      // last successful QrEncoder result
+let currentPayload = "";
+let statusTimer = null;
+function setStatus(msg, kind, sticky) {
+  const el = $("status");
+  clearTimeout(statusTimer);
+  if (!msg) { el.className = ""; el.textContent = ""; return; }
+  el.className = kind || "ok";
+  el.textContent = msg;
+  if (!sticky) statusTimer = setTimeout(() => setStatus(""), 4200);
+}
+
+const escWifi = s => s.replace(/([\\;,:"])/g, "\\$1");
+const escVCard = s => s.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([;,])/g, "\\$1");
+
+function buildPayload() {
+  const v = id => $(id).value.trim();
+  switch (state.tab) {
+    case "wifi": {
+      if (!v("fSsid")) return "";
+      const sec = $("fSecurity").value;
+      let p = "WIFI:T:" + sec + ";S:" + escWifi(v("fSsid")) + ";";
+      if (sec !== "nopass" && $("fWifiPass").value) p += "P:" + escWifi($("fWifiPass").value) + ";";
+      if ($("fHidden").checked) p += "H:true;";
+      return p + ";";
+    }
+    case "vcard": {
+      if (!v("fName")) return "";
+      const lines = ["BEGIN:VCARD", "VERSION:3.0", "FN:" + escVCard(v("fName"))];
+      if (v("fPhone")) lines.push("TEL;TYPE=CELL:" + escVCard(v("fPhone")));
+      if (v("fVEmail")) lines.push("EMAIL:" + escVCard(v("fVEmail")));
+      if (v("fOrg")) lines.push("ORG:" + escVCard(v("fOrg")));
+      if (v("fUrl")) lines.push("URL:" + escVCard(v("fUrl")));
+      lines.push("END:VCARD");
+      return lines.join("\r\n");
+    }
+    case "email": {
+      if (!v("fTo")) return "";
+      const q = [];
+      if (v("fSubject")) q.push("subject=" + encodeURIComponent(v("fSubject")));
+      if ($("fBody").value) q.push("body=" + encodeURIComponent($("fBody").value));
+      return "mailto:" + v("fTo") + (q.length ? "?" + q.join("&") : "");
+    }
+    case "sms": {
+      if (!v("fSmsNum")) return "";
+      return "SMSTO:" + v("fSmsNum") + ($("fSmsMsg").value ? ":" + $("fSmsMsg").value : "");
+    }
+    default:
+      return $("fText").value;
+  }
+}
+const EMPTY_HINTS = {
+  text: "Type some text or a URL to generate a code.",
+  wifi: "Enter the network name (SSID) to generate a code.",
+  vcard: "Enter a name to generate a contact code.",
+  email: "Enter an email address to generate a code.",
+  sms: "Enter a phone number to generate a code."
+};
+
+function luminance(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(n >> 16 & 255) + 0.7152 * f(n >> 8 & 255) + 0.0722 * f(n & 255);
+}
+
+function drawToCanvas(canvas, qr, px) {
+  canvas.width = px; canvas.height = px;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = state.bg;
+  ctx.fillRect(0, 0, px, px);
+  if (!qr) return;
+  const total = qr.size + state.margin * 2;
+  const edge = i => Math.round(i * px / total); // integer edges: crisp at any size
+  ctx.fillStyle = state.fg;
+  for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) {
+    if (!qr.modules[y][x]) continue;
+    const x0 = edge(x + state.margin), x1 = edge(x + state.margin + 1);
+    const y0 = edge(y + state.margin), y1 = edge(y + state.margin + 1);
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  }
+}
+
+function buildSvg(qr) {
+  const total = qr.size + state.margin * 2;
+  let d = "";
+  for (let y = 0; y < qr.size; y++) {
+    let x = 0;
+    while (x < qr.size) {
+      if (!qr.modules[y][x]) { x++; continue; }
+      let run = 1;
+      while (x + run < qr.size && qr.modules[y][x + run]) run++;
+      d += "M" + (x + state.margin) + " " + (y + state.margin) + "h" + run + "v1h-" + run + "z";
+      x += run;
+    }
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + state.size + '" height="' + state.size +
+    '" viewBox="0 0 ' + total + " " + total + '" shape-rendering="crispEdges">' +
+    '<rect width="' + total + '" height="' + total + '" fill="' + state.bg + '"/>' +
+    '<path d="' + d + '" fill="' + state.fg + '"/></svg>';
+}
+
+function render() {
+  currentPayload = buildPayload();
+  $("payloadView").textContent = currentPayload || "(nothing yet)";
+  const buttons = ["dlPng", "dlSvg", "copyImg", "copyText"];
+  current = null;
+
+  if (!currentPayload) {
+    drawToCanvas($("preview"), null, state.size);
+    $("infoChips").innerHTML = "";
+    $("capBar").style.width = "0%"; $("capBar").className = "";
+    $("capText").textContent = EMPTY_HINTS[state.tab];
+    buttons.forEach(id => $(id).disabled = true);
+    setStatus("");
+    return;
+  }
+  let qr;
+  try {
+    qr = QrEncoder.encode(currentPayload, state.ec);
+  } catch (err) {
+    drawToCanvas($("preview"), null, state.size);
+    $("infoChips").innerHTML = "";
+    $("capBar").style.width = "100%"; $("capBar").className = "over";
+    $("capText").textContent = err.byteLength + " bytes — over the " + err.maxBytes +
+      "-byte limit for version 10-" + state.ec + ".";
+    buttons.forEach(id => $(id).disabled = id !== "copyText");
+    setStatus("Too long for a version 10 code at error correction " + state.ec +
+      " (" + err.byteLength + " of max " + err.maxBytes + " bytes). Shorten the content" +
+      (state.ec !== "L" ? ", or lower the error correction level." : "."), "err", true);
+    return;
+  }
+  current = qr;
+  drawToCanvas($("preview"), qr, state.size);
+  buttons.forEach(id => $(id).disabled = false);
+  const chars = [...currentPayload].length;
+  $("infoChips").innerHTML =
+    "<span class='chip'>Version <b>" + qr.version + "</b></span>" +
+    "<span class='chip'><b>" + qr.size + " × " + qr.size + "</b> modules</span>" +
+    "<span class='chip'>EC <b>" + qr.ecLevel + "</b></span>" +
+    "<span class='chip'>Mask <b>" + qr.mask + "</b></span>" +
+    "<span class='chip'><b>" + state.size + " × " + state.size + "</b> px</span>";
+  const pct = Math.min(100, qr.byteLength / qr.maxBytesForVersion * 100);
+  $("capBar").style.width = pct + "%";
+  $("capBar").className = pct > 92 ? "full" : "";
+  $("capText").textContent = chars + " characters · " + qr.byteLength + " UTF-8 bytes · " +
+    "version " + qr.version + "-" + qr.ecLevel + " holds up to " + qr.maxBytesForVersion +
+    " bytes (max " + qr.maxBytesOverall + " bytes at version 10-" + qr.ecLevel + ").";
+
+  const fgL = luminance(state.fg), bgL = luminance(state.bg);
+  const ratio = (Math.max(fgL, bgL) + 0.05) / (Math.min(fgL, bgL) + 0.05);
+  if (fgL > bgL)
+    setStatus("Heads up: the foreground is lighter than the background. Many scanners can't read inverted codes.", "warn", true);
+  else if (ratio < 3)
+    setStatus("Heads up: low contrast (" + ratio.toFixed(1) + ":1) — this may not scan reliably. Darker foreground / lighter background works best.", "warn", true);
+  else if (state.margin < 2)
+    setStatus("Heads up: a quiet-zone margin under 2 modules can make the code hard to scan. 4 is standard.", "warn", true);
+  else setStatus("");
+}
+
+function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const fileBase = () => "qrcode-" + state.tab;
+
+$("dlPng").addEventListener("click", () => {
+  if (!current) return;
+  const canvas = document.createElement("canvas");
+  drawToCanvas(canvas, current, state.size);
+  canvas.toBlob(blob => {
+    if (blob) { download(blob, fileBase() + ".png"); setStatus("PNG downloaded (" + state.size + " × " + state.size + " px)."); }
+    else setStatus("Couldn't create the PNG in this browser.", "err");
+  }, "image/png");
+});
+$("dlSvg").addEventListener("click", () => {
+  if (!current) return;
+  download(new Blob([buildSvg(current)], {type: "image/svg+xml"}), fileBase() + ".svg");
+  setStatus("SVG downloaded — it scales to any size without blurring.");
+});
+$("copyImg").addEventListener("click", async () => {
+  if (!current) return;
+  const canvas = document.createElement("canvas");
+  drawToCanvas(canvas, current, state.size);
+  try {
+    if (!navigator.clipboard || typeof ClipboardItem === "undefined")
+      throw new Error("unsupported");
+    const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+    if (!blob) throw new Error("no blob");
+    await navigator.clipboard.write([new ClipboardItem({"image/png": blob})]);
+    setStatus("QR image copied — paste it anywhere.");
+  } catch (e) {
+    setStatus("Copying images isn't available here (needs a secure page and browser support). Download the PNG instead.", "warn");
+  }
+});
+$("copyText").addEventListener("click", async () => {
+  if (!currentPayload) return;
+  try {
+    await navigator.clipboard.writeText(currentPayload);
+    setStatus("Encoded text copied.");
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = currentPayload;
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand && document.execCommand("copy");
+    ta.remove();
+    setStatus(ok ? "Encoded text copied." : "Copy failed — select the encoded content above and copy it manually.",
+              ok ? "ok" : "warn");
+  }
+});
+
+/* Tabs */
+document.querySelectorAll(".tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.tab = btn.dataset.tab;
+    syncTabs(); saveSettings(); render();
+  });
+});
+function syncTabs() {
+  document.querySelectorAll(".tabs button").forEach(b =>
+    b.setAttribute("aria-selected", b.dataset.tab === state.tab ? "true" : "false"));
+  document.querySelectorAll("[data-pane]").forEach(p =>
+    p.hidden = p.dataset.pane !== state.tab);
+}
+
+/* EC level */
+document.querySelectorAll("#ecSeg button").forEach(btn => {
+  btn.addEventListener("click", () => { state.ec = btn.dataset.ec; syncEc(); saveSettings(); render(); });
+});
+function syncEc() {
+  document.querySelectorAll("#ecSeg button").forEach(b =>
+    b.setAttribute("aria-checked", b.dataset.ec === state.ec ? "true" : "false"));
+}
+
+/* Size / margin */
+function bindRange(rangeId, numId, key, min, max) {
+  const range = $(rangeId), num = $(numId);
+  const apply = val => {
+    val = Math.max(min, Math.min(max, Math.round(Number(val) || min)));
+    state[key] = val; range.value = val; num.value = val;
+    saveSettings(); render();
+  };
+  range.addEventListener("input", () => apply(range.value));
+  num.addEventListener("change", () => apply(num.value));
+  range.value = state[key]; num.value = state[key];
+}
+bindRange("sizeRange", "sizeNum", "size", 128, 1024);
+bindRange("marginRange", "marginNum", "margin", 0, 8);
+
+/* Colors */
+function bindColor(colorId, hexId, key) {
+  const color = $(colorId), hex = $(hexId);
+  const show = () => { color.value = state[key]; hex.value = state[key].toUpperCase(); };
+  color.addEventListener("input", () => { state[key] = color.value; hex.value = color.value.toUpperCase(); saveSettings(); render(); });
+  hex.addEventListener("change", () => {
+    let val = hex.value.trim();
+    if (/^[0-9a-fA-F]{6}$/.test(val)) val = "#" + val;
+    if (/^#[0-9a-fA-F]{6}$/.test(val)) { state[key] = val.toLowerCase(); show(); saveSettings(); render(); }
+    else { show(); setStatus("Colors need a hex value like #1A2B3C.", "warn"); }
+  });
+  show();
+  return show;
+}
+const showFg = bindColor("fgColor", "fgHex", "fg");
+const showBg = bindColor("bgColor", "bgHex", "bg");
+$("swapColors").addEventListener("click", () => {
+  [state.fg, state.bg] = [state.bg, state.fg];
+  showFg(); showBg(); saveSettings(); render();
+});
+$("resetColors").addEventListener("click", () => {
+  state.fg = "#000000"; state.bg = "#ffffff";
+  showFg(); showBg(); saveSettings(); render();
+});
+
+/* Content fields: live update */
+["fText","fSsid","fWifiPass","fSecurity","fHidden","fName","fPhone","fVEmail","fOrg",
+ "fUrl","fTo","fSubject","fBody","fSmsNum","fSmsMsg"].forEach(id => {
+  $(id).addEventListener("input", render);
+  $(id).addEventListener("change", render);
+});
+$("togglePass").addEventListener("click", () => {
+  const input = $("fWifiPass");
+  const showing = input.type === "text";
+  input.type = showing ? "password" : "text";
+  $("togglePass").textContent = showing ? "Show" : "Hide";
+});
+
+/* Validate restored settings, then first render. */
+if (!["text","wifi","vcard","email","sms"].includes(state.tab)) state.tab = "text";
+if (!["L","M","Q","H"].includes(state.ec)) state.ec = "M";
+state.size = Math.max(128, Math.min(1024, Math.round(state.size) || 512));
+state.margin = Math.max(0, Math.min(8, Math.round(state.margin) || 0));
+for (const k of ["fg", "bg"]) if (!/^#[0-9a-fA-F]{6}$/.test(state[k])) state[k] = k === "fg" ? "#000000" : "#ffffff";
+$("sizeRange").value = $("sizeNum").value = state.size;
+$("marginRange").value = $("marginNum").value = state.margin;
+showFg(); showBg(); syncTabs(); syncEc();
+render();
+</script>
+</body>
+</html>

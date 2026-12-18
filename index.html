@@ -41,6 +41,8 @@ footer a{color:var(--accent)}
   <div class="grid" id="grid-developer"></div>
   <h2 class="section-title">🤝 Community</h2>
   <div class="grid" id="grid-community"></div>
+  <h2 class="section-title">🧰 Utilities</h2>
+  <div class="grid" id="grid-utilities"></div>
 </main>
 <footer><a href="https://github.com/coolpython53/tools">coolpython53/tools</a> on GitHub</footer>
 <script>
@@ -98,10 +100,20 @@ const KNOWN = {
   "Polls": {section:"community", icon:"🗳️", title:"Polls", desc:"Vote & see results"},
   "Profiles": {section:"community", icon:"👥", title:"Profiles", desc:"User directory"},
   "Showcase": {section:"community", icon:"🌟", title:"Showcase", desc:"Share your projects"},
+  "FileConverter": {section:"utilities", icon:"🔄", title:"File Converter", desc:"Images, audio, text, base64"},
+  "ImageCompressor": {section:"utilities", icon:"🗜️", title:"Image Compressor", desc:"Shrink images, compare"},
+  "QrCode": {section:"utilities", icon:"🔳", title:"QR Generator", desc:"Text, WiFi, vCard codes"},
+  "PasswordGen": {section:"utilities", icon:"🔑", title:"Password Generator", desc:"Strong passwords & phrases"},
+  "UnitConverter": {section:"utilities", icon:"📐", title:"Unit Converter", desc:"Length, mass, temp & more"},
+  "Calculator": {section:"utilities", icon:"🧮", title:"Calculator", desc:"Scientific, with history"},
+  "Spreadsheet": {section:"utilities", icon:"📊", title:"Spreadsheet", desc:"Formulas & CSV"},
+  "ScreenshotEditor": {section:"utilities", icon:"📸", title:"Screenshot Editor", desc:"Annotate, blur, crop"},
+  "Palette": {section:"utilities", icon:"🎨", title:"Color Palette", desc:"Generate & export colors"},
+  "Checksum": {section:"utilities", icon:"🔐", title:"Checksum", desc:"MD5 & SHA file hashes"},
   "Sandbox": {section:"sandbox", icon:"⛏️", color:"#4ade80", desc:"2D Sandbox — mine, build, craft, survive the night. World saves to your Sheet."}
 };
 const COLORS = ["#7dd3fc","#f0abfc","#fda4af","#fcd34d","#86efac","#a5b4fc","#fdba74"];
-const grids = {productivity:document.getElementById("grid-productivity"), arcade:document.getElementById("grid-arcade"), sandbox:document.getElementById("grid-sandbox"), developer:document.getElementById("grid-developer"), community:document.getElementById("grid-community")};
+const grids = {productivity:document.getElementById("grid-productivity"), arcade:document.getElementById("grid-arcade"), sandbox:document.getElementById("grid-sandbox"), developer:document.getElementById("grid-developer"), community:document.getElementById("grid-community"), utilities:document.getElementById("grid-utilities")};
 const statusEl = document.getElementById("status");
 let tools = [];
 function render(filter=""){
@@ -113,11 +125,12 @@ function render(filter=""){
       '<div class="name">'+t.name+'</div>' +
       '<div class="path">/'+t.name+'/</div>' +
       '<div class="desc">'+t.desc+'</div></a>';
-  grids.productivity.innerHTML = shown.filter(t=>!["arcade","sandbox","developer","community"].includes(t.section)).map(card).join("");
+  grids.productivity.innerHTML = shown.filter(t=>!["arcade","sandbox","developer","community","utilities"].includes(t.section)).map(card).join("");
   grids.arcade.innerHTML = shown.filter(t=>t.section==="arcade").map(card).join("");
   grids.sandbox.innerHTML = shown.filter(t=>t.section==="sandbox").map(card).join("");
   grids.developer.innerHTML = shown.filter(t=>t.section==="developer").map(card).join("");
   grids.community.innerHTML = shown.filter(t=>t.section==="community").map(card).join("");
+  grids.utilities.innerHTML = shown.filter(t=>t.section==="utilities").map(card).join("");
   statusEl.textContent = shown.length ? "" : "No tools match.";
 }
 async function load(){

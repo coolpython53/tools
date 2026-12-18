@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scientific Calculator · Tools</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--panel:#1a1e27;--border:#2e3648;--accent:#7dd3fc;--text:#e6edf3;--muted:#9aa4b2;--danger:#f87171}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(900px 500px at 50% -10%,#1d2a44,var(--bg));color:var(--text);min-height:100vh}
+main{max-width:920px;margin:0 auto;padding:48px 18px 64px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:2.2rem;margin:10px 0 6px}
+.sub{color:var(--muted);margin:0 0 22px}
+.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(240px,1fr);gap:16px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:16px}
+.display{background:#12151d;border:1px solid var(--border);border-radius:14px;padding:12px 14px 10px;margin-bottom:12px}
+#expr{width:100%;background:transparent;border:0;outline:none;color:var(--text);font:600 1.7rem/1.25 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:right;padding:2px 0}
+#expr::placeholder{color:#556074}
+#preview{min-height:1.5em;text-align:right;color:var(--muted);font:500 1.05rem/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all}
+#preview.strong{color:var(--accent);font-weight:700}
+#preview.error{color:var(--danger)}
+.status{display:flex;align-items:center;gap:10px;margin-bottom:12px;min-height:34px}
+.status .spacer{flex:1}
+#memIndicator{color:var(--accent);font:600 .85rem ui-monospace,Menlo,Consolas,monospace;visibility:hidden}
+button{font:inherit;color:var(--text);background:#232936;border:1px solid var(--border);border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:hover{border-color:var(--accent)}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#angleToggle{padding:6px 14px;font-weight:800;letter-spacing:.06em;color:var(--accent)}
+.memrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
+.memrow button{padding:7px 0;font-size:.85rem;font-weight:700;color:var(--muted);background:transparent}
+.sci{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:8px}
+.sci button{padding:11px 2px;font-size:.95rem;color:var(--accent);background:#1e2534}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.keys button{padding:15px 2px;font-size:1.25rem;font-weight:600}
+.keys button.op{color:var(--accent);background:#1e2534;font-weight:800}
+.keys button.clear{color:var(--danger);font-weight:800}
+.keys button.equals{background:var(--accent);border-color:var(--accent);color:#082f49;font-weight:900}
+.keys button.equals:hover{filter:brightness(1.08)}
+.history-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.history-head h2{font-size:1.05rem;margin:2px 0}
+#clearHistory{padding:6px 12px;font-size:.85rem;color:var(--muted);background:transparent}
+#clearHistory:hover{color:var(--danger);border-color:var(--danger)}
+#history{list-style:none;margin:10px 0 0;padding:0;max-height:560px;overflow:auto}
+#history li{display:flex;gap:6px;margin:0 0 8px}
+#history .entry{flex:1;text-align:right;padding:9px 12px;background:#12151d;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+#history .entry .e{color:var(--muted);font-size:.9rem}
+#history .entry .r{color:var(--accent);font-weight:700}
+#history .reuse{padding:0 10px;font-size:.78rem;color:var(--muted);background:transparent}
+#historyEmpty{color:var(--muted);text-align:center;padding:22px 6px}
+.hint{color:var(--muted);font-size:.85rem;margin:14px 2px 0;line-height:1.55}
+kbd{background:#232936;border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;padding:0 5px;font-family:ui-monospace,Menlo,monospace;font-size:.8em}
+@media (max-width:720px){
+  main{padding:28px 12px 48px}
+  .layout{grid-template-columns:1fr}
+  #expr{font-size:1.45rem}
+  .keys button{padding:14px 2px}
+  #history{max-height:320px}
+}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🧮 Scientific Calculator</h1>
+<p class="sub">Type or tap an expression. Trig, logs, powers, factorials, memory — history is saved on this device.</p>
+
+<div class="layout">
+  <section class="panel" aria-label="Calculator">
+    <div class="display">
+      <input id="expr" type="text" placeholder="0" autocomplete="off" autocapitalize="off" spellcheck="false"
+             aria-label="Expression" aria-describedby="preview">
+      <div id="preview" aria-live="polite"></div>
+    </div>
+    <div class="status">
+      <button type="button" id="angleToggle" aria-pressed="true" title="Toggle degrees / radians">DEG</button>
+      <span class="spacer"></span>
+      <span id="memIndicator" aria-label="Memory value"></span>
+    </div>
+    <div class="memrow" id="memRow" role="group" aria-label="Memory"></div>
+    <div class="sci" id="sciKeys" role="group" aria-label="Scientific functions"></div>
+    <div class="keys" id="mainKeys" role="group" aria-label="Keypad"></div>
+    <p class="hint">Keyboard: digits, <kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd> <kbd>^</kbd> <kbd>%</kbd> <kbd>!</kbd> <kbd>(</kbd> <kbd>)</kbd>,
+      <kbd>Enter</kbd> = equals, <kbd>Esc</kbd> = clear, <kbd>p</kbd> = π. Implicit multiplication works: try <kbd>2π</kbd>, <kbd>3(1+2)</kbd>, <kbd>200+10%</kbd>.</p>
+  </section>
+
+  <section class="panel" aria-label="History">
+    <div class="history-head">
+      <h2>History</h2>
+      <button type="button" id="clearHistory">Clear</button>
+    </div>
+    <ul id="history"></ul>
+    <div id="historyEmpty">No calculations yet.<br>Results you compute will tape here — click one to reuse it.</div>
+  </section>
+</div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   Scientific calculator: hand-written tokenizer + recursive
+   descent parser -> AST -> evaluator. No eval / Function.
+   Grammar:
+     expr    := addSub
+     addSub  := mulDiv (('+'|'-') mulDiv)*
+     mulDiv  := unary (('*'|'/'|implicit) unary)*
+     unary   := ('+'|'-') unary | power
+     power   := postfix ('^' unary)?        // right-associative
+     postfix := primary ('%'|'!')*
+     primary := number | const | func '(' expr ')' | '(' expr ')'
+   ============================================================ */
+
+class CalcError extends Error {}
+
+const FUNCTIONS = ["sin","cos","tan","asin","acos","atan","log","ln","sqrt","abs","exp"];
+const CONSTANTS = { pi: Math.PI, e: Math.E };
+
+function tokenize(input) {
+  const tokens = [];
+  let i = 0;
+  while (i < input.length) {
+    const ch = input[i];
+    if (ch === " " || ch === "\t" || ch === "\n") { i++; continue; }
+
+    // Number: 12, 12.5, .5, 1e3, 1.5e-3 (but "2e" = 2 * e, handled below)
+    if (/[0-9]/.test(ch) || (ch === "." && /[0-9]/.test(input[i + 1] || ""))) {
+      let j = i;
+      while (j < input.length && /[0-9]/.test(input[j])) j++;
+      if (input[j] === ".") { j++; while (j < input.length && /[0-9]/.test(input[j])) j++; }
+      if (input[j] === "e" || input[j] === "E") {
+        let k = j + 1;
+        if (input[k] === "+" || input[k] === "-") k++;
+        if (/[0-9]/.test(input[k] || "")) { while (k < input.length && /[0-9]/.test(input[k])) k++; j = k; }
+      }
+      const value = parseFloat(input.slice(i, j));
+      if (!isFinite(value)) throw new CalcError("Number too large");
+      tokens.push({ type: "num", value: value });
+      i = j; continue;
+    }
+
+    if (ch === "π") { tokens.push({ type: "const", name: "pi" }); i++; continue; }
+    if (ch === "√") { tokens.push({ type: "func", name: "sqrt" }); i++; continue; }
+
+    if (/[A-Za-z]/.test(ch)) {
+      let j = i;
+      while (j < input.length && /[A-Za-z]/.test(input[j])) j++;
+      const word = input.slice(i, j).toLowerCase();
+      if (word === "ans") tokens.push({ type: "const", name: "ans" });
+      else if (Object.prototype.hasOwnProperty.call(CONSTANTS, word)) tokens.push({ type: "const", name: word });
+      else if (FUNCTIONS.indexOf(word) !== -1) tokens.push({ type: "func", name: word });
+      else throw new CalcError("Unknown name: " + word);
+      i = j; continue;
+    }
+
+    const symbols = { "+": "+", "-": "-", "−": "-", "*": "*", "×": "*", "·": "*",
+                      "/": "/", "÷": "/", "^": "^", "%": "%", "!": "!",
+                      "(": "(", ")": ")" };
+    if (Object.prototype.hasOwnProperty.call(symbols, ch)) {
+      tokens.push({ type: symbols[ch] });
+      i++; continue;
+    }
+    throw new CalcError("Unexpected character: " + ch);
+  }
+  return tokens;
+}
+
+function parse(tokens) {
+  let pos = 0;
+  const peek = () => tokens[pos];
+  const next = () => tokens[pos++];
+
+  function parseAddSub() {
+    let left = parseMulDiv();
+    while (peek() && (peek().type === "+" || peek().type === "-")) {
+      const op = next().type;
+      left = { type: "bin", op: op, left: left, right: parseMulDiv() };
+    }
+    return left;
+  }
+
+  function startsFactor(tok) {
+    return tok && (tok.type === "num" || tok.type === "const" || tok.type === "func" || tok.type === "(");
+  }
+
+  function parseMulDiv() {
+    let left = parseUnary();
+    for (;;) {
+      const tok = peek();
+      if (tok && (tok.type === "*" || tok.type === "/")) {
+        next();
+        left = { type: "bin", op: tok.type, left: left, right: parseUnary() };
+      } else if (startsFactor(tok) && !(tok.type === "num" && tokens[pos - 1].type === "num")) {
+        // implicit multiplication: 2π, 3(1+2), 2sin(30) — but 1.2.3 is a typo, not 1.2×.3
+        left = { type: "bin", op: "*", left: left, right: parseUnary() };
+      } else return left;
+    }
+  }
+
+  function parseUnary() {
+    const tok = peek();
+    if (tok && tok.type === "-") { next(); return { type: "neg", child: parseUnary() }; }
+    if (tok && tok.type === "+") { next(); return parseUnary(); }
+    return parsePower();
+  }
+
+  function parsePower() {
+    const base = parsePostfix();
+    if (peek() && peek().type === "^") {
+      next();
+      // Exponent is a unary expression, so ^ is right-associative and 2^-2 works.
+      return { type: "bin", op: "^", left: base, right: parseUnary() };
+    }
+    return base;
+  }
+
+  function parsePostfix() {
+    let node = parsePrimary();
+    while (peek() && (peek().type === "%" || peek().type === "!")) {
+      const op = next().type;
+      node = { type: op === "%" ? "percent" : "factorial", child: node };
+    }
+    return node;
+  }
+
+  function parsePrimary() {
+    const tok = next();
+    if (!tok) throw new CalcError("Expression ends unexpectedly");
+    if (tok.type === "num") return { type: "num", value: tok.value };
+    if (tok.type === "const") return { type: "const", name: tok.name };
+    if (tok.type === "func") {
+      if (!peek() || peek().type !== "(") throw new CalcError(tok.name + " needs ( … )");
+      next();
+      const arg = parseAddSub();
+      if (!peek() || peek().type !== ")") throw new CalcError("Missing closing )");
+      next();
+      return { type: "func", name: tok.name, arg: arg };
+    }
+    if (tok.type === "(") {
+      const inner = parseAddSub();
+      if (!peek() || peek().type !== ")") throw new CalcError("Missing closing )");
+      next();
+      return inner;
+    }
+    throw new CalcError("Unexpected " + describe(tok));
+  }
+
+  function describe(tok) {
+    if (tok.type === "num") return "number";
+    if (tok.type === "const") return tok.name;
+    if (tok.type === "func") return tok.name;
+    return '"' + tok.type + '"';
+  }
+
+  const ast = parseAddSub();
+  if (pos < tokens.length) throw new CalcError("Unexpected " + describe(tokens[pos]));
+  return ast;
+}
+
+function checkFinite(value) {
+  if (Number.isNaN(value)) throw new CalcError("Math error (undefined result)");
+  if (!isFinite(value)) throw new CalcError("Result too large");
+  return value;
+}
+
+// Lanczos approximation of the gamma function, so 0.5! works too.
+function gamma(z) {
+  const p = [676.5203681218851, -1259.1392167224028, 771.32342877765313,
+             -176.61502916214059, 12.507343278686905, -0.13857109526572012,
+             9.9843695780195716e-6, 1.5056327351493116e-7];
+  if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gamma(1 - z)); // reflection
+  z -= 1;
+  let x = 0.99999999999980993;
+  for (let i = 0; i < p.length; i++) x += p[i] / (z + i + 1);
+  const t = z + p.length - 0.5;
+  return Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+}
+
+function factorial(x) {
+  if (Number.isInteger(x)) {
+    if (x < 0) throw new CalcError("Factorial of a negative number");
+    if (x > 170) throw new CalcError("Result too large");
+    let result = 1;
+    for (let i = 2; i <= x; i++) result *= i;
+    return result;
+  }
+  return checkFinite(gamma(x + 1));
+}
+
+function applyFunction(name, x, angleMode) {
+  const toRad = angleMode === "deg" ? x * Math.PI / 180 : x;
+  const fromRad = (r) => angleMode === "deg" ? r * 180 / Math.PI : r;
+  switch (name) {
+    case "sin": return checkFinite(Math.sin(toRad));
+    case "cos": return checkFinite(Math.cos(toRad));
+    case "tan": {
+      if (angleMode === "deg") {
+        const m = ((x % 180) + 180) % 180;
+        if (Math.abs(m - 90) < 1e-12) throw new CalcError("tan is undefined there");
+      } else if (Math.abs(Math.cos(x)) < 1e-15) throw new CalcError("tan is undefined there");
+      return checkFinite(Math.tan(toRad));
+    }
+    case "asin":
+      if (x < -1 || x > 1) throw new CalcError("asin needs a value from -1 to 1");
+      return fromRad(Math.asin(x));
+    case "acos":
+      if (x < -1 || x > 1) throw new CalcError("acos needs a value from -1 to 1");
+      return fromRad(Math.acos(x));
+    case "atan": return fromRad(Math.atan(x));
+    case "log":
+      if (x <= 0) throw new CalcError("log needs a positive number");
+      return checkFinite(Math.log10(x));
+    case "ln":
+      if (x <= 0) throw new CalcError("ln needs a positive number");
+      return checkFinite(Math.log(x));
+    case "sqrt":
+      if (x < 0) throw new CalcError("sqrt of a negative number");
+      return Math.sqrt(x);
+    case "abs": return Math.abs(x);
+    case "exp": return checkFinite(Math.exp(x));
+    default: throw new CalcError("Unknown function: " + name);
+  }
+}
+
+function evaluate(node, ctx) {
+  switch (node.type) {
+    case "num": return node.value;
+    case "const":
+      if (node.name === "ans") {
+        if (ctx.ans === null || ctx.ans === undefined) throw new CalcError("ANS has no value yet");
+        return ctx.ans;
+      }
+      return CONSTANTS[node.name];
+    case "neg": return -evaluate(node.child, ctx);
+    case "percent": return evaluate(node.child, ctx) / 100;
+    case "factorial": return factorial(evaluate(node.child, ctx));
+    case "func": return applyFunction(node.name, evaluate(node.arg, ctx), ctx.angleMode);
+    case "bin": {
+      const left = evaluate(node.left, ctx);
+      // Calculator-style percent: 200 + 10% = 220, 200 - 10% = 180.
+      if ((node.op === "+" || node.op === "-") && node.right.type === "percent") {
+        const pct = evaluate(node.right.child, ctx);
+        return checkFinite(node.op === "+" ? left + left * pct / 100 : left - left * pct / 100);
+      }
+      const right = evaluate(node.right, ctx);
+      switch (node.op) {
+        case "+": return checkFinite(left + right);
+        case "-": return checkFinite(left - right);
+        case "*": return checkFinite(left * right);
+        case "/":
+          if (right === 0) throw new CalcError("Division by zero");
+          return checkFinite(left / right);
+        case "^":
+          if (left === 0 && right < 0) throw new CalcError("Division by zero");
+          if (left < 0 && !Number.isInteger(right)) throw new CalcError("Math error (undefined result)");
+          return checkFinite(Math.pow(left, right));
+      }
+      break;
+    }
+  }
+  throw new CalcError("Math error");
+}
+
+function evaluateExpression(input, options) {
+  const opts = options || {};
+  if (!input || !String(input).trim()) throw new CalcError("Enter an expression");
+  const ast = parse(tokenize(String(input)));
+  return evaluate(ast, { angleMode: opts.angleMode || "deg", ans: opts.ans });
+}
+
+function formatNumber(value) {
+  if (value === 0) return "0";
+  const abs = Math.abs(value);
+  if (abs >= 1e16 || abs < 1e-9) {
+    // Exponential for huge/tiny, trimming trailing zeros: 1.5000000000e+20 -> 1.5e+20
+    let s = value.toExponential(10);
+    s = s.replace(/\.?0+e/, "e");
+    return s;
+  }
+  if (abs < 1) {
+    // Fixed notation down to 1e-9 so 0.0000001 doesn't become 1e-7.
+    let s = value.toFixed(12);
+    if (s.indexOf(".") !== -1) s = s.replace(/0+$/, "").replace(/\.$/, "");
+    return s === "-0" ? "0" : s;
+  }
+  // 12 significant figures trims float noise: 0.1+0.2 -> 0.3, 1/3 -> 0.333333333333
+  return String(parseFloat(value.toPrecision(12)));
+}
+
+/* ============================ UI ============================ */
+if (typeof document !== "undefined") {
+  const exprInput = document.getElementById("expr");
+  const preview = document.getElementById("preview");
+  const angleToggle = document.getElementById("angleToggle");
+  const memIndicator = document.getElementById("memIndicator");
+  const historyList = document.getElementById("history");
+  const historyEmpty = document.getElementById("historyEmpty");
+
+  const LS_HISTORY = "tools-calculator-history";
+  const LS_MEMORY = "tools-calculator-memory";
+  const LS_ANGLE = "tools-calculator-angle";
+
+  let angleMode = "deg";
+  let ans = null;
+  let memory = null;
+  let history = [];
+  let justEvaluated = false;
+  try {
+    if (localStorage.getItem(LS_ANGLE) === "rad") angleMode = "rad";
+    const m = localStorage.getItem(LS_MEMORY);
+    if (m !== null && isFinite(parseFloat(m))) memory = parseFloat(m);
+    const h = JSON.parse(localStorage.getItem(LS_HISTORY) || "[]");
+    if (Array.isArray(h)) history = h.filter((e) => e && typeof e.expr === "string" && typeof e.result === "string");
+  } catch (e) { /* storage unavailable: run without persistence */ }
+
+  function save(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
+
+  function setPreview(text, cls) {
+    preview.textContent = text;
+    preview.className = cls || "";
+  }
+
+  function currentValue() {
+    if (justEvaluated && ans !== null) return ans;
+    return evaluateExpression(exprInput.value, { angleMode: angleMode, ans: ans });
+  }
+
+  function updatePreview() {
+    const text = exprInput.value.trim();
+    if (!text) { setPreview(""); return; }
+    try {
+      const value = evaluateExpression(text, { angleMode: angleMode, ans: ans });
+      // Don't echo a bare number back at the user.
+      if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(text)) setPreview("");
+      else setPreview("= " + formatNumber(value));
+    } catch (e) {
+      setPreview(""); // stay quiet while they're still typing
+    }
+  }
+
+  function insertText(text, kind) {
+    // kind: "value" starts fresh after "=", "op" continues from ANS after "=".
+    if (justEvaluated) {
+      if (kind === "value") exprInput.value = "";
+      else if (kind === "op" && ans !== null) exprInput.value = "ANS";
+      else if (kind === "close") { exprInput.focus(); return; }
+      justEvaluated = false;
+    } else if (!exprInput.value.trim() && kind === "op" && text !== "-" && text !== "−" && ans !== null) {
+      exprInput.value = "ANS";
+    }
+    const start = exprInput.selectionStart == null ? exprInput.value.length : exprInput.selectionStart;
+    const end = exprInput.selectionEnd == null ? exprInput.value.length : exprInput.selectionEnd;
+    exprInput.setRangeText(text, start, end, "end");
+    exprInput.focus();
+    updatePreview();
+  }
+
+  function insertValueNumber(value) {
+    const text = value < 0 ? "(" + String(value) + ")" : String(value);
+    insertText(text, "value");
+  }
+
+  function clearAll() {
+    exprInput.value = "";
+    justEvaluated = false;
+    setPreview("");
+    exprInput.focus();
+  }
+
+  function backspace() {
+    justEvaluated = false;
+    const start = exprInput.selectionStart, end = exprInput.selectionEnd;
+    if (start == null) exprInput.value = exprInput.value.slice(0, -1);
+    else if (start !== end) exprInput.setRangeText("", start, end, "end");
+    else if (start > 0) exprInput.setRangeText("", start - 1, start, "end");
+    exprInput.focus();
+    updatePreview();
+  }
+
+  function equals() {
+    const text = exprInput.value.trim();
+    if (!text) return;
+    try {
+      const value = evaluateExpression(text, { angleMode: angleMode, ans: ans });
+      const result = formatNumber(value);
+      ans = value;
+      justEvaluated = true;
+      setPreview("= " + result, "strong");
+      history.unshift({ expr: text, result: result, value: value });
+      if (history.length > 100) history.length = 100;
+      save(LS_HISTORY, JSON.stringify(history));
+      renderHistory();
+    } catch (e) {
+      justEvaluated = false;
+      setPreview(e instanceof CalcError ? "Error: " + e.message : "Error", "error");
+    }
+    exprInput.focus();
+  }
+
+  function renderHistory() {
+    historyList.innerHTML = "";
+    historyEmpty.style.display = history.length ? "none" : "block";
+    history.forEach((entry) => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "entry";
+      btn.title = "Reuse this expression";
+      const eSpan = document.createElement("span"); eSpan.className = "e"; eSpan.textContent = entry.expr + " = ";
+      const rSpan = document.createElement("span"); rSpan.className = "r"; rSpan.textContent = entry.result;
+      btn.appendChild(eSpan); btn.appendChild(rSpan);
+      btn.addEventListener("click", () => {
+        exprInput.value = entry.expr;
+        justEvaluated = false;
+        exprInput.focus();
+        exprInput.setSelectionRange(exprInput.value.length, exprInput.value.length);
+        updatePreview();
+      });
+      const reuse = document.createElement("button");
+      reuse.type = "button";
+      reuse.className = "reuse";
+      reuse.textContent = "use result";
+      reuse.title = "Insert the result into the expression";
+      reuse.setAttribute("aria-label", "Insert result " + entry.result + " into expression");
+      reuse.addEventListener("click", () => {
+        if (typeof entry.value === "number" && isFinite(entry.value)) insertValueNumber(entry.value);
+        else insertText(entry.result, "value");
+      });
+      li.appendChild(btn); li.appendChild(reuse);
+      historyList.appendChild(li);
+    });
+  }
+
+  function renderMemory() {
+    if (memory === null) { memIndicator.style.visibility = "hidden"; memIndicator.textContent = ""; }
+    else {
+      memIndicator.style.visibility = "visible";
+      memIndicator.textContent = "M = " + formatNumber(memory);
+    }
+  }
+
+  function memoryOp(op) {
+    try {
+      if (op === "MC") { memory = null; }
+      else if (op === "MR") {
+        if (memory === null) { setPreview("Memory is empty", "error"); return; }
+        insertValueNumber(memory);
+        return;
+      } else {
+        const value = currentValue();
+        memory = (memory === null ? 0 : memory) + (op === "M+" ? value : -value);
+        setPreview("M = " + formatNumber(memory), "strong");
+      }
+      if (memory === null) { try { localStorage.removeItem(LS_MEMORY); } catch (e) {} }
+      else save(LS_MEMORY, String(memory));
+      renderMemory();
+    } catch (e) {
+      setPreview(e instanceof CalcError ? "Error: " + e.message : "Error", "error");
+    }
+    exprInput.focus();
+  }
+
+  function renderAngle() {
+    angleToggle.textContent = angleMode.toUpperCase();
+    angleToggle.setAttribute("aria-pressed", angleMode === "deg" ? "true" : "false");
+    angleToggle.title = angleMode === "deg" ? "Degrees — tap for radians" : "Radians — tap for degrees";
+  }
+  angleToggle.addEventListener("click", () => {
+    angleMode = angleMode === "deg" ? "rad" : "deg";
+    save(LS_ANGLE, angleMode);
+    renderAngle();
+    if (!justEvaluated) updatePreview();
+    exprInput.focus();
+  });
+
+  document.getElementById("clearHistory").addEventListener("click", () => {
+    history = [];
+    save(LS_HISTORY, "[]");
+    renderHistory();
+  });
+
+  /* Keypad construction. Each key: label, action, optional class / aria-label. */
+  function buildKeys(containerId, keys) {
+    const container = document.getElementById(containerId);
+    keys.forEach((key) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = key.label;
+      if (key.cls) btn.className = key.cls;
+      btn.setAttribute("aria-label", key.aria || key.label);
+      btn.addEventListener("click", key.action);
+      container.appendChild(btn);
+    });
+  }
+  const ins = (text, kind) => () => insertText(text, kind || "value");
+  const op = (text) => () => insertText(text, "op");
+
+  buildKeys("memRow", ["MC", "MR", "M+", "M-"].map((label) => ({
+    label: label,
+    aria: { "MC": "Memory clear", "MR": "Memory recall", "M+": "Add to memory", "M-": "Subtract from memory" }[label],
+    action: () => memoryOp(label)
+  })));
+
+  buildKeys("sciKeys", [
+    { label: "sin", aria: "Sine", action: ins("sin(") },
+    { label: "cos", aria: "Cosine", action: ins("cos(") },
+    { label: "tan", aria: "Tangent", action: ins("tan(") },
+    { label: "π", aria: "Pi", action: ins("π") },
+    { label: "e", aria: "Euler's number e", action: ins("e") },
+    { label: "asin", aria: "Inverse sine", action: ins("asin(") },
+    { label: "acos", aria: "Inverse cosine", action: ins("acos(") },
+    { label: "atan", aria: "Inverse tangent", action: ins("atan(") },
+    { label: "log", aria: "Log base 10", action: ins("log(") },
+    { label: "ln", aria: "Natural log", action: ins("ln(") },
+    { label: "√", aria: "Square root", action: ins("sqrt(") },
+    { label: "x²", aria: "Square", action: () => {
+        if (justEvaluated || !exprInput.value.trim()) insertText("ANS^2", "value");
+        else insertText("^2", "op");
+      } },
+    { label: "x^y", aria: "Power", action: op("^") },
+    { label: "1/x", aria: "Reciprocal", action: () => {
+        if (justEvaluated || !exprInput.value.trim()) insertText("1/ANS", "value");
+        else { exprInput.value = "1/(" + exprInput.value + ")"; justEvaluated = false; exprInput.focus(); updatePreview(); }
+      } },
+    { label: "x!", aria: "Factorial", action: op("!") },
+    { label: "abs", aria: "Absolute value", action: ins("abs(") },
+    { label: "exp", aria: "e to the power of", action: ins("exp(") },
+    { label: "(", aria: "Open parenthesis", action: ins("(") },
+    { label: ")", aria: "Close parenthesis", action: () => insertText(")", "close") },
+    { label: "ANS", aria: "Last answer", action: ins("ANS") }
+  ]);
+
+  buildKeys("mainKeys", [
+    { label: "C", cls: "clear", aria: "Clear", action: clearAll },
+    { label: "⌫", cls: "op", aria: "Backspace", action: backspace },
+    { label: "%", cls: "op", aria: "Percent", action: op("%") },
+    { label: "÷", cls: "op", aria: "Divide", action: op("÷") },
+    { label: "7", action: ins("7") }, { label: "8", action: ins("8") },
+    { label: "9", action: ins("9") },
+    { label: "×", cls: "op", aria: "Multiply", action: op("×") },
+    { label: "4", action: ins("4") }, { label: "5", action: ins("5") },
+    { label: "6", action: ins("6") },
+    { label: "−", cls: "op", aria: "Minus", action: op("−") },
+    { label: "1", action: ins("1") }, { label: "2", action: ins("2") },
+    { label: "3", action: ins("3") },
+    { label: "+", cls: "op", aria: "Plus", action: op("+") },
+    { label: "±", cls: "op", aria: "Negate", action: () => {
+        const v = exprInput.value.trim();
+        if (justEvaluated) { exprInput.value = "-ANS"; justEvaluated = false; }
+        else if (!v) { insertText("-", "op"); return; }
+        else if (/^-\((.*)\)$/.test(v)) exprInput.value = v.slice(2, -1);
+        else exprInput.value = "-(" + v + ")";
+        exprInput.focus(); updatePreview();
+      } },
+    { label: "0", action: ins("0") },
+    { label: ".", aria: "Decimal point", action: () => {
+        // Avoid a second dot in the number being typed.
+        const before = exprInput.value.slice(0, exprInput.selectionStart == null ? undefined : exprInput.selectionStart);
+        if (/(^|[^\d.])\d*\.\d*$/.test(before) && !justEvaluated) return;
+        insertText(".", "value");
+      } },
+    { label: "=", cls: "equals", aria: "Equals", action: equals }
+  ]);
+
+  exprInput.addEventListener("input", () => { justEvaluated = false; updatePreview(); });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const inInput = document.activeElement === exprInput;
+    const key = event.key;
+    if (key === "Enter" || key === "=") { event.preventDefault(); equals(); return; }
+    if (key === "Escape") { event.preventDefault(); clearAll(); return; }
+    if (inInput) return; // let the input handle typing/backspace natively
+    if (/^[0-9.]$/.test(key)) { event.preventDefault(); insertText(key, "value"); }
+    else if (key === "+" || key === "-" || key === "*" || key === "/" || key === "^" || key === "%" || key === "!") {
+      event.preventDefault(); insertText(key, "op");
+    }
+    else if (key === "(") { event.preventDefault(); insertText("(", "value"); }
+    else if (key === ")") { event.preventDefault(); insertText(")", "close"); }
+    else if (key === "Backspace") { event.preventDefault(); backspace(); }
+    else if (key === "p" || key === "P") { event.preventDefault(); insertText("π", "value"); }
+    else if (key === "e") { event.preventDefault(); insertText("e", "value"); }
+  });
+
+  renderAngle();
+  renderMemory();
+  renderHistory();
+  exprInput.focus();
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { evaluateExpression, formatNumber, CalcError };
+}
+</script>
+</body></html>

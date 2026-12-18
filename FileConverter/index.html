@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>File Converter · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(900px 500px at 50% -10%,#1d2a44,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:1080px;margin:0 auto;padding:44px 20px 64px}
+a{color:#7dd3fc;text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:2.3rem;margin:8px 0 6px;letter-spacing:-.02em}
+.sub{color:#9aa4b2;margin:0 0 20px;line-height:1.55;max-width:760px}
+.card{background:#1a1e27;border:1px solid #2e3648;border-radius:16px}
+button{font:inherit;font-weight:700;border:1px solid #2e3648;background:#232936;color:#f2f4f8;border-radius:11px;padding:10px 15px;cursor:pointer;min-height:44px}
+button:hover{border-color:#4b5a78;background:#293146}button:active{transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+button.primary{background:#7dd3fc;border-color:#7dd3fc;color:#082f49}
+button.primary:hover{background:#bae6fd}
+button.small{padding:7px 11px;min-height:38px;font-size:.9rem;border-radius:9px}
+button.danger:hover{border-color:#7f1d1d;background:#2a1418;color:#fca5a5}
+select,input[type=number]{font:inherit;background:#11141b;color:#f2f4f8;border:1px solid #2e3648;border-radius:9px;padding:9px 10px;min-height:42px}
+select:focus,input:focus{outline:2px solid #7dd3fc;outline-offset:1px}
+.drop{border:2px dashed #3b4763;border-radius:18px;background:rgba(26,30,39,.75);padding:38px 20px;text-align:center;transition:.15s;cursor:pointer}
+.drop:hover,.drop.over{border-color:#7dd3fc;background:rgba(125,211,252,.07)}
+.drop .big{font-size:2.4rem;line-height:1}
+.drop h2{margin:10px 0 6px;font-size:1.25rem}
+.drop p{color:#9aa4b2;margin:0;line-height:1.5}
+.settings{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end;padding:15px 16px;margin:14px 0}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{color:#9aa4b2;font-size:.85rem;font-weight:650}
+.field .row{display:flex;align-items:center;gap:9px}
+input[type=range]{accent-color:#7dd3fc;width:170px;height:32px}
+input[type=number]{width:104px}
+.toggle{display:inline-flex;gap:8px;align-items:center;cursor:pointer;color:#cbd5e1;font-size:.93rem;min-height:42px;user-select:none}
+.toggle input{accent-color:#7dd3fc;width:18px;height:18px;margin:0}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 12px}
+.toolbar .spacer{flex:1}
+.summary{color:#9aa4b2;font-size:.92rem}
+.queue{display:flex;flex-direction:column;gap:10px}
+.item{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:13px;align-items:center;padding:13px 14px}
+.thumb{width:52px;height:52px;border-radius:11px;background:#11141b;border:1px solid #2e3648;display:flex;align-items:center;justify-content:center;font-size:1.45rem;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.name{font-weight:750;overflow-wrap:anywhere;line-height:1.3}
+.meta{color:#8b96a8;font-size:.85rem;margin-top:3px;line-height:1.45}
+.badge{display:inline-block;padding:1px 8px;border-radius:99px;border:1px solid #2e3648;background:#11141b;color:#bae6fd;font-size:.76rem;font-weight:750;vertical-align:1px}
+.status{font-size:.88rem;margin-top:5px;color:#9aa4b2;line-height:1.45;overflow-wrap:anywhere}
+.status.ok{color:#86efac}.status.err{color:#fca5a5}.status.work{color:#7dd3fc}.status.warn{color:#fde68a}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.arrow{color:#64748b;font-weight:800}
+.empty{padding:34px 20px;text-align:center;color:#9aa4b2;line-height:1.6}
+.support{margin-top:22px;padding:18px}
+.support h2{margin:0 0 4px;font-size:1.15rem}
+.support .note{color:#9aa4b2;line-height:1.55;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:12px}
+.box{background:#11141b;border:1px solid #2e3648;border-radius:13px;padding:13px 14px;line-height:1.55}
+.box b{display:block;margin-bottom:4px}
+.box span{color:#9aa4b2;font-size:.92rem}
+.privacy{margin-top:14px;padding:13px 15px;border:1px solid #164e63;background:#08202b;color:#bae6fd;border-radius:13px;line-height:1.55}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:#7dd3fc;color:#082f49;font-weight:800;padding:11px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.22s;box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:20;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:720px){
+ main{padding:30px 14px 48px}h1{font-size:1.85rem}
+ .item{grid-template-columns:44px minmax(0,1fr)}
+ .thumb{width:44px;height:44px}
+ .actions{grid-column:1/-1;justify-content:flex-start}
+ .actions select{flex:1;min-width:150px}
+ input[type=range]{width:140px}
+ .drop{padding:30px 14px}
+}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🔄 File Converter</h1>
+<p class="sub">Convert images, audio, text, CSV/JSON, Markdown and Base64 — in a batch, right here. Pick a target format for each file, then convert one or all of them.</p>
+
+<div class="drop" id="drop" role="button" tabindex="0" aria-label="Add files to convert">
+  <div class="big">📂</div>
+  <h2>Drop files here</h2>
+  <p>or tap to choose files — you can also paste files with Ctrl/⌘+V<br>Multiple files welcome.</p>
+  <input type="file" id="picker" multiple hidden>
+</div>
+
+<section class="card settings" aria-label="Conversion settings">
+  <div class="field">
+    <label for="quality">Image quality (JPG / WebP): <span id="qualityVal">92%</span></label>
+    <div class="row"><input type="range" id="quality" min="10" max="100" step="1" value="92"></div>
+  </div>
+  <div class="field">
+    <label for="maxW">Resize images — max width (px)</label>
+    <input type="number" id="maxW" min="1" max="20000" placeholder="No limit" inputmode="numeric">
+  </div>
+  <div class="field">
+    <label for="maxH">Max height (px)</label>
+    <input type="number" id="maxH" min="1" max="20000" placeholder="No limit" inputmode="numeric">
+  </div>
+  <label class="toggle"><input type="checkbox" id="keepAspect" checked> Keep aspect ratio</label>
+  <label class="toggle"><input type="checkbox" id="csvHeader" checked> CSV first row is headers</label>
+</section>
+
+<div class="toolbar">
+  <button class="primary" id="convertAll" disabled>Convert all</button>
+  <button id="clearDone" disabled>Clear finished</button>
+  <button id="clearAll" disabled>Clear all</button>
+  <span class="spacer"></span>
+  <span class="summary" id="summary">No files yet.</span>
+</div>
+
+<div class="queue" id="queue">
+  <div class="card empty" id="empty">Your queue is empty.<br>Add a PNG, MP3, CSV, Markdown file — anything, really — to get started.</div>
+</div>
+
+<section class="card support">
+  <h2>Supported conversions</h2>
+  <p class="note">Each file only shows the targets that actually work for its type. Anything else can still be Base64-encoded.</p>
+  <div class="grid">
+    <div class="box"><b>🖼️ Images</b><span>PNG, JPG, WebP, GIF, BMP, AVIF, SVG → <b>PNG / JPG / WebP</b>, with quality + optional resize. Animated images convert their first frame; JPG gets a white background.</span></div>
+    <div class="box"><b>🎵 Audio</b><span>MP3, WAV, OGG, M4A, AAC, FLAC, Opus (whatever your browser can decode) → <b>WAV</b> (16-bit PCM).</span></div>
+    <div class="box"><b>📊 CSV ⇄ JSON</b><span>CSV → JSON, Markdown table or HTML table. JSON (array of objects) → CSV. JSON can also be pretty-printed or minified.</span></div>
+    <div class="box"><b>📝 Text</b><span>Markdown → HTML or plain text · HTML → plain text or Markdown · TXT → Markdown, HTML or JSON (list of lines).</span></div>
+    <div class="box"><b>🔤 Base64</b><span>Any file → Base64 <b>.txt</b> (download or copy). A Base64 text file → the original binary file, with the type guessed from its contents.</span></div>
+    <div class="box"><b>📦 Everything else</b><span>Unknown/binary files: Base64 encode only — the queue will say so clearly instead of failing silently.</span></div>
+  </div>
+  <div class="privacy">🔒 <b>Everything runs locally in your browser.</b> Files are never uploaded anywhere — conversion happens on this device, and downloads are generated on the spot.</div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+<script src="/tools/auth.js"></script>
+<script>
+'use strict';
+/* ================= Pure conversion logic (also node-testable) ================= */
+function extOf(name){const m=String(name||'').toLowerCase().match(/\.([a-z0-9]+)$/);return m?m[1]:'';}
+function baseOf(name){return String(name||'file').replace(/\.[^.]*$/,'')||'file';}
+function fmtSize(n){if(n==null||isNaN(n))return'?';if(n<1024)return n+' B';const u=['KB','MB','GB'];let v=n;for(const s of u){v/=1024;if(v<1024||s==='GB')return (v>=100?v.toFixed(0):v.toFixed(1))+' '+s;}return n+' B';}
+function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function decodeEntities(s){
+  const named={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' ',copy:'©',reg:'®',hellip:'…',mdash:'—',ndash:'–',lsquo:'‘',rsquo:'’',ldquo:'“',rdquo:'”'};
+  return String(s).replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g,(m,e)=>{
+    if(e[0]==='#'){const code=e[1]==='x'||e[1]==='X'?parseInt(e.slice(2),16):parseInt(e.slice(1),10);return isNaN(code)?m:String.fromCodePoint(code);}
+    return named[e.toLowerCase()]!=null?named[e.toLowerCase()]:m;
+  });
+}
+/* ---- CSV ---- */
+function parseCSV(text){
+  const rows=[];let row=[],field='',inQ=false;const s=String(text).replace(/^\uFEFF/,'');
+  for(let i=0;i<s.length;i++){const c=s[i];
+    if(inQ){
+      if(c==='"'){if(s[i+1]==='"'){field+='"';i++;}else inQ=false;}
+      else field+=c;
+    }else if(c==='"'&&field===''){inQ=true;}
+    else if(c===','){row.push(field);field='';}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;row.push(field);field='';rows.push(row);row=[];}
+    else field+=c;
+  }
+  if(field!==''||row.length){row.push(field);rows.push(row);}
+  return rows.filter(r=>!(r.length===1&&r[0]===''));
+}
+function csvCell(v){
+  if(v==null)return '';
+  const s=typeof v==='object'?JSON.stringify(v):String(v);
+  return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+}
+function toCSV(rows){return rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+(rows.length?'\r\n':'');}
+function csvToJSON(text,header){
+  const rows=parseCSV(text);
+  if(!rows.length)throw new Error('CSV file is empty.');
+  if(!header)return rows;
+  const heads=rows[0].map((h,i)=>String(h).trim()||('column'+(i+1)));
+  return rows.slice(1).map(r=>{const o={};heads.forEach((h,i)=>{o[h]=r[i]!=null?r[i]:'';});return o;});
+}
+function jsonToCSV(data){
+  if(Array.isArray(data)){
+    if(!data.length)throw new Error('JSON array is empty — nothing to put in a CSV.');
+    if(data.every(v=>v&&typeof v==='object'&&!Array.isArray(v))){
+      const keys=[];for(const o of data)for(const k of Object.keys(o))if(!keys.includes(k))keys.push(k);
+      return toCSV([keys,...data.map(o=>keys.map(k=>o[k]))]);
+    }
+    if(data.every(v=>Array.isArray(v)))return toCSV(data);
+    return toCSV([['value'],...data.map(v=>[v])]);
+  }
+  if(data&&typeof data==='object')return toCSV([['key','value'],...Object.entries(data)]);
+  throw new Error('JSON → CSV needs an array or an object at the top level.');
+}
+function csvToMarkdownTable(text,header){
+  const rows=parseCSV(text);if(!rows.length)throw new Error('CSV file is empty.');
+  const esc=v=>String(v==null?'':v).replace(/\|/g,'\\|').replace(/\n/g,'<br>');
+  const head=header?rows[0]:rows[0].map((_,i)=>'Column '+(i+1));
+  const body=header?rows.slice(1):rows;
+  return '| '+head.map(esc).join(' | ')+' |\n| '+head.map(()=>'---').join(' | ')+' |\n'+body.map(r=>'| '+head.map((_,i)=>esc(r[i])).join(' | ')+' |').join('\n')+'\n';
+}
+function csvToHtmlTable(text,header,title){
+  const rows=parseCSV(text);if(!rows.length)throw new Error('CSV file is empty.');
+  const head=header?rows[0]:null,body=header?rows.slice(1):rows;
+  let h='<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>'+escapeHtml(title||'Table')+'</title></head><body>\n<table>\n';
+  if(head)h+='<thead><tr>'+head.map(c=>'<th>'+escapeHtml(c)+'</th>').join('')+'</tr></thead>\n';
+  h+='<tbody>\n'+body.map(r=>'<tr>'+r.map(c=>'<td>'+escapeHtml(c)+'</td>').join('')+'</tr>').join('\n')+'\n</tbody>\n</table>\n</body></html>\n';
+  return h;
+}
+/* ---- Markdown / HTML / text ---- */
+function mdInline(s){
+  const codes=[];
+  s=s.replace(/`([^`]+)`/g,(m,c)=>{codes.push(c);return '\u0000'+(codes.length-1)+'\u0000';});
+  s=escapeHtml(s);
+  s=s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,'<img alt="$1" src="$2">');
+  s=s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,'<a href="$2">$1</a>');
+  s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/__([^_]+)__/g,'<strong>$1</strong>');
+  s=s.replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<em>$2</em>').replace(/(^|[^_])_([^_\n]+)_/g,'$1<em>$2</em>');
+  s=s.replace(/~~([^~]+)~~/g,'<del>$1</del>');
+  s=s.replace(/\u0000(\d+)\u0000/g,(m,i)=>'<code>'+escapeHtml(codes[+i])+'</code>');
+  return s;
+}
+function mdToHtmlBody(md){
+  const lines=String(md).replace(/\r\n?/g,'\n').split('\n');
+  let html='',i=0,para=[],list=null;
+  const flushPara=()=>{if(para.length){html+='<p>'+para.map(mdInline).join('<br>\n')+'</p>\n';para=[];}};
+  const flushList=()=>{if(list){html+='</'+list+'>\n';list=null;}};
+  const flush=()=>{flushPara();flushList();};
+  while(i<lines.length){
+    const line=lines[i];
+    const fence=line.match(/^```(\w*)\s*$/);
+    if(fence){flush();const buf=[];i++;while(i<lines.length&&!/^```\s*$/.test(lines[i]))buf.push(lines[i++]);i++;
+      html+='<pre><code>'+escapeHtml(buf.join('\n'))+'</code></pre>\n';continue;}
+    if(/^\s*$/.test(line)){flush();i++;continue;}
+    const h=line.match(/^(#{1,6})\s+(.*)$/);
+    if(h){flush();html+='<h'+h[1].length+'>'+mdInline(h[2].trim())+'</h'+h[1].length+'>\n';i++;continue;}
+    if(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)){flush();html+='<hr>\n';i++;continue;}
+    if(/^\s*>\s?/.test(line)){flush();const buf=[];while(i<lines.length&&/^\s*>\s?/.test(lines[i]))buf.push(lines[i++].replace(/^\s*>\s?/,''));html+='<blockquote>\n'+mdToHtmlBody(buf.join('\n'))+'</blockquote>\n';continue;}
+    if(/^\s*\|.*\|\s*$/.test(line)&&i+1<lines.length&&/^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i+1])&&lines[i+1].includes('-')){
+      flush();
+      const cells=r=>r.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+      const head=cells(line);i+=2;const body=[];
+      while(i<lines.length&&/^\s*\|.*\|\s*$/.test(lines[i]))body.push(cells(lines[i++]));
+      html+='<table>\n<thead><tr>'+head.map(c=>'<th>'+mdInline(c)+'</th>').join('')+'</tr></thead>\n<tbody>\n'
+        +body.map(r=>'<tr>'+head.map((_,j)=>'<td>'+mdInline(r[j]||'')+'</td>').join('')+'</tr>').join('\n')+'\n</tbody>\n</table>\n';
+      continue;
+    }
+    const ul=line.match(/^\s*[-*+]\s+(.*)$/),ol=line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if(ul||ol){flushPara();const kind=ul?'ul':'ol';if(list!==kind){flushList();html+='<'+kind+'>\n';list=kind;}
+      html+='<li>'+mdInline((ul||ol)[1])+'</li>\n';i++;continue;}
+    flushList();para.push(line.trim());i++;
+  }
+  flush();return html;
+}
+function mdToHtml(md,title){
+  return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'
+    +escapeHtml(title||'Document')+'</title></head><body>\n'+mdToHtmlBody(md)+'</body></html>\n';
+}
+function mdToText(md){
+  return String(md).replace(/\r\n?/g,'\n')
+    .replace(/^```\w*\s*$/gm,'')
+    .replace(/^#{1,6}\s+/gm,'')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g,'$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g,'$1')
+    .replace(/(\*\*|__)(.*?)\1/g,'$2').replace(/(\*|_)(.*?)\1/g,'$2').replace(/~~(.*?)~~/g,'$1')
+    .replace(/`([^`]+)`/g,'$1').replace(/^\s*>\s?/gm,'').replace(/^\s*[-*+]\s+/gm,'• ')
+    .replace(/\n{3,}/g,'\n\n').trim()+'\n';
+}
+function htmlToText(html){
+  let s=String(html).replace(/<!--[\s\S]*?-->/g,'')
+    .replace(/<(script|style|noscript|head)[\s\S]*?<\/\1>/gi,'')
+    .replace(/<br\s*\/?>/gi,'\n')
+    .replace(/<li[^>]*>/gi,'• ')
+    .replace(/<\/(p|div|section|article|header|footer|h[1-6]|li|tr|blockquote|pre|table)>/gi,'\n')
+    .replace(/<\/(td|th)>/gi,'\t')
+    .replace(/<[^>]+>/g,'');
+  s=decodeEntities(s);
+  return s.split('\n').map(l=>l.replace(/[ \t]+/g,' ').trim()).join('\n').replace(/\n{3,}/g,'\n\n').trim()+'\n';
+}
+function htmlToMd(html){
+  let s=String(html).replace(/<!--[\s\S]*?-->/g,'').replace(/<(script|style|noscript|head)[\s\S]*?<\/\1>/gi,'');
+  s=s.replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi,(m,n,c)=>'\n\n'+'#'.repeat(+n)+' '+htmlToText(c).trim()+'\n\n');
+  s=s.replace(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi,(m,href,c)=>'['+htmlToText(c).trim()+']('+href+')');
+  s=s.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi,(m,t,c)=>'**'+htmlToText(c).trim()+'**');
+  s=s.replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi,(m,t,c)=>'*'+htmlToText(c).trim()+'*');
+  s=s.replace(/<code[^>]*>([\s\S]*?)<\/code>/gi,(m,c)=>'`'+decodeEntities(c.replace(/<[^>]+>/g,''))+'`');
+  s=s.replace(/<li[^>]*>/gi,'\n- ').replace(/<br\s*\/?>/gi,'\n')
+     .replace(/<\/(p|div|section|article|blockquote|pre|ul|ol|table|tr)>/gi,'\n\n')
+     .replace(/<[^>]+>/g,'');
+  s=decodeEntities(s);
+  return s.split('\n').map(l=>l.replace(/[ \t]+/g,' ').trimEnd()).join('\n').replace(/\n{3,}/g,'\n\n').trim()+'\n';
+}
+function txtToHtml(text,title){
+  const paras=String(text).replace(/\r\n?/g,'\n').split(/\n{2,}/).map(p=>p.trim()).filter(Boolean);
+  const body=paras.length?paras.map(p=>'<p>'+escapeHtml(p).replace(/\n/g,'<br>\n')+'</p>').join('\n'):'<p></p>';
+  return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'
+    +escapeHtml(title||'Document')+'</title></head><body>\n'+body+'\n</body></html>\n';
+}
+/* ---- Base64 ---- */
+function bytesToBase64(bytes){
+  let bin='';const CH=0x8000;
+  for(let i=0;i<bytes.length;i+=CH)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));
+  return btoa(bin);
+}
+function base64ToBytes(text){
+  let s=String(text).trim();
+  const dataUrl=s.match(/^data:[^;,]*;base64,([\s\S]*)$/i);if(dataUrl)s=dataUrl[1];
+  s=s.replace(/\s+/g,'');
+  if(!s)throw new Error('File is empty — no Base64 text found.');
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(s))throw new Error('That does not look like Base64 (invalid characters). Pick a .txt/.b64 file containing only Base64.');
+  while(s.length%4)s+='=';
+  let bin;try{bin=atob(s);}catch(e){throw new Error('Could not decode that Base64 — it may be truncated or corrupted.');}
+  const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return bytes;
+}
+function wrapBase64(b64){return b64.replace(/(.{76})/g,'$1\n').trimEnd()+'\n';}
+function guessExt(bytes){
+  const hex=[...bytes.subarray(0,12)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const ascii=String.fromCharCode.apply(null,bytes.subarray(0,12));
+  if(hex.startsWith('89504e47'))return{ext:'png',mime:'image/png'};
+  if(hex.startsWith('ffd8ff'))return{ext:'jpg',mime:'image/jpeg'};
+  if(ascii.startsWith('GIF8'))return{ext:'gif',mime:'image/gif'};
+  if(ascii.startsWith('RIFF')&&ascii.slice(8,12)==='WEBP')return{ext:'webp',mime:'image/webp'};
+  if(ascii.startsWith('RIFF')&&ascii.slice(8,12)==='WAVE')return{ext:'wav',mime:'audio/wav'};
+  if(ascii.startsWith('%PDF'))return{ext:'pdf',mime:'application/pdf'};
+  if(hex.startsWith('504b0304'))return{ext:'zip',mime:'application/zip'};
+  if(ascii.startsWith('ID3')||hex.startsWith('fffb')||hex.startsWith('fff3')||hex.startsWith('fff2'))return{ext:'mp3',mime:'audio/mpeg'};
+  if(ascii.startsWith('OggS'))return{ext:'ogg',mime:'audio/ogg'};
+  if(hex.startsWith('1f8b'))return{ext:'gz',mime:'application/gzip'};
+  const head=new TextDecoder().decode(bytes.subarray(0,256)).trimStart();
+  if(head.startsWith('{')||head.startsWith('['))return{ext:'json',mime:'application/json'};
+  if(/^[\x09\x0a\x0d\x20-\x7e]*$/.test(head))return{ext:'txt',mime:'text/plain'};
+  return{ext:'bin',mime:'application/octet-stream'};
+}
+/* ---- WAV encoder (16-bit PCM) ---- */
+function encodeWAV(channels,sampleRate){
+  const numCh=channels.length,len=channels[0].length,bytesPerSample=2,blockAlign=numCh*bytesPerSample;
+  const buffer=new ArrayBuffer(44+len*blockAlign),view=new DataView(buffer);
+  const wstr=(off,str)=>{for(let i=0;i<str.length;i++)view.setUint8(off+i,str.charCodeAt(i));};
+  wstr(0,'RIFF');view.setUint32(4,36+len*blockAlign,true);wstr(8,'WAVE');
+  wstr(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);
+  view.setUint16(22,numCh,true);view.setUint32(24,sampleRate,true);
+  view.setUint32(28,sampleRate*blockAlign,true);view.setUint16(32,blockAlign,true);
+  view.setUint16(34,16,true);wstr(36,'data');view.setUint32(40,len*blockAlign,true);
+  let off=44;
+  for(let i=0;i<len;i++)for(let ch=0;ch<numCh;ch++){
+    let v=Math.max(-1,Math.min(1,channels[ch][i]));
+    view.setInt16(off,v<0?v*0x8000:v*0x7FFF,true);off+=2;
+  }
+  return new Uint8Array(buffer);
+}
+/* ---- Type detection + valid targets ---- */
+const IMAGE_EXTS=['png','jpg','jpeg','webp','gif','bmp','avif','svg'];
+const AUDIO_EXTS=['mp3','wav','ogg','oga','m4a','aac','flac','opus','weba'];
+function detect(file){
+  const ext=extOf(file.name),mime=(file.type||'').toLowerCase();
+  if(IMAGE_EXTS.includes(ext)||mime.startsWith('image/'))return{cat:'image',ext:ext||mime.split('/')[1]||'img',label:'Image'};
+  if(AUDIO_EXTS.includes(ext)||mime.startsWith('audio/'))return{cat:'audio',ext:ext||'audio',label:'Audio'};
+  if(ext==='csv'||mime==='text/csv')return{cat:'csv',ext:'csv',label:'CSV'};
+  if(ext==='json'||mime==='application/json')return{cat:'json',ext:'json',label:'JSON'};
+  if(ext==='md'||ext==='markdown')return{cat:'md',ext:'md',label:'Markdown'};
+  if(ext==='html'||ext==='htm'||mime==='text/html')return{cat:'html',ext:'html',label:'HTML'};
+  if(ext==='b64')return{cat:'b64',ext:'b64',label:'Base64'};
+  if(ext==='txt'||ext==='log'||mime.startsWith('text/'))return{cat:'txt',ext:ext||'txt',label:'Text'};
+  return{cat:'binary',ext:ext||'file',label:'Binary / unknown'};
+}
+const B64_TARGET={id:'b64',label:'Base64 (.txt)'};
+function targetsFor(info){
+  switch(info.cat){
+    case 'image':{
+      const opts=[{id:'png',label:'PNG'},{id:'jpg',label:'JPG'},{id:'webp',label:'WebP'}];
+      const cur=info.ext==='jpeg'?'jpg':info.ext;
+      opts.sort((a,b)=>(a.id===cur)-(b.id===cur)); /* same-format (resize/re-encode) last */
+      return[...opts,B64_TARGET];
+    }
+    case 'audio':return[{id:'wav',label:'WAV (16-bit)'},B64_TARGET];
+    case 'csv':return[{id:'json',label:'JSON'},{id:'md',label:'Markdown table'},{id:'html',label:'HTML table'},{id:'txt',label:'Plain text (.txt)'},B64_TARGET];
+    case 'json':return[{id:'csv',label:'CSV'},{id:'json-pretty',label:'JSON (pretty)'},{id:'json-min',label:'JSON (minified)'},{id:'txt',label:'Plain text (.txt)'},{id:'md',label:'Markdown (code block)'},{id:'html',label:'HTML (code block)'},B64_TARGET];
+    case 'md':return[{id:'html',label:'HTML'},{id:'txt',label:'Plain text (.txt)'},B64_TARGET];
+    case 'html':return[{id:'txt',label:'Plain text (.txt)'},{id:'md',label:'Markdown'},B64_TARGET];
+    case 'txt':return[{id:'md',label:'Markdown (.md)'},{id:'html',label:'HTML'},{id:'json',label:'JSON (list of lines)'},{id:'binary',label:'Binary (decode Base64)'},B64_TARGET];
+    case 'b64':return[{id:'binary',label:'Binary (decode Base64)'},B64_TARGET];
+    default:return[B64_TARGET];
+  }
+}
+function convertText(text,info,target,opts){
+  opts=opts||{};const title=opts.title||'Document';
+  const needJSON=()=>{try{return JSON.parse(text);}catch(e){throw new Error('Invalid JSON: '+e.message);}};
+  switch(info.cat+'>'+target){
+    case 'csv>json':return{ext:'json',mime:'application/json',text:JSON.stringify(csvToJSON(text,opts.csvHeader!==false),null,2)+'\n'};
+    case 'csv>md':return{ext:'md',mime:'text/markdown',text:csvToMarkdownTable(text,opts.csvHeader!==false)};
+    case 'csv>html':return{ext:'html',mime:'text/html',text:csvToHtmlTable(text,opts.csvHeader!==false,title)};
+    case 'csv>txt':return{ext:'txt',mime:'text/plain',text:text};
+    case 'json>csv':return{ext:'csv',mime:'text/csv',text:jsonToCSV(needJSON())};
+    case 'json>json-pretty':return{ext:'json',mime:'application/json',text:JSON.stringify(needJSON(),null,2)+'\n'};
+    case 'json>json-min':return{ext:'json',mime:'application/json',text:JSON.stringify(needJSON())};
+    case 'json>txt':return{ext:'txt',mime:'text/plain',text:JSON.stringify(needJSON(),null,2)+'\n'};
+    case 'json>md':return{ext:'md',mime:'text/markdown',text:'# '+title+'\n\n```json\n'+JSON.stringify(needJSON(),null,2)+'\n```\n'};
+    case 'json>html':return{ext:'html',mime:'text/html',text:'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title></head><body>\n<pre>'+escapeHtml(JSON.stringify(needJSON(),null,2))+'</pre>\n</body></html>\n'};
+    case 'md>html':return{ext:'html',mime:'text/html',text:mdToHtml(text,title)};
+    case 'md>txt':return{ext:'txt',mime:'text/plain',text:mdToText(text)};
+    case 'html>txt':return{ext:'txt',mime:'text/plain',text:htmlToText(text)};
+    case 'html>md':return{ext:'md',mime:'text/markdown',text:htmlToMd(text)};
+    case 'txt>md':return{ext:'md',mime:'text/markdown',text:text.endsWith('\n')?text:text+'\n'};
+    case 'txt>html':return{ext:'html',mime:'text/html',text:txtToHtml(text,title)};
+    case 'txt>json':return{ext:'json',mime:'application/json',text:JSON.stringify(text.replace(/\r\n?/g,'\n').replace(/\n$/,'').split('\n'),null,2)+'\n'};
+    default:throw new Error('Unsupported conversion: '+(info.label||info.cat)+' → '+target+'.');
+  }
+}
+function resizeDims(w,h,maxW,maxH,keepAspect){
+  maxW=maxW>0?maxW:0;maxH=maxH>0?maxH:0;
+  if(!maxW&&!maxH)return{w,h};
+  if(keepAspect!==false){
+    const scale=Math.min(maxW?maxW/w:Infinity,maxH?maxH/h:Infinity,1);
+    return{w:Math.max(1,Math.round(w*scale)),h:Math.max(1,Math.round(h*scale))};
+  }
+  return{w:maxW||w,h:maxH||h};
+}
+
+/* ================= Browser UI ================= */
+if(typeof document!=='undefined'&&document.getElementById('drop')){
+  const $=id=>document.getElementById(id);
+  const drop=$('drop'),picker=$('picker'),queueEl=$('queue'),summary=$('summary');
+  const items=[];let seq=0,convertingAll=false;
+  const ICONS={image:'🖼️',audio:'🎵',csv:'📊',json:'🧾',md:'📝',html:'🌐',txt:'📄',b64:'🔤',binary:'📦'};
+
+  /* settings (localStorage) */
+  const SKEY='tools-fileconverter-settings';
+  const els={quality:$('quality'),maxW:$('maxW'),maxH:$('maxH'),keepAspect:$('keepAspect'),csvHeader:$('csvHeader')};
+  try{
+    const saved=JSON.parse(localStorage.getItem(SKEY)||'{}');
+    if(saved.quality)els.quality.value=saved.quality;
+    if(saved.maxW)els.maxW.value=saved.maxW;
+    if(saved.maxH)els.maxH.value=saved.maxH;
+    if(typeof saved.keepAspect==='boolean')els.keepAspect.checked=saved.keepAspect;
+    if(typeof saved.csvHeader==='boolean')els.csvHeader.checked=saved.csvHeader;
+  }catch(e){}
+  function settings(){
+    return{quality:+els.quality.value||92,maxW:parseInt(els.maxW.value,10)||0,maxH:parseInt(els.maxH.value,10)||0,
+      keepAspect:els.keepAspect.checked,csvHeader:els.csvHeader.checked};
+  }
+  function saveSettings(){
+    $('qualityVal').textContent=els.quality.value+'%';
+    try{localStorage.setItem(SKEY,JSON.stringify(settings()));}catch(e){}
+  }
+  Object.values(els).forEach(el=>el.addEventListener('input',saveSettings));
+  saveSettings();
+
+  let toastTimer;
+  function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600);}
+
+  function addFiles(fileList){
+    const files=[...fileList];if(!files.length)return;
+    for(const file of files){
+      const info=detect(file),targets=targetsFor(info);
+      const item={id:++seq,file,info,targets,target:targets[0].id,status:'queued',
+        message:info.cat==='binary'?'Unsupported type for direct conversion — Base64 encode is available.':'Ready.',
+        result:null};
+      if(info.cat==='image')item.thumbUrl=URL.createObjectURL(file);
+      items.push(item);
+    }
+    render();
+    toast(files.length===1?'Added 1 file':('Added '+files.length+' files'));
+  }
+  function removeItem(item){
+    if(item.thumbUrl)URL.revokeObjectURL(item.thumbUrl);
+    if(item.result&&item.result.url)URL.revokeObjectURL(item.result.url);
+    const i=items.indexOf(item);if(i>=0)items.splice(i,1);
+    render();
+  }
+  function render(){
+    queueEl.innerHTML='';
+    if(!items.length){
+      queueEl.innerHTML='<div class="card empty">Your queue is empty.<br>Add a PNG, MP3, CSV, Markdown file — anything, really — to get started.</div>';
+    }
+    for(const item of items){
+      const row=document.createElement('div');row.className='card item';
+      const thumb=document.createElement('div');thumb.className='thumb';
+      if(item.thumbUrl){const img=document.createElement('img');img.src=item.thumbUrl;img.alt='';thumb.appendChild(img);}
+      else thumb.textContent=ICONS[item.info.cat]||'📦';
+      const mid=document.createElement('div');
+      const name=document.createElement('div');name.className='name';name.textContent=item.file.name;
+      const meta=document.createElement('div');meta.className='meta';
+      meta.innerHTML='<span class="badge">'+escapeHtml(item.info.label)+' · .'+escapeHtml(item.info.ext)+'</span> '+fmtSize(item.file.size)
+        +(item.result?' → <b style="color:#cbd5e1">'+escapeHtml(item.result.name)+'</b> · '+fmtSize(item.result.blob.size)
+          +(item.file.size?' ('+(item.result.blob.size<=item.file.size?'−':'+')+Math.abs(Math.round((1-item.result.blob.size/item.file.size)*100))+'%)':''):'');
+      const status=document.createElement('div');
+      status.className='status '+(item.status==='done'?'ok':item.status==='error'?'err':item.status==='working'?'work':item.info.cat==='binary'&&item.status==='queued'?'warn':'');
+      status.textContent=(item.status==='working'?'⏳ ':item.status==='done'?'✅ ':item.status==='error'?'⚠️ ':'')+item.message;
+      mid.append(name,meta,status);
+
+      const actions=document.createElement('div');actions.className='actions';
+      const arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='→';
+      const sel=document.createElement('select');sel.setAttribute('aria-label','Target format for '+item.file.name);
+      for(const t of item.targets){const o=document.createElement('option');o.value=t.id;o.textContent=t.label;sel.appendChild(o);}
+      sel.value=item.target;sel.disabled=item.status==='working';
+      sel.addEventListener('change',()=>{
+        item.target=sel.value;
+        if(item.result){if(item.result.url)URL.revokeObjectURL(item.result.url);item.result=null;}
+        item.status='queued';item.message='Ready.';render();
+      });
+      const conv=document.createElement('button');conv.className='small';conv.textContent=item.status==='done'?'Reconvert':'Convert';
+      conv.disabled=item.status==='working'||convertingAll;
+      conv.addEventListener('click',()=>convert(item));
+      actions.append(arrow,sel,conv);
+      if(item.result){
+        const dl=document.createElement('button');dl.className='small primary';dl.textContent='⬇ Download';
+        dl.addEventListener('click',()=>download(item));
+        actions.appendChild(dl);
+        if(item.result.text!=null&&item.result.blob.size<5*1024*1024){
+          const cp=document.createElement('button');cp.className='small';cp.textContent='Copy';
+          cp.addEventListener('click',async()=>{
+            try{await navigator.clipboard.writeText(item.result.text);toast('Copied '+item.result.name);}
+            catch(e){toast('Copy failed — download the file instead.');}
+          });
+          actions.appendChild(cp);
+        }
+      }
+      const rm=document.createElement('button');rm.className='small danger';rm.textContent='✕';rm.title='Remove';
+      rm.setAttribute('aria-label','Remove '+item.file.name);
+      rm.disabled=item.status==='working';
+      rm.addEventListener('click',()=>removeItem(item));
+      actions.appendChild(rm);
+      row.append(thumb,mid,actions);
+      queueEl.appendChild(row);
+    }
+    const done=items.filter(i=>i.status==='done').length;
+    const errors=items.filter(i=>i.status==='error').length;
+    summary.textContent=!items.length?'No files yet.':
+      items.length+' file'+(items.length===1?'':'s')+' · '+fmtSize(items.reduce((a,i)=>a+i.file.size,0))
+      +(done?' · '+done+' done':'')+(errors?' · '+errors+' failed':'');
+    $('convertAll').disabled=!items.length||convertingAll;
+    $('clearDone').disabled=!done||convertingAll;
+    $('clearAll').disabled=!items.length||convertingAll;
+  }
+  function download(item){
+    if(!item.result)return;
+    const a=document.createElement('a');a.href=item.result.url;a.download=item.result.name;
+    document.body.appendChild(a);a.click();a.remove();
+  }
+  function setResult(item,blob,name,text){
+    if(item.result&&item.result.url)URL.revokeObjectURL(item.result.url);
+    item.result={blob,name,text:text!=null?text:null,url:URL.createObjectURL(blob)};
+    item.status='done';item.message='Done — '+name+' ('+fmtSize(blob.size)+').';
+  }
+
+  async function convertImage(item,s){
+    let bmp;
+    try{bmp=await createImageBitmap(item.file);}
+    catch(e){
+      bmp=await new Promise((res,rej)=>{
+        const url=URL.createObjectURL(item.file),img=new Image();
+        img.onload=()=>{URL.revokeObjectURL(url);res(img);};
+        img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Your browser could not decode this image (.'+item.info.ext+'). Try PNG, JPG or WebP.'));};
+        img.src=url;
+      });
+    }
+    const iw=bmp.naturalWidth||bmp.width,ih=bmp.naturalHeight||bmp.height;
+    if(!iw||!ih)throw new Error('Could not read this image’s dimensions.');
+    const{w,h}=resizeDims(iw,ih,s.maxW,s.maxH,s.keepAspect);
+    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext('2d');
+    if(item.target==='jpg'){ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);}
+    ctx.drawImage(bmp,0,0,w,h);
+    if(bmp.close)bmp.close();
+    const mime={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[item.target];
+    const blob=await new Promise(res=>canvas.toBlob(res,mime,s.quality/100));
+    if(!blob)throw new Error('Your browser cannot encode '+item.target.toUpperCase()+' (WebP encoding is not supported in some browsers). Try PNG or JPG.');
+    setResult(item,blob,baseOf(item.file.name)+'.'+item.target);
+    if(w!==iw||h!==ih)item.message+=' Resized '+iw+'×'+ih+' → '+w+'×'+h+'.';
+  }
+  async function convertAudio(item){
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)throw new Error('WebAudio is not available in this browser, so audio cannot be decoded.');
+    const ctx=new AC();
+    try{
+      const buf=await item.file.arrayBuffer();
+      let audio;
+      try{audio=await ctx.decodeAudioData(buf.slice(0));}
+      catch(e){throw new Error('Your browser could not decode this audio (.'+item.info.ext+'). MP3/WAV/OGG usually work; some M4A/FLAC files may not.');}
+      const channels=[];for(let ch=0;ch<audio.numberOfChannels;ch++)channels.push(audio.getChannelData(ch));
+      const wav=encodeWAV(channels,audio.sampleRate);
+      setResult(item,new Blob([wav],{type:'audio/wav'}),baseOf(item.file.name)+'.wav');
+      item.message+=' '+audio.numberOfChannels+' channel'+(audio.numberOfChannels===1?'':'s')+', '+audio.sampleRate+' Hz, '+audio.duration.toFixed(1)+'s.';
+    }finally{ctx.close().catch(()=>{});}
+  }
+  async function convert(item){
+    if(item.status==='working')return;
+    item.status='working';item.message='Converting…';render();
+    const s=settings(),base=baseOf(item.file.name);
+    try{
+      if(item.target==='b64'){
+        const bytes=new Uint8Array(await item.file.arrayBuffer());
+        const text=wrapBase64(bytesToBase64(bytes));
+        setResult(item,new Blob([text],{type:'text/plain'}),item.file.name+'.b64.txt',text);
+      }else if(item.target==='binary'){
+        const bytes=base64ToBytes(await item.file.text());
+        const g=guessExt(bytes);
+        let name=base.replace(/\.b64$/i,'');
+        if(!extOf(name)||extOf(name)==='txt'||extOf(name)==='b64')name=baseOf(name)+'.'+g.ext;
+        setResult(item,new Blob([bytes],{type:g.mime}),name);
+        item.message+=' Detected contents: .'+g.ext+'.';
+      }else if(item.info.cat==='image'){
+        await convertImage(item,s);
+      }else if(item.info.cat==='audio'){
+        await convertAudio(item);
+      }else if(['csv','json','md','html','txt'].includes(item.info.cat)){
+        const out=convertText(await item.file.text(),item.info,item.target,{csvHeader:s.csvHeader,title:base});
+        setResult(item,new Blob([out.text],{type:out.mime+';charset=utf-8'}),base+'.'+out.ext,out.text);
+      }else{
+        throw new Error('Unsupported conversion: '+item.info.label+' (.'+item.info.ext+') → '+item.target+'. Only Base64 encode is available for this file.');
+      }
+    }catch(e){
+      item.status='error';item.message=e&&e.message?e.message:String(e);
+    }
+    render();
+  }
+
+  drop.addEventListener('click',()=>picker.click());
+  drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();picker.click();}});
+  picker.addEventListener('change',()=>{addFiles(picker.files);picker.value='';});
+  ['dragenter','dragover'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
+  ['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();if(ev==='drop'||e.relatedTarget===null)drop.classList.remove('over');}));
+  document.addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files);});
+  document.addEventListener('paste',e=>{
+    const files=e.clipboardData?[...e.clipboardData.files]:[];
+    if(files.length){e.preventDefault();addFiles(files);}
+  });
+  $('convertAll').addEventListener('click',async()=>{
+    if(convertingAll||!items.length)return;
+    convertingAll=true;render();
+    let ok=0,fail=0;
+    for(const item of[...items]){
+      if(!items.includes(item))continue;
+      await convert(item);
+      if(item.status==='done')ok++;else if(item.status==='error')fail++;
+    }
+    convertingAll=false;render();
+    toast(fail?('Converted '+ok+', '+fail+' failed — see the queue.'):(ok===1?'Converted 1 file ✓':'Converted '+ok+' files ✓'));
+  });
+  $('clearDone').addEventListener('click',()=>{[...items].filter(i=>i.status==='done').forEach(removeItem);});
+  $('clearAll').addEventListener('click',()=>{[...items].forEach(removeItem);});
+  render();
+}
+</script>
+</body></html>

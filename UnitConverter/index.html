@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit Converter — Tools</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#1a1e27; --panel2:#141922; --border:#2e3648;
+    --accent:#7dd3fc; --text:#e6edf3; --muted:#9aa7b8; --bad:#fca5a5; --star:#fbbf24;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.45}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+  .wrap{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+  header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+  h1{font-size:1.6rem;margin:0}
+  .sub{color:var(--muted);margin:0 0 18px}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    padding:16px;margin-bottom:16px}
+  label{font-size:.85rem;color:var(--muted);display:block;margin-bottom:6px}
+  select,input[type="text"]{width:100%;background:var(--panel2);color:var(--text);
+    border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:1rem}
+  input[type="text"]{font-size:1.35rem;font-variant-numeric:tabular-nums}
+  input.invalid{border-color:var(--bad)}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--border);
+    border-radius:8px;padding:9px 14px;font-size:.95rem;cursor:pointer}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  .cats{display:flex;flex-wrap:wrap;gap:8px}
+  .cats button[aria-pressed="true"]{background:var(--accent);color:#082f49;
+    border-color:var(--accent);font-weight:600}
+  .converter{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:end}
+  .field{display:flex;flex-direction:column;gap:8px}
+  #swap{font-size:1.3rem;padding:10px 14px;border-radius:50%;line-height:1}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+  #star[aria-pressed="true"]{color:var(--star);border-color:var(--star)}
+  #formula{margin-top:14px;background:var(--panel2);border:1px solid var(--border);
+    border-radius:8px;padding:10px 12px;font-variant-numeric:tabular-nums;
+    overflow-wrap:anywhere;min-height:2.6em}
+  #formula .muted{color:var(--muted)}
+  #status{color:var(--muted);font-size:.9rem;min-height:1.3em}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{display:inline-flex;align-items:center;gap:2px;background:var(--panel2);
+    border:1px solid var(--border);border-radius:999px;padding:2px 4px 2px 12px}
+  .chip button{border:none;background:none;padding:4px 6px;font-size:.9rem}
+  .chip .remove{color:var(--muted)}
+  .chip .remove:hover{color:var(--bad)}
+  h2{font-size:1.05rem;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
+  th{color:var(--muted);font-size:.85rem;font-weight:600}
+  td.num{text-align:right;overflow-wrap:anywhere}
+  tbody tr{cursor:pointer}
+  tbody tr:hover,tbody tr:focus{background:var(--panel2)}
+  tbody tr.current td{color:var(--accent);font-weight:600}
+  .hint{color:var(--muted);font-size:.85rem;margin:10px 0 0}
+  @media (max-width:640px){
+    .converter{grid-template-columns:1fr}
+    #swap{justify-self:center;transform:rotate(90deg)}
+  }
+</style>
+<script src="/tools/auth.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="/tools/">← Tools</a>
+    <h1>Unit Converter</h1>
+  </header>
+  <p class="sub">Type in either box — the other side updates live. Star a pair to keep it handy.</p>
+
+  <section class="panel" aria-label="Category">
+    <label id="catLabel">Category</label>
+    <div class="cats" id="cats" role="group" aria-labelledby="catLabel"></div>
+  </section>
+
+  <section class="panel" aria-label="Converter">
+    <div class="converter">
+      <div class="field">
+        <label for="fromValue">From</label>
+        <input type="text" id="fromValue" inputmode="decimal" autocomplete="off"
+               spellcheck="false" value="1" aria-describedby="formula">
+        <label class="sr" for="fromUnit" style="position:absolute;left:-9999px">From unit</label>
+        <select id="fromUnit"></select>
+      </div>
+      <button id="swap" type="button" title="Swap units" aria-label="Swap units">⇄</button>
+      <div class="field">
+        <label for="toValue">To</label>
+        <input type="text" id="toValue" inputmode="decimal" autocomplete="off"
+               spellcheck="false" aria-describedby="formula">
+        <label class="sr" for="toUnit" style="position:absolute;left:-9999px">To unit</label>
+        <select id="toUnit"></select>
+      </div>
+    </div>
+
+    <div id="formula" aria-live="polite"></div>
+
+    <div class="actions">
+      <button id="copy" type="button">Copy result</button>
+      <button id="star" type="button" aria-pressed="false" title="Save this category and unit pair as a favorite">☆ Favorite</button>
+      <span id="status" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <section class="panel" id="favPanel" aria-label="Favorites" hidden>
+    <h2>Favorites</h2>
+    <div class="chips" id="favChips"></div>
+  </section>
+
+  <section class="panel" aria-label="All units in this category">
+    <h2 id="tableTitle">Common conversions</h2>
+    <table>
+      <thead><tr><th scope="col">Unit</th><th scope="col" style="text-align:right">Value</th></tr></thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    <p class="hint">Click a row (or focus it and press Enter) to make that unit the target.</p>
+  </section>
+</div>
+
+<script>
+"use strict";
+/* ---------- Conversion data ----------
+   Each unit: factor = how many base units one of this unit is.
+   Temperature is special-cased with offset formulas (toC / fromC). */
+const CATEGORIES = {
+  length: { label: "Length", base: "m", units: [
+    ["mm","Millimetre (mm)",0.001],["cm","Centimetre (cm)",0.01],["m","Metre (m)",1],
+    ["km","Kilometre (km)",1000],["in","Inch (in)",0.0254],["ft","Foot (ft)",0.3048],
+    ["yd","Yard (yd)",0.9144],["mi","Mile (mi)",1609.344],
+    ["nmi","Nautical mile (nmi)",1852],["ly","Light-year (ly)",9460730472580800]
+  ]},
+  mass: { label: "Mass", base: "kg", units: [
+    ["mg","Milligram (mg)",1e-6],["g","Gram (g)",0.001],["kg","Kilogram (kg)",1],
+    ["t","Tonne (t)",1000],["oz","Ounce (oz)",0.028349523125],
+    ["lb","Pound (lb)",0.45359237],["st","Stone (st)",6.35029318],
+    ["ton-us","US ton",907.18474],["ton-uk","UK ton",1016.0469088]
+  ]},
+  volume: { label: "Volume", base: "L", units: [
+    ["ml","Millilitre (mL)",0.001],["l","Litre (L)",1],["m3","Cubic metre (m³)",1000],
+    ["cm3","Cubic centimetre (cm³)",0.001],["tsp","Teaspoon, US (tsp)",0.00492892159375],
+    ["tbsp","Tablespoon, US (tbsp)",0.01478676478125],
+    ["floz","Fluid ounce, US (fl oz)",0.0295735295625],
+    ["cup","Cup, US",0.2365882365],["pt","Pint, US (pt)",0.473176473],
+    ["qt","Quart, US (qt)",0.946352946],["gal","Gallon, US (gal)",3.785411784],
+    ["gal-uk","Gallon, UK (gal)",4.54609]
+  ]},
+  temperature: { label: "Temperature", base: "c", temp: true, units: [
+    ["c","Celsius (°C)"],["f","Fahrenheit (°F)"],["k","Kelvin (K)"],["r","Rankine (°R)"]
+  ]},
+  speed: { label: "Speed", base: "m/s", units: [
+    ["mps","Metres per second (m/s)",1],["kmh","Kilometres per hour (km/h)",1/3.6],
+    ["mph","Miles per hour (mph)",0.44704],["fts","Feet per second (ft/s)",0.3048],
+    ["kn","Knot (kn)",1852/3600],["mach","Mach (approx., sea level)",343]
+  ]},
+  area: { label: "Area", base: "m2", units: [
+    ["mm2","Square millimetre (mm²)",1e-6],["cm2","Square centimetre (cm²)",1e-4],
+    ["m2","Square metre (m²)",1],["ha","Hectare (ha)",10000],
+    ["km2","Square kilometre (km²)",1e6],["in2","Square inch (in²)",0.00064516],
+    ["ft2","Square foot (ft²)",0.09290304],["yd2","Square yard (yd²)",0.83612736],
+    ["acre","Acre",4046.8564224],["mi2","Square mile (mi²)",2589988.110336]
+  ]},
+  time: { label: "Time", base: "s", units: [
+    ["ms","Millisecond (ms)",0.001],["s","Second (s)",1],["min","Minute (min)",60],
+    ["h","Hour (h)",3600],["day","Day",86400],["wk","Week",604800],
+    ["mo","Month (approx. 30.44 d)",2629746],["yr","Year (365.25 d)",31557600]
+  ]},
+  data: { label: "Data", base: "byte", units: [
+    ["bit","Bit",0.125],["byte","Byte (B)",1],
+    ["kb","Kilobyte (KB)",1e3],["mb","Megabyte (MB)",1e6],
+    ["gb","Gigabyte (GB)",1e9],["tb","Terabyte (TB)",1e12],["pb","Petabyte (PB)",1e15],
+    ["kib","Kibibyte (KiB)",1024],["mib","Mebibyte (MiB)",1048576],
+    ["gib","Gibibyte (GiB)",1073741824],["tib","Tebibyte (TiB)",1099511627776]
+  ]},
+  energy: { label: "Energy", base: "j", units: [
+    ["j","Joule (J)",1],["kj","Kilojoule (kJ)",1000],["cal","Calorie (cal)",4.184],
+    ["kcal","Kilocalorie (kcal)",4184],["wh","Watt-hour (Wh)",3600],
+    ["kwh","Kilowatt-hour (kWh)",3600000],["btu","BTU",1055.05585262],
+    ["ev","Electronvolt (eV)",1.602176634e-19]
+  ]},
+  pressure: { label: "Pressure", base: "pa", units: [
+    ["pa","Pascal (Pa)",1],["kpa","Kilopascal (kPa)",1000],
+    ["mpa","Megapascal (MPa)",1e6],["bar","Bar",100000],
+    ["atm","Atmosphere (atm)",101325],["psi","PSI (lbf/in²)",6894.757293168],
+    ["mmhg","Millimetre of mercury (mmHg)",133.322387415],
+    ["torr","Torr",101325/760],["inhg","Inch of mercury (inHg)",3386.389]
+  ]}
+};
+
+/* Short symbol used in formulas / table / chips. */
+function symbol(cat, id) {
+  const u = CATEGORIES[cat].units.find(x => x[0] === id);
+  if (!u) return id;
+  const m = /\(([^)]+)\)/.exec(u[1]);
+  return m ? m[1] : u[1];
+}
+function unitLabel(cat, id) {
+  const u = CATEGORIES[cat].units.find(x => x[0] === id);
+  return u ? u[1] : id;
+}
+
+/* Temperature: everything goes through Celsius. */
+function tempToC(v, id) {
+  switch (id) {
+    case "c": return v;
+    case "f": return (v - 32) * 5 / 9;
+    case "k": return v - 273.15;
+    case "r": return (v - 491.67) * 5 / 9;
+  }
+  return NaN;
+}
+function tempFromC(c, id) {
+  switch (id) {
+    case "c": return c;
+    case "f": return c * 9 / 5 + 32;
+    case "k": return c + 273.15;
+    case "r": return (c + 273.15) * 9 / 5;
+  }
+  return NaN;
+}
+
+/* Convert value from one unit to another within a category. NaN on bad input. */
+function convertValue(cat, value, fromId, toId) {
+  if (!CATEGORIES[cat] || typeof value !== "number" || !isFinite(value)) return NaN;
+  if (fromId === toId) return value;
+  if (CATEGORIES[cat].temp) return tempFromC(tempToC(value, fromId), toId);
+  const from = CATEGORIES[cat].units.find(x => x[0] === fromId);
+  const to = CATEGORIES[cat].units.find(x => x[0] === toId);
+  if (!from || !to) return NaN;
+  return value * from[2] / to[2];
+}
+
+/* Sensible formatting: ~10 significant figures, trimmed; exponential
+   for very large / very small magnitudes. */
+function formatNumber(n) {
+  if (typeof n !== "number" || !isFinite(n)) return "";
+  if (n === 0) return "0";
+  const a = Math.abs(n);
+  if (a >= 1e12 || a < 1e-6) {
+    let s = n.toExponential(6);
+    s = s.replace(/\.?0+e/, "e");
+    return s;
+  }
+  let s = n.toPrecision(10);
+  if (s.indexOf("e") !== -1) {           // toPrecision may switch to exp form
+    s = Number(s).toFixed(10);
+  }
+  if (s.indexOf(".") !== -1) s = s.replace(/0+$/, "").replace(/\.$/, "");
+  return s;
+}
+
+/* Parse user input: allow commas as thousands separators, "1.2e3", ".5", "-3". */
+function parseNumber(str) {
+  if (typeof str !== "string") return NaN;
+  const t = str.trim().replace(/,/g, "");
+  if (t === "" || t === "-" || t === "." || t === "-.") return NaN;
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t)) return NaN;
+  return Number(t);
+}
+
+/* Human formula, e.g. "1 mi = 1.609344 km" plus the arithmetic. */
+function formulaText(cat, value, fromId, toId, result) {
+  const fs = symbol(cat, fromId), ts = symbol(cat, toId);
+  if (CATEGORIES[cat].temp) {
+    const rules = {
+      "c>f": "°F = °C × 9/5 + 32", "f>c": "°C = (°F − 32) × 5/9",
+      "c>k": "K = °C + 273.15", "k>c": "°C = K − 273.15",
+      "f>k": "K = (°F − 32) × 5/9 + 273.15", "k>f": "°F = (K − 273.15) × 9/5 + 32",
+      "c>r": "°R = (°C + 273.15) × 9/5", "r>c": "°C = (°R − 491.67) × 5/9",
+      "f>r": "°R = °F + 459.67", "r>f": "°F = °R − 459.67",
+      "k>r": "°R = K × 9/5", "r>k": "K = °R × 5/9"
+    };
+    const rule = fromId === toId ? "same unit" : (rules[fromId + ">" + toId] || "");
+    return formatNumber(value) + " " + fs + " = " + formatNumber(result) + " " + ts +
+           (rule ? "   (" + rule + ")" : "");
+  }
+  const one = convertValue(cat, 1, fromId, toId);
+  return "1 " + fs + " = " + formatNumber(one) + " " + ts +
+         "   ·   " + formatNumber(value) + " × " + formatNumber(one) +
+         " = " + formatNumber(result) + " " + ts;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { CATEGORIES, convertValue, formatNumber, parseNumber, formulaText, symbol };
+}
+
+/* ---------- UI (browser only) ---------- */
+if (typeof document !== "undefined") {
+  const $ = id => document.getElementById(id);
+  const catsEl = $("cats"), fromValue = $("fromValue"), toValue = $("toValue"),
+        fromUnit = $("fromUnit"), toUnit = $("toUnit"), formulaEl = $("formula"),
+        tableBody = $("tableBody"), tableTitle = $("tableTitle"),
+        starBtn = $("star"), statusEl = $("status"),
+        favPanel = $("favPanel"), favChips = $("favChips");
+
+  const FAV_KEY = "unitConverter:favorites";
+  const LAST_KEY = "unitConverter:last";
+  const DEFAULTS = { // sensible starting pair per category
+    length:["mi","km"], mass:["lb","kg"], volume:["gal","l"],
+    temperature:["c","f"], speed:["mph","kmh"], area:["acre","ha"],
+    time:["h","min"], data:["gib","mb"], energy:["kwh","kj"], pressure:["psi","kpa"]
+  };
+
+  let state = { cat: "length", from: "mi", to: "km" };
+  let favorites = [];
+  try {
+    const last = JSON.parse(localStorage.getItem(LAST_KEY) || "null");
+    if (last && CATEGORIES[last.cat]) state = last;
+    favorites = JSON.parse(localStorage.getItem(FAV_KEY) || "[]");
+    if (!Array.isArray(favorites)) favorites = [];
+    favorites = favorites.filter(f => f && CATEGORIES[f.cat] &&
+      CATEGORIES[f.cat].units.some(u => u[0] === f.from) &&
+      CATEGORIES[f.cat].units.some(u => u[0] === f.to));
+  } catch (e) { /* storage unavailable — run with defaults */ }
+
+  function saveLast() {
+    try { localStorage.setItem(LAST_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function saveFavs() {
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(favorites)); } catch (e) {}
+  }
+  function isFav() {
+    return favorites.some(f => f.cat === state.cat && f.from === state.from && f.to === state.to);
+  }
+
+  function buildCats() {
+    catsEl.innerHTML = "";
+    Object.keys(CATEGORIES).forEach(key => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = CATEGORIES[key].label;
+      b.setAttribute("aria-pressed", String(key === state.cat));
+      b.addEventListener("click", () => setCategory(key));
+      catsEl.appendChild(b);
+    });
+  }
+
+  function buildUnits() {
+    [fromUnit, toUnit].forEach(sel => {
+      sel.innerHTML = "";
+      CATEGORIES[state.cat].units.forEach(u => {
+        const o = document.createElement("option");
+        o.value = u[0]; o.textContent = u[1];
+        sel.appendChild(o);
+      });
+    });
+    fromUnit.value = state.from;
+    toUnit.value = state.to;
+  }
+
+  function setCategory(key) {
+    if (key === state.cat) return;
+    state.cat = key;
+    const pair = DEFAULTS[key] || [CATEGORIES[key].units[0][0], CATEGORIES[key].units[1][0]];
+    state.from = pair[0]; state.to = pair[1];
+    if (fromValue.value.trim() === "" || isNaN(parseNumber(fromValue.value))) fromValue.value = "1";
+    refresh(true);
+  }
+
+  /* Recompute from whichever side was edited ("from" | "to"). */
+  function update(source) {
+    const srcEl = source === "to" ? toValue : fromValue;
+    const dstEl = source === "to" ? fromValue : toValue;
+    const srcUnit = source === "to" ? state.to : state.from;
+    const dstUnit = source === "to" ? state.from : state.to;
+    const v = parseNumber(srcEl.value);
+
+    srcEl.classList.toggle("invalid", srcEl.value.trim() !== "" && isNaN(v));
+    dstEl.classList.remove("invalid");
+
+    if (isNaN(v)) {
+      dstEl.value = "";
+      formulaEl.innerHTML = '<span class="muted">' +
+        (srcEl.value.trim() === "" ? "Enter a value to convert." :
+         "That doesn't look like a number — try something like 12.5 or 1.2e3.") + "</span>";
+      renderTable(NaN, state.from);
+      return;
+    }
+    const result = convertValue(state.cat, v, srcUnit, dstUnit);
+    dstEl.value = formatNumber(result);
+    // Formula always reads left-to-right (from → to), whichever side was typed in.
+    const fromVal = source === "to" ? result : v;
+    const toVal = source === "to" ? v : result;
+    formulaEl.textContent = formulaText(state.cat, fromVal, state.from, state.to, toVal);
+    renderTable(fromVal, state.from);
+  }
+
+  function renderTable(value, valueUnit) {
+    tableTitle.textContent = "Common conversions" +
+      (isNaN(value) ? "" : " — " + formatNumber(value) + " " + symbol(state.cat, valueUnit) + " in…");
+    tableBody.innerHTML = "";
+    CATEGORIES[state.cat].units.forEach(u => {
+      const tr = document.createElement("tr");
+      tr.tabIndex = 0;
+      tr.setAttribute("role", "button");
+      tr.setAttribute("aria-label", "Set target unit to " + u[1]);
+      if (u[0] === state.to) tr.className = "current";
+      const td1 = document.createElement("td");
+      td1.textContent = u[1];
+      const td2 = document.createElement("td");
+      td2.className = "num";
+      td2.textContent = isNaN(value) ? "—" :
+        formatNumber(convertValue(state.cat, value, valueUnit, u[0])) + " " + symbol(state.cat, u[0]);
+      tr.appendChild(td1); tr.appendChild(td2);
+      const pick = () => {
+        if (state.to !== u[0]) { state.to = u[0]; toUnit.value = u[0]; refresh(false); }
+      };
+      tr.addEventListener("click", pick);
+      tr.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); }
+      });
+      tableBody.appendChild(tr);
+    });
+  }
+
+  function renderStar() {
+    const fav = isFav();
+    starBtn.setAttribute("aria-pressed", String(fav));
+    starBtn.textContent = (fav ? "★" : "☆") + " Favorite";
+  }
+
+  function renderFavs() {
+    favPanel.hidden = favorites.length === 0;
+    favChips.innerHTML = "";
+    favorites.forEach((f, i) => {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      const go = document.createElement("button");
+      go.type = "button";
+      go.textContent = CATEGORIES[f.cat].label + ": " +
+        symbol(f.cat, f.from) + " → " + symbol(f.cat, f.to);
+      go.title = "Use " + unitLabel(f.cat, f.from) + " to " + unitLabel(f.cat, f.to);
+      go.addEventListener("click", () => {
+        state = { cat: f.cat, from: f.from, to: f.to };
+        if (fromValue.value.trim() === "" || isNaN(parseNumber(fromValue.value))) fromValue.value = "1";
+        refresh(true);
+        fromValue.focus(); fromValue.select();
+      });
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "remove";
+      rm.textContent = "✕";
+      rm.setAttribute("aria-label", "Remove favorite " + go.textContent);
+      rm.addEventListener("click", () => {
+        favorites.splice(i, 1); saveFavs(); renderFavs(); renderStar();
+      });
+      chip.appendChild(go); chip.appendChild(rm);
+      favChips.appendChild(chip);
+    });
+  }
+
+  function refresh(rebuild) {
+    if (rebuild) { buildCats(); buildUnits(); }
+    saveLast(); renderStar(); renderFavs();
+    update("from");
+  }
+
+  fromValue.addEventListener("input", () => update("from"));
+  toValue.addEventListener("input", () => update("to"));
+  fromUnit.addEventListener("change", () => { state.from = fromUnit.value; refresh(false); });
+  toUnit.addEventListener("change", () => { state.to = toUnit.value; refresh(false); });
+
+  $("swap").addEventListener("click", () => {
+    const t = state.from; state.from = state.to; state.to = t;
+    fromUnit.value = state.from; toUnit.value = state.to;
+    // Keep the number the user is looking at on the left.
+    if (toValue.value.trim() !== "" && !isNaN(parseNumber(toValue.value))) {
+      fromValue.value = toValue.value;
+    }
+    refresh(false);
+  });
+
+  starBtn.addEventListener("click", () => {
+    if (isFav()) {
+      favorites = favorites.filter(f =>
+        !(f.cat === state.cat && f.from === state.from && f.to === state.to));
+      statusEl.textContent = "Favorite removed.";
+    } else {
+      favorites.push({ cat: state.cat, from: state.from, to: state.to });
+      statusEl.textContent = "Saved to favorites.";
+    }
+    saveFavs(); renderFavs(); renderStar();
+  });
+
+  $("copy").addEventListener("click", async () => {
+    const v = parseNumber(fromValue.value);
+    if (isNaN(v) || toValue.value.trim() === "") {
+      statusEl.textContent = "Nothing to copy yet — enter a value first.";
+      return;
+    }
+    const text = formatNumber(v) + " " + symbol(state.cat, state.from) + " = " +
+                 toValue.value + " " + symbol(state.cat, state.to);
+    try {
+      await navigator.clipboard.writeText(text);
+      statusEl.textContent = "Copied: " + text;
+    } catch (e) {
+      // Clipboard API unavailable (e.g. non-secure context): select for manual copy.
+      toValue.focus(); toValue.select();
+      statusEl.textContent = "Copy blocked by the browser — result selected, press Ctrl+C.";
+    }
+  });
+
+  refresh(true);
+}
+</script>
+</body>
+</html>

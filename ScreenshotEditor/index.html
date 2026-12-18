@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screenshot Editor · Tools</title>
+<script src="/tools/auth.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f1115;color:#e8ecf3}
+a{color:#7dd3fc;text-decoration:none}header{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid #2e3648;background:#141821;flex-wrap:wrap}
+header h1{font-size:19px;margin:0}
+.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#171c26;border-bottom:1px solid #2e3648}
+button{background:#232b3a;color:#e8ecf3;border:1px solid #39445c;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:13.5px}
+button:hover{background:#2b3548}button.on{background:#155e86;border-color:#38bdf8}
+input[type=color]{width:40px;height:32px;padding:2px;background:#232b3a;border:1px solid #39445c;border-radius:8px;cursor:pointer}
+input[type=range]{width:110px}label{font-size:12.5px;color:#9fb0c9;display:flex;gap:5px;align-items:center}
+#stage{overflow:auto;height:calc(100vh - 215px);display:flex;align-items:flex-start;justify-content:center;padding:18px;background:repeating-conic-gradient(#161b25 0 25%,#12161f 0 50%) 0 0/24px 24px}
+#canvas{touch-action:none;box-shadow:0 8px 40px rgba(0,0,0,.55);background:#fff;cursor:crosshair;max-width:none}
+#empty{text-align:center;color:#8fa1ba;padding:60px 20px;border:2px dashed #39445c;border-radius:16px;max-width:520px}
+.hint{color:#8fa1ba;font-size:12.5px;padding:6px 12px}
+#textInput{position:absolute;display:none;z-index:20;background:rgba(11,14,19,.92);color:#fff;border:2px solid #38bdf8;border-radius:8px;padding:6px 9px;font-size:16px}
+.sep{width:1px;height:26px;background:#39445c;margin:0 3px}
+</style></head><body>
+<header><a href="/tools/">← Tools</a><h1>📸 Screenshot Editor</h1>
+<span class="hint" style="padding:0">Paste (Ctrl+V), drop, or open an image, then annotate it.</span></header>
+<div class="bar" id="tools">
+  <button data-tool="arrow" class="on">➜ Arrow</button>
+  <button data-tool="rect">▭ Rectangle</button>
+  <button data-tool="ellipse">⬭ Ellipse</button>
+  <button data-tool="line">╱ Line</button>
+  <button data-tool="pen">✏️ Freehand</button>
+  <button data-tool="text">T Text</button>
+  <button data-tool="highlight">🖍 Highlight</button>
+  <button data-tool="blur">🌫 Blur</button>
+  <button data-tool="crop">✂️ Crop</button>
+  <span class="sep"></span>
+  <label>Color <input type="color" id="color" value="#ef4444"></label>
+  <label>Width <input type="range" id="width" min="1" max="24" value="4"><span id="widthVal">4</span></label>
+  <label>Text size <input type="range" id="fontSize" min="12" max="96" value="32"></label>
+</div>
+<div class="bar">
+  <button id="openBtn">📂 Open image</button><input type="file" id="file" accept="image/*" hidden>
+  <button id="undoBtn">↩ Undo</button><button id="redoBtn">↪ Redo</button>
+  <button id="zoomOut">−</button><span id="zoomVal">100%</span><button id="zoomIn">＋</button><button id="fitBtn">Fit</button>
+  <span style="flex:1"></span>
+  <button id="copyBtn">📋 Copy PNG</button>
+  <button id="downloadBtn">⬇ Download PNG</button>
+  <button id="clearBtn">🗑 Clear annotations</button>
+</div>
+<div id="stage">
+  <div id="empty"><div style="font-size:44px">📸</div><h2>Drop a screenshot here</h2>
+  <p>…or press <b>Ctrl+V</b> to paste, or use Open image.<br>Arrows, boxes, text, highlight, blur secrets, crop — then copy or download.</p></div>
+  <canvas id="canvas" style="display:none"></canvas>
+</div>
+<input id="textInput" placeholder="Type text, Enter to place">
+<div class="hint" id="status">No image yet.</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const canvas=$("canvas"),ctx=canvas.getContext("2d");
+let base=null;               // offscreen canvas with the image
+let anns=[];                 // annotations
+let tool="arrow",zoom=1,drag=null;
+const undoStack=[],redoStack=[];
+function snapshot(){undoStack.push(JSON.stringify({img:base?base.toDataURL():null,anns}));
+ if(undoStack.length>40)undoStack.shift();redoStack.length=0;}
+async function restore(json){const s=JSON.parse(json);anns=s.anns||[];
+ if(s.img){base=await loadImage(s.img);}else base=null;render();}
+async function undo(){if(!undoStack.length)return;
+ redoStack.push(JSON.stringify({img:base?base.toDataURL():null,anns}));
+ await restore(undoStack.pop());}
+async function redo(){if(!redoStack.length)return;
+ undoStack.push(JSON.stringify({img:base?base.toDataURL():null,anns}));
+ await restore(redoStack.pop());}
+$("undoBtn").onclick=undo;$("redoBtn").onclick=redo;
+document.addEventListener("keydown",e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?redo():undo();}});
+
+function loadImage(src){return new Promise((res,rej)=>{const img=new Image();
+ img.onload=()=>{const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;
+  c.getContext("2d").drawImage(img,0,0);res(c);};
+ img.onerror=rej;img.src=src;});}
+async function setImage(src){snapshot();base=await loadImage(src);anns=[];fit();render();
+ $("status").textContent=`Image ${base.width}×${base.height} — pick a tool and draw on it.`;}
+$("openBtn").onclick=()=>$("file").click();
+$("file").onchange=e=>{const f=e.target.files[0];if(f)readFile(f);e.target.value="";};
+function readFile(f){const r=new FileReader();r.onload=()=>setImage(r.result);r.readAsDataURL(f);}
+document.addEventListener("paste",e=>{const item=[...(e.clipboardData||{}).items||[]].find(i=>i.type.startsWith("image/"));
+ if(item)readFile(item.getAsFile());});
+["dragover","dragleave","drop"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
+document.addEventListener("drop",e=>{const f=[...e.dataTransfer.files].find(f=>f.type.startsWith("image/"));
+ if(f)readFile(f);});
+
+document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{
+ tool=b.dataset.tool;
+ document.querySelectorAll("[data-tool]").forEach(x=>x.classList.toggle("on",x===b));});
+$("width").oninput=e=>$("widthVal").textContent=e.target.value;
+function setZoom(z){zoom=Math.max(.1,Math.min(4,z));$("zoomVal").textContent=Math.round(zoom*100)+"%";render();}
+$("zoomIn").onclick=()=>setZoom(zoom*1.25);
+$("zoomOut").onclick=()=>setZoom(zoom/1.25);
+function fit(){if(!base)return;const avail=$("stage").clientWidth-40;
+ setZoom(Math.min(1,avail/base.width));}
+$("fitBtn").onclick=fit;
+
+function drawAnn(c,a){
+ c.save();c.strokeStyle=a.color;c.fillStyle=a.color;c.lineWidth=a.width;
+ c.lineCap="round";c.lineJoin="round";
+ const x=Math.min(a.x1,a.x2),y=Math.min(a.y1,a.y2),w=Math.abs(a.x2-a.x1),h=Math.abs(a.y2-a.y1);
+ switch(a.type){
+  case "rect":c.strokeRect(x,y,w,h);break;
+  case "ellipse":c.beginPath();c.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2);c.stroke();break;
+  case "line":c.beginPath();c.moveTo(a.x1,a.y1);c.lineTo(a.x2,a.y2);c.stroke();break;
+  case "arrow":{c.beginPath();c.moveTo(a.x1,a.y1);c.lineTo(a.x2,a.y2);c.stroke();
+   const ang=Math.atan2(a.y2-a.y1,a.x2-a.x1),len=Math.max(14,a.width*4);
+   c.beginPath();c.moveTo(a.x2,a.y2);
+   c.lineTo(a.x2-len*Math.cos(ang-.45),a.y2-len*Math.sin(ang-.45));
+   c.lineTo(a.x2-len*Math.cos(ang+.45),a.y2-len*Math.sin(ang+.45));
+   c.closePath();c.fill();break;}
+  case "pen":c.beginPath();a.points.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke();break;
+  case "highlight":c.globalAlpha=.35;c.fillStyle=a.color==="#ef4444"?"#facc15":a.color;
+   c.fillRect(x,y,w,h);break;
+  case "text":c.font=`700 ${a.fontSize}px system-ui,sans-serif`;
+   c.lineWidth=Math.max(2,a.fontSize/9);c.strokeStyle="rgba(0,0,0,.65)";
+   c.strokeText(a.text,a.x1,a.y1);c.fillText(a.text,a.x1,a.y1);break;
+  case "blur":{if(w<2||h<2)break;
+   const tmp=document.createElement("canvas");
+   const scale=Math.max(2,Math.round(Math.min(w,h)/10));
+   tmp.width=Math.max(1,Math.round(w/scale));tmp.height=Math.max(1,Math.round(h/scale));
+   const tc=tmp.getContext("2d");tc.drawImage(base,x,y,w,h,0,0,tmp.width,tmp.height);
+   c.imageSmoothingEnabled=false;c.drawImage(tmp,x,y,w,h);break;}
+ }
+ c.restore();}
+function render(preview){
+ const has=!!base;
+ $("empty").style.display=has?"none":"block";
+ canvas.style.display=has?"block":"none";
+ if(!has)return;
+ canvas.width=base.width;canvas.height=base.height;
+ canvas.style.width=(base.width*zoom)+"px";canvas.style.height=(base.height*zoom)+"px";
+ ctx.drawImage(base,0,0);
+ anns.forEach(a=>drawAnn(ctx,a));
+ if(preview){if(preview.type==="crop"){
+   const x=Math.min(preview.x1,preview.x2),y=Math.min(preview.y1,preview.y2),
+         w=Math.abs(preview.x2-preview.x1),h=Math.abs(preview.y2-preview.y1);
+   ctx.save();ctx.fillStyle="rgba(0,0,0,.55)";
+   ctx.fillRect(0,0,canvas.width,y);ctx.fillRect(0,y+h,canvas.width,canvas.height-y-h);
+   ctx.fillRect(0,y,x,h);ctx.fillRect(x+w,y,canvas.width-x-w,h);
+   ctx.strokeStyle="#38bdf8";ctx.lineWidth=2/zoom;ctx.setLineDash([8/zoom,6/zoom]);
+   ctx.strokeRect(x,y,w,h);ctx.restore();}
+  else drawAnn(ctx,preview);}}
+function pos(e){const r=canvas.getBoundingClientRect();
+ return{x:(e.clientX-r.left)/zoom,y:(e.clientY-r.top)/zoom};}
+canvas.addEventListener("pointerdown",e=>{
+ if(!base)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);
+ const p=pos(e);
+ if(tool==="text"){showTextInput(p,e);return;}
+ drag={type:tool,x1:p.x,y1:p.y,x2:p.x,y2:p.y,
+       color:$("color").value,width:+$("width").value,
+       points:tool==="pen"?[[p.x,p.y]]:undefined};
+ render(drag);});
+canvas.addEventListener("pointermove",e=>{
+ if(!drag)return;const p=pos(e);drag.x2=p.x;drag.y2=p.y;
+ if(drag.type==="pen")drag.points.push([p.x,p.y]);
+ render(drag);});
+canvas.addEventListener("pointerup",e=>{
+ if(!drag)return;const a=drag;drag=null;
+ const tiny=Math.abs(a.x2-a.x1)<3&&Math.abs(a.y2-a.y1)<3&&a.type!=="pen";
+ if(tiny){render();return;}
+ if(a.type==="crop"){applyCrop(a);return;}
+ snapshot();anns.push(a);render();
+ $("status").textContent=anns.length+" annotation(s). Copy or download when done.";});
+function bakedCanvas(){const c=document.createElement("canvas");
+ c.width=base.width;c.height=base.height;const x=c.getContext("2d");
+ x.drawImage(base,0,0);anns.forEach(a=>drawAnn(x,a));return c;}
+function applyCrop(a){const x=Math.max(0,Math.round(Math.min(a.x1,a.x2))),
+ y=Math.max(0,Math.round(Math.min(a.y1,a.y2))),
+ w=Math.min(base.width-x,Math.round(Math.abs(a.x2-a.x1))),
+ h=Math.min(base.height-y,Math.round(Math.abs(a.y2-a.y1)));
+ if(w<8||h<8){render();return;}
+ snapshot();const baked=bakedCanvas();
+ const c=document.createElement("canvas");c.width=w;c.height=h;
+ c.getContext("2d").drawImage(baked,x,y,w,h,0,0,w,h);
+ base=c;anns=[];fit();render();
+ $("status").textContent=`Cropped to ${w}×${h}.`;}
+function showTextInput(p,e){const input=$("textInput");
+ input.style.display="block";input.style.left=(e.clientX+scrollX)+"px";
+ input.style.top=(e.clientY+scrollY)+"px";input.value="";input.focus();
+ input.onkeydown=ev=>{if(ev.key==="Enter"){input.style.display="none";
+   if(input.value.trim()){snapshot();
+    anns.push({type:"text",x1:p.x,y1:p.y,text:input.value.trim(),
+      color:$("color").value,width:+$("width").value,fontSize:+$("fontSize").value});
+    render();}}
+  else if(ev.key==="Escape")input.style.display="none";};
+ input.onblur=()=>input.style.display="none";}
+$("clearBtn").onclick=()=>{if(!anns.length)return;snapshot();anns=[];render();
+ $("status").textContent="Annotations cleared.";};
+$("downloadBtn").onclick=()=>{if(!base)return alert("Add an image first.");
+ bakedCanvas().toBlob(b=>{const a=document.createElement("a");
+  a.href=URL.createObjectURL(b);a.download="screenshot-edited.png";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);},"image/png");};
+$("copyBtn").onclick=async()=>{if(!base)return alert("Add an image first.");
+ try{const blob=await new Promise(r=>bakedCanvas().toBlob(r,"image/png"));
+  await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);
+  $("status").textContent="✅ Copied PNG to clipboard — paste it anywhere.";
+ }catch(e){$("status").textContent="Copy not allowed here — use Download PNG instead.";}};
+render();
+</script></body></html>

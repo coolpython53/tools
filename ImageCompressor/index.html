@@ -1,0 +1,912 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Image Compressor · Tools</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--panel:#1a1e27;--panel2:#232936;--text:#f2f4f8;--muted:#9aa4b2;--line:#2e3648;--accent:#7dd3fc;--green:#4ade80;--red:#f87171;--amber:#fcd34d}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 50% -10%,#1d2a44,var(--bg));color:var(--text);min-height:100vh}
+main{max-width:1180px;margin:0 auto;padding:56px 20px 48px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:2.2rem;margin:6px 0 4px;letter-spacing:-.02em}
+.sub{color:var(--muted);margin:0 0 6px;line-height:1.55;max-width:760px}
+.local{display:inline-block;background:#12291c;border:1px solid #14532d;color:var(--green);border-radius:999px;padding:3px 11px;font-size:.83rem;font-weight:650;margin:6px 0 18px}
+button,.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 14px;font-size:.92rem;cursor:pointer;font-family:inherit;min-height:42px}
+button:hover:not(:disabled),.btn:hover{border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);color:#08111c;font-weight:750;border-color:var(--accent)}
+button.danger:hover:not(:disabled){border-color:var(--red);color:var(--red)}
+button.small{padding:6px 11px;min-height:36px;font-size:.86rem;border-radius:9px}
+input[type=number],input[type=text]{background:#12151d;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:9px 11px;font-size:.95rem;font-family:inherit;outline:none;min-height:42px}
+input[type=number]:focus,input[type=text]:focus{border-color:var(--accent)}
+input[type=range]{accent-color:var(--accent);width:100%;height:32px;cursor:pointer}
+input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px;cursor:pointer;flex:none}
+label{font-weight:650;font-size:.92rem}
+.hint{color:var(--muted);font-size:.85rem;line-height:1.55}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h2{margin:0 0 14px;font-size:1.05rem}
+/* drop zone */
+#drop{border:2px dashed var(--line);border-radius:18px;background:rgba(26,30,39,.65);padding:34px 20px;text-align:center;cursor:pointer;transition:.15s;margin-bottom:16px}
+#drop:hover,#drop.over{border-color:var(--accent);background:rgba(125,211,252,.07)}
+#drop .big{font-size:2.1rem;line-height:1}
+#drop .t{font-size:1.12rem;font-weight:750;margin:10px 0 4px}
+#drop p{color:var(--muted);margin:0;font-size:.92rem;line-height:1.55}
+#dropOverlay{position:fixed;inset:0;background:rgba(15,17,21,.88);border:3px dashed var(--accent);z-index:60;display:none;place-items:center;font-size:1.5rem;font-weight:750;pointer-events:none;padding:20px;text-align:center}
+#dropOverlay.show{display:grid}
+/* layout */
+.layout{display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start}
+@media(max-width:880px){.layout{grid-template-columns:1fr}}
+.controls{position:sticky;top:16px}
+@media(max-width:880px){.controls{position:static}}
+.field{margin-bottom:18px}
+.field:last-child{margin-bottom:0}
+.field .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.val{color:var(--accent);font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.field.dim{opacity:.45}
+.seg{display:flex;background:#12151d;border:1px solid var(--line);border-radius:11px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;border-radius:8px;padding:8px 6px;min-height:38px;font-weight:650;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--panel2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.seg button:hover{border-color:transparent;color:var(--text)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{padding:5px 11px;min-height:34px;font-size:.84rem;border-radius:999px}
+.inline{display:flex;gap:8px;align-items:center}
+.inline input[type=number]{width:120px}
+.unit{color:var(--muted);font-size:.9rem}
+.check{display:flex;gap:9px;align-items:flex-start;cursor:pointer;font-weight:550;line-height:1.4}
+.check .hint{display:block;font-weight:400}
+input[type=color]{width:52px;height:42px;border:1px solid var(--line);border-radius:10px;background:#12151d;padding:4px;cursor:pointer;flex:none}
+#bgHex{width:104px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-transform:uppercase}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.actions .primary{flex:1}
+/* summary + queue */
+#summary{display:none;align-items:center;gap:8px 16px;flex-wrap:wrap;margin-bottom:14px}
+#summary.show{display:flex}
+#summary .tot{font-size:.98rem}
+#summary .tot b{font-variant-numeric:tabular-nums}
+#summary .spacer{flex:1}
+.saved{color:var(--green);font-weight:750}
+.grew{color:var(--amber);font-weight:750}
+#queue{display:flex;flex-direction:column;gap:10px}
+#empty{color:var(--muted);text-align:center;padding:26px 16px;line-height:1.6}
+.item{display:flex;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;align-items:flex-start}
+.item:hover{border-color:#3d4a63}
+.item.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.item .thumb{width:76px;height:76px;flex:none;border-radius:10px;object-fit:cover;background:repeating-conic-gradient(#232936 0 25%,#171b24 0 50%) 0 0/16px 16px;border:1px solid var(--line)}
+.item .thumb-ph{width:76px;height:76px;flex:none;border-radius:10px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-size:1.5rem}
+.item .body{flex:1;min-width:0}
+.item .name{font-weight:700;word-break:break-all;line-height:1.35}
+.item .meta{color:var(--muted);font-size:.87rem;margin-top:3px;line-height:1.55;font-variant-numeric:tabular-nums}
+.item .meta b{color:var(--text)}
+.badge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.8rem;font-weight:750;vertical-align:1px}
+.badge.ok{background:#12291c;color:var(--green);border:1px solid #14532d}
+.badge.warn{background:#2b2110;color:var(--amber);border:1px solid #713f12}
+.badge.err{background:#2b1215;color:#fca5a5;border:1px solid #7f1d1d}
+.badge.work{background:#16283a;color:var(--accent);border:1px solid #1e4a66}
+.item .note{color:var(--muted);font-size:.86rem;margin-top:4px;line-height:1.5}
+.item .note.err{color:#fca5a5}
+.item .btns{display:flex;flex-direction:column;gap:6px;flex:none}
+@media(max-width:560px){
+  main{padding:40px 14px 40px}
+  .item{flex-wrap:wrap}
+  .item .btns{flex-direction:row;width:100%}
+  .item .btns button{flex:1}
+}
+/* compare */
+#comparePanel{margin-top:16px;display:none}
+#comparePanel.show{display:block}
+#comparePanel h2{margin-bottom:4px}
+#compareMeta{color:var(--muted);font-size:.9rem;margin:0 0 12px;line-height:1.55;font-variant-numeric:tabular-nums}
+#compareWrap{display:flex;justify-content:center}
+#compare{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:repeating-conic-gradient(#232936 0 25%,#171b24 0 50%) 0 0/20px 20px;touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none;max-width:100%}
+#compare img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+#afterWrap{position:absolute;inset:0}
+#divider{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);transform:translateX(-1px);pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,.6)}
+#handle{position:absolute;top:50%;width:38px;height:38px;border-radius:50%;background:var(--accent);color:#08111c;display:grid;place-items:center;font-weight:900;font-size:.95rem;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+.tag{position:absolute;top:10px;background:rgba(10,13,18,.78);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:3px 9px;font-size:.8rem;font-weight:700;pointer-events:none;font-variant-numeric:tabular-nums}
+.tag.before{left:10px}.tag.after{right:10px}
+#compareRange{margin-top:8px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--panel2);border:1px solid var(--accent);color:var(--text);padding:10px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.2s;z-index:50;font-size:.93rem;max-width:calc(100vw - 32px);text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+.foot{color:var(--muted);font-size:.86rem;line-height:1.65;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/tools/">← Tools</a></p>
+  <h1>🖼️ Image Compressor</h1>
+  <p class="sub">Shrink JPEG, PNG, WebP and other images with quality, resize and format controls — or aim for an exact target file size.</p>
+  <span class="local">🔒 Everything runs locally in your browser — images are never uploaded.</span>
+
+  <div id="drop" role="button" tabindex="0" aria-label="Add images">
+    <div class="big">🖼️</div>
+    <div class="t">Drop images here, or tap to pick</div>
+    <p>You can add several at once. You can also paste an image from the clipboard.</p>
+  </div>
+  <input id="fileInput" type="file" accept="image/*" multiple hidden>
+
+  <div class="layout">
+    <section class="panel controls" aria-label="Compression settings">
+      <h2>Settings</h2>
+
+      <div class="field">
+        <div class="row"><label>Mode</label></div>
+        <div class="seg" id="modeSeg" role="group" aria-label="Compression mode">
+          <button type="button" data-mode="quality" aria-pressed="true">Quality</button>
+          <button type="button" data-mode="target" aria-pressed="false">Target size</button>
+        </div>
+      </div>
+
+      <div class="field" id="qualityField">
+        <div class="row"><label for="quality">Quality</label><span class="val" id="qualityVal">82%</span></div>
+        <input id="quality" type="range" min="5" max="100" step="1" value="82">
+        <div class="hint" id="qualityHint">Lower quality = smaller file, more visible artifacts. 75–85% is a good photo default.</div>
+      </div>
+
+      <div class="field dim" id="targetField">
+        <div class="row"><label for="targetKB">Target size per image</label></div>
+        <div class="inline">
+          <input id="targetKB" type="number" min="1" step="any" value="500" inputmode="decimal">
+          <span class="unit">KB</span>
+        </div>
+        <div class="chips" id="targetChips">
+          <button type="button" data-kb="100">100 KB</button>
+          <button type="button" data-kb="250">250 KB</button>
+          <button type="button" data-kb="500">500 KB</button>
+          <button type="button" data-kb="1024">1 MB</button>
+        </div>
+        <div class="hint" style="margin-top:8px">Quality is searched automatically to land at or just under the target. The achieved size is shown on each image.</div>
+        <label class="check" style="margin-top:10px">
+          <input id="allowDownscale" type="checkbox" checked>
+          <span>Downscale further if needed<span class="hint">If even the lowest quality is over target, shrink the dimensions in steps until it fits (or give up and say so).</span></span>
+        </label>
+      </div>
+
+      <div class="field">
+        <div class="row"><label for="maxWidth">Max width</label><span class="val" id="maxWidthVal">Original</span></div>
+        <div class="inline">
+          <input id="maxWidth" type="number" min="0" step="1" placeholder="0" inputmode="numeric">
+          <span class="unit">px · 0 = original</span>
+        </div>
+        <div class="chips" id="widthChips">
+          <button type="button" data-w="0">Original</button>
+          <button type="button" data-w="800">800</button>
+          <button type="button" data-w="1280">1280</button>
+          <button type="button" data-w="1920">1920</button>
+        </div>
+        <div class="hint" style="margin-top:8px">Aspect ratio is kept and images are never upscaled.</div>
+      </div>
+
+      <div class="field">
+        <div class="row"><label>Output format</label></div>
+        <div class="seg" id="formatSeg" role="group" aria-label="Output format">
+          <button type="button" data-format="jpeg" aria-pressed="true">JPEG</button>
+          <button type="button" data-format="webp" aria-pressed="false">WebP</button>
+          <button type="button" data-format="png" aria-pressed="false">PNG</button>
+        </div>
+        <div class="hint" id="formatHint" style="margin-top:8px"></div>
+      </div>
+
+      <div class="field" id="bgField">
+        <div class="row"><label for="bgColor">Background fill</label></div>
+        <div class="inline">
+          <input id="bgColor" type="color" value="#ffffff">
+          <input id="bgHex" type="text" value="#FFFFFF" spellcheck="false" aria-label="Background colour hex">
+        </div>
+        <div class="hint" style="margin-top:8px">JPEG has no transparency, so transparent areas are filled with this colour.</div>
+      </div>
+
+      <div class="field">
+        <label class="check">
+          <input id="auto" type="checkbox" checked>
+          <span>Re-compress automatically<span class="hint">When settings change. Turn off to use the button instead.</span></span>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button id="compressBtn" class="primary" type="button">Compress</button>
+        <button id="clearBtn" class="danger" type="button">Clear all</button>
+      </div>
+    </section>
+
+    <section aria-label="Images">
+      <div id="summary" class="panel">
+        <span class="tot" id="summaryText"></span>
+        <span class="spacer"></span>
+        <button id="downloadAll" class="primary" type="button" disabled>⬇ Download all</button>
+      </div>
+
+      <div id="queue">
+        <div id="empty" class="panel">No images yet.<br>Drop some above and they'll be compressed with the current settings.</div>
+      </div>
+
+      <section id="comparePanel" class="panel" aria-label="Before and after preview">
+        <h2>Before / after</h2>
+        <p id="compareMeta"></p>
+        <div id="compareWrap">
+          <div id="compare">
+            <img id="beforeImg" alt="Original image">
+            <div id="afterWrap"><img id="afterImg" alt="Compressed image"></div>
+            <span class="tag before" id="beforeTag">Before</span>
+            <span class="tag after" id="afterTag">After</span>
+            <div id="divider"></div>
+            <div id="handle">⇔</div>
+          </div>
+        </div>
+        <input id="compareRange" type="range" min="0" max="100" step="0.1" value="50" aria-label="Compare divider position">
+        <div class="hint">Drag on the image (or use the slider) to compare. The preview is scaled to fit — check the dimensions and sizes above for the real output. Click an image in the list to preview it here.</div>
+      </section>
+
+      <p class="foot">
+        Notes: animated GIFs become a single still frame, and SVGs are rasterised at their intrinsic size.
+        Metadata such as EXIF/camera info is not carried into the compressed copy.
+        “Download all” saves files one by one, so your browser may ask permission for multiple downloads.
+        Settings are remembered on this device; your images are not stored anywhere.
+      </p>
+    </section>
+  </div>
+</main>
+<div id="dropOverlay">Drop images to add them</div>
+<div id="toast" role="status"></div>
+
+<script src="/tools/auth.js"></script>
+<script>
+'use strict';
+/* ================= pure helpers (also exercised by node tests) ================= */
+
+function formatBytes(n){
+  if(!isFinite(n) || n == null) return '—';
+  if(n < 1024) return Math.round(n) + ' B';
+  var units = ['KB','MB','GB','TB'];
+  var v = n / 1024, i = 0;
+  while(v >= 1024 && i < units.length - 1){ v /= 1024; i++; }
+  var s = v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+  if(s.indexOf('.') !== -1) s = s.replace(/0+$/,'').replace(/\.$/,'');
+  return s + ' ' + units[i];
+}
+
+/* Positive = smaller. e.g. percentSaved(1000, 250) === 75 */
+function percentSaved(original, output){
+  if(!original || original <= 0) return 0;
+  return (1 - output / original) * 100;
+}
+
+/* Fit width to maxWidth (0/empty = no limit), keep aspect, never upscale.
+   extraScale (<1) applies a further downscale step for target-size mode. */
+function scaledDimensions(w, h, maxWidth, extraScale){
+  var scale = 1;
+  if(maxWidth && maxWidth > 0 && w > maxWidth) scale = maxWidth / w;
+  var extra = (extraScale == null ? 1 : Math.min(1, Math.max(0.01, extraScale)));
+  scale *= extra;
+  return {
+    width: Math.max(1, Math.round(w * scale)),
+    height: Math.max(1, Math.round(h * scale)),
+    scale: scale
+  };
+}
+
+function mimeForFormat(format){
+  return format === 'webp' ? 'image/webp' : format === 'png' ? 'image/png' : 'image/jpeg';
+}
+function extForFormat(format){
+  return format === 'webp' ? 'webp' : format === 'png' ? 'png' : 'jpg';
+}
+
+function outputName(name, format){
+  var base = String(name || 'image').replace(/\.[^.]*$/, '');
+  base = base.replace(/[\\/:*?"<>|]/g, '_').trim() || 'image';
+  return base + '-compressed.' + extForFormat(format);
+}
+
+/* Downscale steps tried (relative to the max-width size) when a target
+   size can't be reached by quality alone. */
+var DOWNSCALE_STEPS = [1, 0.85, 0.7, 0.55, 0.4, 0.3, 0.2, 0.14];
+
+/* Binary-search quality for a target byte size.
+   sizeAt(quality 0..1) -> number of bytes, or an object with .size
+   (the object is handed back as .result, e.g. carrying the Blob).
+   Assumes size grows with quality. Returns the highest quality found
+   whose size is <= target, or reachable:false with the lowest-quality
+   result when even that is over target. */
+async function findTargetQuality(sizeAt, targetBytes, opts){
+  opts = opts || {};
+  var lo = opts.lo != null ? opts.lo : 0.05;
+  var hi = opts.hi != null ? opts.hi : 0.98;
+  var iterations = opts.iterations != null ? opts.iterations : 7;
+  var cache = {}, attempts = 0;
+  async function probe(q){
+    var key = q.toFixed(3);
+    if(cache[key]) return cache[key];
+    attempts++;
+    var r = await sizeAt(q);
+    var entry = (typeof r === 'number') ? { size: r, result: r } : { size: r.size, result: r };
+    entry.quality = q;
+    cache[key] = entry;
+    return entry;
+  }
+  var atLo = await probe(lo);
+  if(atLo.size > targetBytes){
+    return { quality: lo, size: atLo.size, result: atLo.result, reachable: false, attempts: attempts };
+  }
+  var atHi = await probe(hi);
+  if(atHi.size <= targetBytes){
+    return { quality: hi, size: atHi.size, result: atHi.result, reachable: true, attempts: attempts };
+  }
+  var best = atLo, a = lo, b = hi;
+  for(var i = 0; i < iterations; i++){
+    var mid = (a + b) / 2;
+    var r = await probe(mid);
+    if(r.size <= targetBytes){ best = r; a = mid; } else { b = mid; }
+  }
+  return { quality: best.quality, size: best.size, result: best.result, reachable: true, attempts: attempts };
+}
+
+if(typeof module !== 'undefined' && module.exports){
+  module.exports = { formatBytes, percentSaved, scaledDimensions, mimeForFormat,
+    extForFormat, outputName, findTargetQuality, DOWNSCALE_STEPS };
+}
+
+/* ================= app ================= */
+if(typeof document !== 'undefined') initApp();
+
+function initApp(){
+  var $ = function(id){ return document.getElementById(id); };
+  var LS_KEY = 'tools-image-compressor-settings-v1';
+
+  var settings = { mode:'quality', quality:82, targetKB:500, allowDownscale:true,
+    maxWidth:0, format:'jpeg', bg:'#ffffff', auto:true };
+  try{
+    var saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if(saved && typeof saved === 'object'){
+      if(saved.mode === 'quality' || saved.mode === 'target') settings.mode = saved.mode;
+      if(isFinite(saved.quality)) settings.quality = Math.min(100, Math.max(5, saved.quality));
+      if(isFinite(saved.targetKB) && saved.targetKB > 0) settings.targetKB = saved.targetKB;
+      if(typeof saved.allowDownscale === 'boolean') settings.allowDownscale = saved.allowDownscale;
+      if(isFinite(saved.maxWidth) && saved.maxWidth >= 0) settings.maxWidth = Math.floor(saved.maxWidth);
+      if(['jpeg','webp','png'].indexOf(saved.format) !== -1) settings.format = saved.format;
+      if(/^#[0-9a-f]{6}$/i.test(saved.bg || '')) settings.bg = saved.bg;
+      if(typeof saved.auto === 'boolean') settings.auto = saved.auto;
+    }
+  }catch(e){}
+  function saveSettings(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(settings)); }catch(e){} }
+
+  var items = [];           /* queue */
+  var selectedId = null;
+  var nextId = 1;
+  var runGen = 0;           /* bumped to abandon stale compression runs */
+  var settingsVersion = 0;  /* bumped on every settings change */
+  var debounceTimer = null;
+  var comparePos = 50;
+  var toastTimer = null;
+
+  function toast(msg){
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3200);
+  }
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function selectedItem(){
+    for(var i = 0; i < items.length; i++) if(items[i].id === selectedId) return items[i];
+    return null;
+  }
+
+  /* ---------- settings UI ---------- */
+  var FORMAT_HINTS = {
+    jpeg: 'JPEG — smallest for photos. No transparency (see background fill below).',
+    webp: 'WebP — usually smaller than JPEG at the same quality, and keeps transparency.',
+    png: 'PNG — lossless and keeps transparency, but often much larger for photos. Quality is ignored for PNG.'
+  };
+  function syncSettingsUI(){
+    document.querySelectorAll('#modeSeg button').forEach(function(b){
+      b.setAttribute('aria-pressed', String(b.dataset.mode === settings.mode));
+    });
+    document.querySelectorAll('#formatSeg button').forEach(function(b){
+      b.setAttribute('aria-pressed', String(b.dataset.format === settings.format));
+    });
+    $('quality').value = settings.quality;
+    $('qualityVal').textContent = settings.quality + '%';
+    $('targetKB').value = settings.targetKB;
+    $('allowDownscale').checked = settings.allowDownscale;
+    $('maxWidth').value = settings.maxWidth > 0 ? settings.maxWidth : '';
+    $('maxWidthVal').textContent = settings.maxWidth > 0 ? settings.maxWidth + ' px' : 'Original';
+    $('bgColor').value = settings.bg;
+    $('bgHex').value = settings.bg.toUpperCase();
+    $('auto').checked = settings.auto;
+    $('formatHint').textContent = FORMAT_HINTS[settings.format];
+
+    var qualityUseless = settings.mode === 'target' || settings.format === 'png';
+    $('qualityField').classList.toggle('dim', qualityUseless);
+    $('quality').disabled = qualityUseless;
+    $('qualityHint').textContent =
+      settings.format === 'png' ? 'PNG is lossless — the quality slider has no effect.' :
+      settings.mode === 'target' ? 'In target-size mode, quality is chosen automatically for each image.' :
+      'Lower quality = smaller file, more visible artifacts. 75–85% is a good photo default.';
+    $('targetField').classList.toggle('dim', settings.mode !== 'target');
+    $('targetKB').disabled = settings.mode !== 'target';
+    $('allowDownscale').disabled = settings.mode !== 'target';
+    $('bgField').classList.toggle('dim', settings.format !== 'jpeg');
+    $('bgColor').disabled = settings.format !== 'jpeg';
+    $('bgHex').disabled = settings.format !== 'jpeg';
+  }
+  function settingsChanged(markDirty, skipSync){
+    settingsVersion++;
+    saveSettings(); if(!skipSync) syncSettingsUI();
+    if(markDirty !== false) items.forEach(function(it){ if(it.source) it.dirty = true; });
+    if(settings.auto) scheduleCompress();
+  }
+  function scheduleCompress(){
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(function(){ compressQueue(); }, 450);
+  }
+
+  $('modeSeg').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    settings.mode = b.dataset.mode; settingsChanged();
+  });
+  $('formatSeg').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    settings.format = b.dataset.format; settingsChanged();
+  });
+  $('quality').addEventListener('input', function(){
+    settings.quality = Number(this.value); settingsChanged();
+  });
+  $('targetKB').addEventListener('input', function(){
+    var v = parseFloat(this.value);
+    if(isFinite(v) && v > 0){ settings.targetKB = v; settingsChanged(true, true); }
+    else { saveSettings(); }
+  });
+  $('targetChips').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    settings.targetKB = Number(b.dataset.kb); settingsChanged();
+  });
+  $('allowDownscale').addEventListener('change', function(){
+    settings.allowDownscale = this.checked; settingsChanged();
+  });
+  $('maxWidth').addEventListener('input', function(){
+    var v = parseInt(this.value, 10);
+    settings.maxWidth = (isFinite(v) && v > 0) ? v : 0;
+    settingsVersion++;
+    saveSettings();
+    $('maxWidthVal').textContent = settings.maxWidth > 0 ? settings.maxWidth + ' px' : 'Original';
+    items.forEach(function(it){ if(it.source) it.dirty = true; });
+    if(settings.auto) scheduleCompress();
+  });
+  $('widthChips').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    settings.maxWidth = Number(b.dataset.w); settingsChanged();
+  });
+  $('bgColor').addEventListener('input', function(){
+    settings.bg = this.value; settingsChanged();
+  });
+  $('bgHex').addEventListener('change', function(){
+    var v = this.value.trim();
+    if(v && v[0] !== '#') v = '#' + v;
+    if(/^#[0-9a-f]{6}$/i.test(v)){ settings.bg = v.toLowerCase(); settingsChanged(); }
+    else { toast('Enter a hex colour like #FFFFFF'); syncSettingsUI(); }
+  });
+  $('auto').addEventListener('change', function(){
+    settings.auto = this.checked; settingsChanged(false);
+    if(settings.auto) scheduleCompress();
+  });
+  $('compressBtn').addEventListener('click', function(){
+    items.forEach(function(it){ if(it.source) it.dirty = true; });
+    compressQueue();
+  });
+  $('clearBtn').addEventListener('click', function(){
+    runGen++;
+    items.forEach(disposeItem);
+    items = []; selectedId = null;
+    render();
+  });
+
+  /* ---------- adding images ---------- */
+  var drop = $('drop'), fileInput = $('fileInput');
+  drop.addEventListener('click', function(){ fileInput.click(); });
+  drop.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fileInput.click(); }
+  });
+  fileInput.addEventListener('change', function(){
+    addFiles(Array.prototype.slice.call(fileInput.files));
+    fileInput.value = '';
+  });
+  var dragDepth = 0;
+  window.addEventListener('dragenter', function(e){
+    if(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') !== -1){
+      dragDepth++; $('dropOverlay').classList.add('show');
+    }
+  });
+  window.addEventListener('dragleave', function(){
+    dragDepth = Math.max(0, dragDepth - 1);
+    if(!dragDepth) $('dropOverlay').classList.remove('show');
+  });
+  window.addEventListener('dragover', function(e){ e.preventDefault(); });
+  window.addEventListener('drop', function(e){
+    e.preventDefault(); dragDepth = 0; $('dropOverlay').classList.remove('show');
+    if(e.dataTransfer) addFiles(Array.prototype.slice.call(e.dataTransfer.files || []));
+  });
+  window.addEventListener('paste', function(e){
+    var files = [];
+    var list = (e.clipboardData && e.clipboardData.files) || [];
+    for(var i = 0; i < list.length; i++) if(/^image\//.test(list[i].type)) files.push(list[i]);
+    if(files.length) addFiles(files);
+  });
+
+  function disposeItem(it){
+    if(it.url) URL.revokeObjectURL(it.url);
+    if(it.outUrl) URL.revokeObjectURL(it.outUrl);
+    if(it.source && it.source.close) try{ it.source.close(); }catch(e){}
+  }
+
+  async function addFiles(files){
+    var images = files.filter(function(f){
+      return /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif|svg|heic|heif)$/i.test(f.name || '');
+    });
+    var skipped = files.length - images.length;
+    if(skipped > 0) toast(skipped + (skipped === 1 ? ' file was' : ' files were') + ' skipped — not an image.');
+    if(!images.length) return;
+
+    var added = [];
+    for(var i = 0; i < images.length; i++){
+      var f = images[i];
+      var it = {
+        id: nextId++, file: f, name: f.name || 'pasted-image.png',
+        origSize: f.size, width: 0, height: 0, url: URL.createObjectURL(f),
+        source: null, status: 'loading', error: '', sourceNote: '', note: '',
+        outBlob: null, outUrl: null, outSize: 0, outW: 0, outH: 0,
+        qualityUsed: null, formatUsed: null, dirty: true
+      };
+      if(/gif/i.test(f.type) || /\.gif$/i.test(it.name)) it.sourceNote = 'Animated GIF → saved as a single still frame.';
+      if(/svg/i.test(f.type) || /\.svg$/i.test(it.name)) it.sourceNote = 'SVG → rasterised to pixels at its intrinsic size.';
+      items.push(it); added.push(it);
+      if(selectedId == null) selectedId = it.id;
+    }
+    render();
+
+    for(var j = 0; j < added.length; j++){
+      var item = added[j];
+      try{
+        var decoded = await decodeImage(item.file, item.url);
+        item.source = decoded.source;
+        item.width = decoded.width; item.height = decoded.height;
+        item.status = 'idle';
+      }catch(err){
+        item.status = 'error'; item.dirty = false;
+        item.error = 'Could not decode this image in this browser' +
+          (/heic|heif/i.test(item.file.type + item.name) ? ' (HEIC/HEIF often needs converting first).' : '.');
+      }
+      render();
+    }
+    compressQueue();
+  }
+
+  async function decodeImage(file, url){
+    if(typeof createImageBitmap === 'function' && !/svg/i.test(file.type)){
+      try{
+        var bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        if(bmp.width > 0 && bmp.height > 0) return { source: bmp, width: bmp.width, height: bmp.height };
+      }catch(e){ /* fall through to <img> */ }
+      try{
+        var bmp2 = await createImageBitmap(file);
+        if(bmp2.width > 0 && bmp2.height > 0) return { source: bmp2, width: bmp2.width, height: bmp2.height };
+      }catch(e){ /* fall through */ }
+    }
+    var img = new Image();
+    await new Promise(function(resolve, reject){
+      img.onload = resolve; img.onerror = reject; img.src = url;
+    });
+    var w = img.naturalWidth, h = img.naturalHeight;
+    if(!w || !h){ w = 1024; h = 1024; } /* SVG without intrinsic size */
+    return { source: img, width: w, height: h };
+  }
+
+  /* ---------- compression ---------- */
+  function makeCanvas(item, dims, format, bg){
+    /* Step down by halves for big reductions — much cleaner than one jump. */
+    var src = item.source, sw = item.width, sh = item.height;
+    while(sw > dims.width * 2 && sh > dims.height * 2){
+      var half = document.createElement('canvas');
+      half.width = Math.max(dims.width, Math.round(sw / 2));
+      half.height = Math.max(dims.height, Math.round(sh / 2));
+      var hctx = half.getContext('2d');
+      hctx.imageSmoothingEnabled = true; hctx.imageSmoothingQuality = 'high';
+      hctx.drawImage(src, 0, 0, half.width, half.height);
+      src = half; sw = half.width; sh = half.height;
+    }
+    var canvas = document.createElement('canvas');
+    canvas.width = dims.width; canvas.height = dims.height;
+    var ctx = canvas.getContext('2d');
+    if(format === 'jpeg'){ ctx.fillStyle = bg; ctx.fillRect(0, 0, dims.width, dims.height); }
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, 0, 0, dims.width, dims.height);
+    return canvas;
+  }
+
+  function encode(canvas, format, quality){
+    var mime = mimeForFormat(format);
+    return new Promise(function(resolve, reject){
+      canvas.toBlob(function(blob){
+        if(!blob) return reject(new Error('Encoding failed in this browser.'));
+        if(blob.type !== mime){
+          return reject(new Error('This browser can’t encode ' + format.toUpperCase() +
+            ' (it produced ' + (blob.type || 'an unknown type') + ' instead). Try JPEG or PNG.'));
+        }
+        resolve(blob);
+      }, mime, format === 'png' ? undefined : quality);
+    });
+  }
+
+  async function compressItem(item, s, isStale){
+    var notes = [];
+    if(item.sourceNote) notes.push(item.sourceNote);
+    var blob, dims, qualityUsed = null;
+
+    if(s.mode === 'target'){
+      var targetBytes = Math.round(s.targetKB * 1024);
+      if(!(targetBytes > 0)) throw new Error('Enter a target size above 0 KB.');
+      var steps = s.allowDownscale ? DOWNSCALE_STEPS : [1];
+      var accepted = null, prevKey = '';
+      for(var i = 0; i < steps.length; i++){
+        if(isStale && isStale()) return false;
+        dims = scaledDimensions(item.width, item.height, s.maxWidth, steps[i]);
+        var key = dims.width + 'x' + dims.height;
+        if(key === prevKey) continue;
+        prevKey = key;
+        var canvas = makeCanvas(item, dims, s.format, s.bg);
+        var lastStep = i === steps.length - 1;
+        if(s.format === 'png'){
+          blob = await encode(canvas, 'png');
+          accepted = { blob: blob, dims: dims, reachable: blob.size <= targetBytes, quality: null };
+          if(accepted.reachable || lastStep) break;
+        }else{
+          var found = await findTargetQuality(async function(q){
+            var b = await encode(canvas, s.format, q);
+            return { size: b.size, blob: b };
+          }, targetBytes);
+          accepted = { blob: found.result.blob, dims: dims,
+            reachable: found.reachable, quality: found.quality };
+          if(found.reachable || lastStep) break;
+        }
+      }
+      blob = accepted.blob; dims = accepted.dims; qualityUsed = accepted.quality;
+      var base = scaledDimensions(item.width, item.height, s.maxWidth, 1);
+      if(dims.width < base.width || dims.height < base.height){
+        notes.push('Downscaled to ' + dims.width + '×' + dims.height + ' to approach the target.');
+      }
+      if(accepted.reachable){
+        notes.push('Target ' + formatBytes(targetBytes) + ' → achieved ' + formatBytes(blob.size) +
+          (qualityUsed != null ? ' at quality ' + Math.round(qualityUsed * 100) + '%' : '') + '.');
+      }else{
+        notes.push('Couldn’t reach ' + formatBytes(targetBytes) + ' — smallest achieved is ' +
+          formatBytes(blob.size) +
+          (s.format === 'png'
+            ? (s.allowDownscale ? ', even after downscaling. PNG is lossless; try JPEG/WebP or a bigger target.'
+                                : '. PNG ignores quality — enable downscaling, try JPEG/WebP, or raise the target.')
+            : (s.allowDownscale ? ', even at the lowest quality after downscaling. Raise the target or allow a smaller max width.'
+                                : ' at the lowest quality. Enable “Downscale further”, lower the max width, or raise the target.')));
+      }
+    }else{
+      dims = scaledDimensions(item.width, item.height, s.maxWidth, 1);
+      var c = makeCanvas(item, dims, s.format, s.bg);
+      qualityUsed = s.format === 'png' ? null : s.quality / 100;
+      blob = await encode(c, s.format, qualityUsed);
+    }
+
+    if(isStale && isStale()) return false; /* a newer run owns this item now */
+    if(item.outUrl) URL.revokeObjectURL(item.outUrl);
+    item.outBlob = blob;
+    item.outUrl = URL.createObjectURL(blob);
+    item.outSize = blob.size;
+    item.outW = dims.width; item.outH = dims.height;
+    item.qualityUsed = qualityUsed;
+    item.formatUsed = s.format;
+    item.note = notes.join(' ');
+    item.error = '';
+    item.status = 'done';
+    item.dirty = false;
+  }
+
+  async function compressQueue(){
+    var gen = ++runGen;
+    var ver = settingsVersion;
+    var s = Object.assign({}, settings);
+    for(var i = 0; i < items.length; i++){
+      if(gen !== runGen) return;               /* superseded by a newer run */
+      var item = items[i];
+      if(!item.source || !item.dirty) continue;
+      item.status = 'working'; item.error = '';
+      render();
+      try{
+        await compressItem(item, s, function(){ return gen !== runGen; });
+      }catch(err){
+        if(gen !== runGen) return;
+        item.status = 'error'; item.dirty = false;
+        item.error = (err && err.message) ? err.message : 'Compression failed.';
+      }
+      if(gen !== runGen) return;
+      if(ver !== settingsVersion) item.dirty = true; /* settings moved mid-encode */
+      render();
+    }
+    render();
+  }
+
+  /* ---------- downloads ---------- */
+  function downloadItem(item){
+    if(!item.outUrl) return;
+    var a = document.createElement('a');
+    a.href = item.outUrl;
+    a.download = outputName(item.name, item.formatUsed || settings.format);
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  $('downloadAll').addEventListener('click', async function(){
+    var ready = items.filter(function(it){ return it.status === 'done' && it.outUrl; });
+    if(!ready.length) return;
+    this.disabled = true;
+    for(var i = 0; i < ready.length; i++){
+      downloadItem(ready[i]);
+      if(i < ready.length - 1) await new Promise(function(r){ setTimeout(r, 400); });
+    }
+    toast('Downloading ' + ready.length + (ready.length === 1 ? ' file' : ' files') + ' one by one…');
+    render();
+  });
+
+  /* ---------- rendering ---------- */
+  var queueEl = $('queue');
+  queueEl.addEventListener('click', function(e){
+    var btn = e.target.closest('button[data-act]');
+    var card = e.target.closest('.item');
+    if(!card) return;
+    var id = Number(card.dataset.id);
+    var item = null;
+    items.forEach(function(it){ if(it.id === id) item = it; });
+    if(!item) return;
+    if(btn){
+      e.stopPropagation();
+      if(btn.dataset.act === 'download') downloadItem(item);
+      else if(btn.dataset.act === 'remove'){
+        runGen++;
+        disposeItem(item);
+        items = items.filter(function(it){ return it.id !== id; });
+        if(selectedId === id) selectedId = items.length ? items[0].id : null;
+        render();
+      }
+      return;
+    }
+    selectedId = id;
+    render();
+  });
+
+  function itemHTML(it){
+    var meta = '';
+    if(it.width) meta += it.width + '×' + it.height + ' · ';
+    meta += '<b>' + formatBytes(it.origSize) + '</b>';
+    var badge = '', note = '';
+    if(it.status === 'loading') badge = ' <span class="badge work">Loading…</span>';
+    else if(it.status === 'working') badge = ' <span class="badge work">Compressing…</span>';
+    else if(it.status === 'error') badge = ' <span class="badge err">Error</span>';
+    else if(it.status === 'done'){
+      var pct = percentSaved(it.origSize, it.outSize);
+      meta += ' → <b>' + formatBytes(it.outSize) + '</b> · ' + it.outW + '×' + it.outH +
+        ' · ' + (it.formatUsed || '').toUpperCase() +
+        (it.qualityUsed != null ? ' q' + Math.round(it.qualityUsed * 100) : '');
+      badge = pct >= 0
+        ? ' <span class="badge ok">−' + pct.toFixed(pct >= 10 ? 0 : 1) + '%</span>'
+        : ' <span class="badge warn">+' + Math.abs(pct).toFixed(1) + '% larger</span>';
+    }
+    if(it.status === 'error' && it.error) note = '<div class="note err">' + esc(it.error) + '</div>';
+    else if(it.note) note = '<div class="note">' + esc(it.note) + '</div>';
+    else if(it.sourceNote && it.status !== 'done') note = '<div class="note">' + esc(it.sourceNote) + '</div>';
+
+    return '<div class="item' + (it.id === selectedId ? ' selected' : '') + '" data-id="' + it.id + '">' +
+      ((it.url && !(it.status === 'error' && !it.width))
+        ? '<img class="thumb" src="' + it.url + '" alt="">' : '<div class="thumb-ph">🖼️</div>') +
+      '<div class="body"><div class="name">' + esc(it.name) + badge + '</div>' +
+      '<div class="meta">' + meta + '</div>' + note + '</div>' +
+      '<div class="btns">' +
+        '<button type="button" class="small" data-act="download"' + (it.status === 'done' ? '' : ' disabled') + '>⬇ Download</button>' +
+        '<button type="button" class="small danger" data-act="remove">Remove</button>' +
+      '</div></div>';
+  }
+
+  function render(){
+    if(!items.length){
+      queueEl.innerHTML = '<div id="empty" class="panel">No images yet.<br>Drop some above and they’ll be compressed with the current settings.</div>';
+    }else{
+      queueEl.innerHTML = items.map(itemHTML).join('');
+    }
+    var done = items.filter(function(it){ return it.status === 'done'; });
+    var summary = $('summary');
+    if(items.length){
+      summary.classList.add('show');
+      if(done.length){
+        var orig = done.reduce(function(a, it){ return a + it.origSize; }, 0);
+        var out = done.reduce(function(a, it){ return a + it.outSize; }, 0);
+        var pct = percentSaved(orig, out);
+        $('summaryText').innerHTML =
+          done.length + ' of ' + items.length + (items.length === 1 ? ' image' : ' images') +
+          ' ready · <b>' + formatBytes(orig) + '</b> → <b>' + formatBytes(out) + '</b> · ' +
+          (pct >= 0 ? '<span class="saved">saved ' + formatBytes(orig - out) + ' (' + pct.toFixed(1) + '%)</span>'
+                    : '<span class="grew">' + formatBytes(out - orig) + ' larger (' + Math.abs(pct).toFixed(1) + '%)</span>');
+      }else{
+        $('summaryText').textContent = items.length + (items.length === 1 ? ' image' : ' images') + ' in the queue';
+      }
+      $('downloadAll').disabled = !done.length;
+      $('downloadAll').textContent = '⬇ Download all' + (done.length > 1 ? ' (' + done.length + ')' : '');
+    }else{
+      summary.classList.remove('show');
+    }
+    renderCompare();
+  }
+
+  /* ---------- before/after compare ---------- */
+  function renderCompare(){
+    var it = selectedItem();
+    var panel = $('comparePanel');
+    if(!it || !it.width){ panel.classList.remove('show'); return; }
+    panel.classList.add('show');
+    var hasOut = it.status === 'done' && it.outUrl;
+    $('compareMeta').textContent = it.name + ' — ' + it.width + '×' + it.height + ', ' +
+      formatBytes(it.origSize) +
+      (hasOut ? '  →  ' + it.outW + '×' + it.outH + ', ' + formatBytes(it.outSize) +
+        ' (' + (percentSaved(it.origSize, it.outSize) >= 0 ? '−' : '+') +
+        Math.abs(percentSaved(it.origSize, it.outSize)).toFixed(1) + '%)'
+        : '  →  ' + (it.status === 'error' ? 'compression failed (see above)' : 'compressing…'));
+    var before = $('beforeImg'), after = $('afterImg');
+    if(before.getAttribute('src') !== it.url) before.src = it.url;
+    if(hasOut && after.getAttribute('src') !== it.outUrl) after.src = it.outUrl;
+    $('afterWrap').style.display = hasOut ? '' : 'none';
+    $('divider').style.display = hasOut ? '' : 'none';
+    $('handle').style.display = hasOut ? '' : 'none';
+    $('afterTag').style.display = hasOut ? '' : 'none';
+    $('compareRange').disabled = !hasOut;
+    $('beforeTag').textContent = 'Before · ' + formatBytes(it.origSize);
+    $('afterTag').textContent = hasOut ? 'After · ' + formatBytes(it.outSize) : 'After';
+    fitCompare();
+    setComparePos(comparePos);
+  }
+  function fitCompare(){
+    var it = selectedItem();
+    if(!it || !it.width) return;
+    var wrap = $('compareWrap'), box = $('compare');
+    var ratio = it.width / it.height;
+    var maxW = wrap.clientWidth || 600;
+    var w = Math.min(maxW, 540 * ratio);
+    box.style.width = Math.round(w) + 'px';
+    box.style.height = Math.round(w / ratio) + 'px';
+  }
+  function setComparePos(p){
+    comparePos = Math.min(100, Math.max(0, p));
+    $('afterWrap').style.clipPath = 'inset(0 0 0 ' + comparePos + '%)';
+    $('divider').style.left = comparePos + '%';
+    $('handle').style.left = comparePos + '%';
+    $('compareRange').value = comparePos;
+  }
+  var compareBox = $('compare'), dragging = false;
+  function posFromEvent(e){
+    var r = compareBox.getBoundingClientRect();
+    return ((e.clientX - r.left) / r.width) * 100;
+  }
+  compareBox.addEventListener('pointerdown', function(e){
+    dragging = true;
+    try{ compareBox.setPointerCapture(e.pointerId); }catch(err){}
+    setComparePos(posFromEvent(e));
+  });
+  compareBox.addEventListener('pointermove', function(e){
+    if(dragging) setComparePos(posFromEvent(e));
+  });
+  ['pointerup','pointercancel'].forEach(function(ev){
+    compareBox.addEventListener(ev, function(){ dragging = false; });
+  });
+  $('compareRange').addEventListener('input', function(){ setComparePos(Number(this.value)); });
+  window.addEventListener('resize', fitCompare);
+
+  syncSettingsUI();
+  render();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Password Generator · Tools</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--panel:#1a1e27;--panel2:#232936;--text:#e6edf3;--muted:#9aa4b2;--line:#2e3648;--accent:#7dd3fc;--good:#4ade80;--warn:#facc15;--bad:#f87171}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(900px 500px at 50% -10%,#1d2a44,var(--bg));color:var(--text);min-height:100vh}
+main{max-width:860px;margin:0 auto;padding:48px 20px 64px}
+h1{font-size:2.4rem;margin:0 0 6px;letter-spacing:-.02em}
+h2{margin:0 0 12px;font-size:1.15rem}
+.sub,.muted{color:var(--muted);line-height:1.5}
+a{color:var(--accent)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+.output-wrap{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+#output{flex:1 1 320px;background:#11141b;border:1px solid var(--line);border-radius:12px;padding:16px;font:1.25rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all;min-height:64px;display:flex;align-items:center}
+#output:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{padding:11px 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;font-weight:700;font-size:.95rem}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:#08111c;border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{padding:6px 12px;font-size:.85rem;flex:0 0 auto}
+.meter{height:10px;background:#11141b;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:14px 0 6px}
+#meterFill{height:100%;width:0;border-radius:999px;background:var(--bad);transition:width .25s,background .25s}
+#strengthText{font-weight:700}
+fieldset{border:0;padding:0;margin:0 0 6px}
+legend{font-weight:700;padding:0;margin-bottom:8px}
+.modes{display:flex;gap:8px;flex-wrap:wrap}
+.modes label{cursor:pointer}
+.modes input{position:absolute;opacity:0;pointer-events:none}
+.modes span{display:inline-block;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:#11141b;font-weight:700}
+.modes input:checked+span{background:var(--accent);color:#08111c;border-color:var(--accent)}
+.modes input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.range-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 14px}
+.range-row label{font-weight:700;min-width:110px}
+.range-row input[type=range]{flex:1 1 200px;accent-color:var(--accent);height:32px}
+.range-row input[type=number]{width:84px;padding:9px;border-radius:10px;border:1px solid var(--line);background:#11141b;color:var(--text);font:1rem ui-monospace,monospace}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:8px 0}
+.checks label{display:flex;gap:10px;align-items:center;background:#11141b;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;line-height:1.35}
+.checks input{width:20px;height:20px;accent-color:var(--accent);flex:0 0 auto}
+.checks small{display:block;color:var(--muted);font-family:ui-monospace,monospace;word-break:break-all}
+select{padding:10px;border-radius:10px;border:1px solid var(--line);background:#11141b;color:var(--text);font-size:1rem}
+.select-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 14px}
+.select-row label{font-weight:700;min-width:110px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+#error{color:var(--bad);font-weight:700;min-height:1.4em;margin:10px 0 0}
+#copyStatus{color:var(--good);font-weight:700;min-height:1.4em;margin:8px 0 0}
+ol.pw-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ol.pw-list li{display:flex;gap:10px;align-items:center;background:#11141b;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+ol.pw-list code{flex:1;font:.98rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all}
+.history-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media (max-width:560px){main{padding:32px 14px 48px}h1{font-size:1.9rem}#output{font-size:1.05rem}.range-row label,.select-row label{min-width:100%}}
+</style>
+</head>
+<body>
+<main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🔐 Password Generator</h1>
+<p class="sub">Strong passwords and passphrases, generated locally in your browser with <code>crypto.getRandomValues</code>. Nothing is sent anywhere, and generated passwords are never saved — history below lives only in memory for this session.</p>
+
+<section class="panel" aria-labelledby="outputHeading">
+<h2 id="outputHeading" class="muted" style="font-size:.95rem;text-transform:uppercase;letter-spacing:.06em">Your password</h2>
+<div class="output-wrap">
+<div id="output" tabindex="0" role="textbox" aria-readonly="true" aria-label="Generated password"></div>
+<button class="btn primary" id="copyBtn" type="button">📋 Copy</button>
+<button class="btn" id="regenBtn" type="button">↻ Regenerate</button>
+</div>
+<div class="meter" aria-hidden="true"><div id="meterFill"></div></div>
+<p style="margin:0"><span id="strengthText">—</span> <span class="muted" id="entropyText"></span></p>
+<p id="copyStatus" aria-live="polite"></p>
+</section>
+
+<section class="panel" aria-label="Generator settings">
+<fieldset>
+<legend>Mode</legend>
+<div class="modes" role="radiogroup" aria-label="Generator mode">
+<label><input type="radio" name="mode" value="random" checked><span>🎲 Random</span></label>
+<label><input type="radio" name="mode" value="pronounceable"><span>🗣️ Pronounceable</span></label>
+<label><input type="radio" name="mode" value="passphrase"><span>📖 Passphrase</span></label>
+</div>
+</fieldset>
+
+<div id="section-random">
+<div class="range-row">
+<label for="lengthRange">Length</label>
+<input type="range" id="lengthRange" min="4" max="128" step="1" value="20">
+<input type="number" id="lengthNumber" min="4" max="128" step="1" value="20" aria-label="Password length">
+</div>
+<div class="checks">
+<label><input type="checkbox" id="optUpper" checked><span>Uppercase<small>ABCDEFGHIJKLMNOPQRSTUVWXYZ</small></span></label>
+<label><input type="checkbox" id="optLower" checked><span>Lowercase<small>abcdefghijklmnopqrstuvwxyz</small></span></label>
+<label><input type="checkbox" id="optDigits" checked><span>Digits<small>0123456789</small></span></label>
+<label><input type="checkbox" id="optSymbols" checked><span>Symbols<small>!@#$%^&amp;*()-_=+[]{};:,.&lt;&gt;?/</small></span></label>
+<label><input type="checkbox" id="optExcludeAmbiguous"><span>Exclude ambiguous<small>0 O 1 l I | ` ' " etc.</small></span></label>
+</div>
+<p class="muted" style="margin:6px 0 0">At least one character from each enabled type is guaranteed.</p>
+</div>
+
+<div id="section-pronounceable" hidden>
+<div class="range-row">
+<label for="syllableRange">Syllables</label>
+<input type="range" id="syllableRange" min="2" max="12" step="1" value="5">
+<input type="number" id="syllableNumber" min="2" max="12" step="1" value="5" aria-label="Number of syllables">
+</div>
+<div class="checks">
+<label><input type="checkbox" id="pronCapitalize" checked><span>Capitalize first letter</span></label>
+<label><input type="checkbox" id="pronDigit" checked><span>Add a digit<small>appended at the end</small></span></label>
+<label><input type="checkbox" id="pronSymbol"><span>Add a symbol<small>!@#$%^&amp;*?</small></span></label>
+</div>
+<p class="muted" style="margin:6px 0 0">Built from consonant + vowel syllables (like <code>ba-lo-mi-tu</code> without the dashes), so it is easier to read and type.</p>
+</div>
+
+<div id="section-passphrase" hidden>
+<div class="range-row">
+<label for="wordRange">Words</label>
+<input type="range" id="wordRange" min="3" max="12" step="1" value="5">
+<input type="number" id="wordNumber" min="3" max="12" step="1" value="5" aria-label="Number of words">
+</div>
+<div class="select-row">
+<label for="separatorSelect">Separator</label>
+<select id="separatorSelect">
+<option value="-" selected>Hyphen&nbsp;&nbsp;word-word</option>
+<option value="_">Underscore&nbsp;&nbsp;word_word</option>
+<option value=".">Dot&nbsp;&nbsp;word.word</option>
+<option value=" ">Space&nbsp;&nbsp;word word</option>
+<option value="/">Slash&nbsp;&nbsp;word/word</option>
+<option value="">None&nbsp;&nbsp;wordword</option>
+</select>
+</div>
+<div class="checks">
+<label><input type="checkbox" id="passCapitalize" checked><span>Capitalize each word</span></label>
+<label><input type="checkbox" id="passNumber" checked><span>Add a number<small>a random 2-digit number at the end</small></span></label>
+</div>
+<p class="muted" style="margin:6px 0 0">Words are picked uniformly from a built-in list of <span id="wordListSize">256</span> common words.</p>
+</div>
+
+<p id="error" role="alert"></p>
+<div class="actions">
+<button class="btn primary" id="generateBtn" type="button">Generate</button>
+<button class="btn" id="generate10Btn" type="button">Generate 10</button>
+</div>
+<p class="muted">Changing a setting refreshes the preview above. Pressing <strong>Generate</strong> or <strong>Generate 10</strong> also adds the result(s) to the session history. Only your settings are remembered (in this browser) — never the passwords.</p>
+</section>
+
+<section class="panel" id="bulkPanel" hidden aria-labelledby="bulkHeading">
+<h2 id="bulkHeading">10 passwords</h2>
+<ol class="pw-list" id="bulkList"></ol>
+</section>
+
+<section class="panel" aria-labelledby="historyHeading">
+<div class="history-head">
+<h2 id="historyHeading" style="margin:0">Session history</h2>
+<button class="btn small" id="clearHistoryBtn" type="button">Clear history</button>
+</div>
+<p class="muted">In memory only — gone when you close or reload this page. Newest first, up to 50.</p>
+<ol class="pw-list" id="historyList"></ol>
+<p class="muted" id="historyEmpty">Nothing yet. Press Generate and it will show up here.</p>
+</section>
+
+<p class="muted">Entropy is an estimate: for random passwords it is length × log₂(character pool), slightly overstating the true value because of the “at least one of each type” guarantee; for passphrases it is words × log₂(word list size), plus log₂(100) when a 2-digit number is added. Rough guide: under 40 bits is weak, 60+ is decent for everyday accounts, 80+ is strong, and 110+ is excellent.</p>
+</main>
+
+<script src="/tools/auth.js"></script>
+<script>
+"use strict";
+/* ---------- Pure generation logic (no DOM below this line is needed) ---------- */
+
+var CHARSETS = {
+  upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  lower: "abcdefghijklmnopqrstuvwxyz",
+  digits: "0123456789",
+  symbols: "!@#$%^&*()-_=+[]{};:,.<>?/"
+};
+/* Characters that are easy to confuse when reading/typing a password. */
+var AMBIGUOUS = "0O1lI|`'\"";
+var PRON_CONSONANTS = "bcdfghjkmnpqrstvwxz"; /* no l, no y */
+var PRON_VOWELS = "aeiou";
+var PRON_SYMBOLS = "!@#$%^&*?";
+
+/* 256 common words = exactly 8 bits of entropy per word. */
+var WORDS = ("apple banana orange grape lemon melon peach pear plum kiwi mango cherry berry apricot fig date " +
+"river ocean mountain forest desert valley island lake stream cliff cave beach harbor meadow canyon glacier " +
+"tiger eagle wolf bear fox deer rabbit turtle dolphin whale shark panda koala zebra giraffe monkey " +
+"table chair lamp door window mirror clock candle basket bottle pillow blanket carpet curtain shelf drawer " +
+"happy brave clever gentle honest kind lucky proud quiet rapid silent strong swift tender vivid wise " +
+"amber azure coral crimson golden ivory jade lilac maroon olive ruby silver teal violet yellow scarlet " +
+"anchor arrow atlas badge beacon bridge castle compass crown diamond feather garden hammer key lantern magnet " +
+"music piano guitar violin trumpet drum flute banjo cello harp oboe clarinet rhythm melody harmony chorus " +
+"winter summer autumn spring morning evening midnight sunrise sunset thunder lightning rainbow breeze frost snowflake ember " +
+"bread butter cheese honey sugar coffee cocoa vanilla cinnamon pepper almond walnut hazelnut cashew peanut pistachio " +
+"planet comet asteroid meteor orbit galaxy nebula rocket satellite telescope astronaut lunar solar cosmic stellar eclipse " +
+"copper iron bronze steel marble granite crystal glass wooden paper leather cotton silk velvet linen ceramic " +
+"journey voyage travel wander explore discover adventure quest trail highway railway airport station ticket passport luggage " +
+"doctor teacher artist writer singer dancer farmer baker driver pilot sailor hunter fisher builder painter poet " +
+"puzzle riddle secret mystery treasure legend story poem novel chapter verse fable myth saga tale chronicle " +
+"orchard vineyard prairie tundra lagoon waterfall volcano iceberg plateau savanna wetland fjord atoll oasis steppe delta").split(" ");
+
+/* Uniform integer in [0, max) from crypto.getRandomValues, using rejection
+   sampling so there is no modulo bias. */
+function randInt(max) {
+  if (!Number.isInteger(max) || max <= 0) throw new Error("randInt: max must be a positive integer");
+  var limit = Math.floor(4294967296 / max) * max; /* largest multiple of max below 2^32 */
+  var buf = new Uint32Array(1);
+  do {
+    globalThis.crypto.getRandomValues(buf);
+  } while (buf[0] >= limit);
+  return buf[0] % max;
+}
+function pick(chars) { return chars[randInt(chars.length)]; }
+function shuffle(arr) {
+  for (var i = arr.length - 1; i > 0; i--) {
+    var j = randInt(i + 1);
+    var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+function clampInt(value, min, max, fallback) {
+  var n = Math.round(Number(value));
+  if (!Number.isFinite(n)) n = fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+/* Enabled character classes for random mode, after ambiguous filtering. */
+function randomClasses(opts) {
+  var classes = [];
+  ["upper", "lower", "digits", "symbols"].forEach(function (name) {
+    if (!opts[name]) return;
+    var chars = CHARSETS[name];
+    if (opts.excludeAmbiguous) {
+      chars = chars.split("").filter(function (c) { return AMBIGUOUS.indexOf(c) === -1; }).join("");
+    }
+    if (chars.length) classes.push(chars);
+  });
+  return classes;
+}
+function generateRandom(opts) {
+  var length = clampInt(opts.length, 4, 128, 20);
+  var classes = randomClasses(opts);
+  if (!classes.length) throw new Error("Select at least one character type.");
+  var pool = classes.join("");
+  var out = [];
+  /* Guarantee at least one character from each enabled class. Length is at
+     least 4 and there are at most 4 classes, so this always fits. */
+  classes.forEach(function (chars) { out.push(pick(chars)); });
+  while (out.length < length) out.push(pick(pool));
+  return shuffle(out).join("");
+}
+function entropyRandom(opts) {
+  var classes = randomClasses(opts);
+  if (!classes.length) return 0;
+  var poolSize = classes.join("").length;
+  return clampInt(opts.length, 4, 128, 20) * Math.log2(poolSize);
+}
+
+function generatePronounceable(opts) {
+  var syllables = clampInt(opts.syllables, 2, 12, 5);
+  var out = "";
+  for (var i = 0; i < syllables; i++) out += pick(PRON_CONSONANTS) + pick(PRON_VOWELS);
+  if (opts.capitalize) out = out.charAt(0).toUpperCase() + out.slice(1);
+  if (opts.addDigit) out += pick(CHARSETS.digits);
+  if (opts.addSymbol) out += pick(PRON_SYMBOLS);
+  return out;
+}
+function entropyPronounceable(opts) {
+  var bits = clampInt(opts.syllables, 2, 12, 5) * Math.log2(PRON_CONSONANTS.length * PRON_VOWELS.length);
+  if (opts.addDigit) bits += Math.log2(10);
+  if (opts.addSymbol) bits += Math.log2(PRON_SYMBOLS.length);
+  return bits; /* capitalizing the first letter is deterministic: +0 bits */
+}
+
+function generatePassphrase(opts) {
+  var count = clampInt(opts.words, 3, 12, 5);
+  var sep = typeof opts.separator === "string" ? opts.separator : "-";
+  var parts = [];
+  for (var i = 0; i < count; i++) {
+    var w = pick(WORDS);
+    if (opts.capitalize) w = w.charAt(0).toUpperCase() + w.slice(1);
+    parts.push(w);
+  }
+  var out = parts.join(sep);
+  if (opts.addNumber) {
+    var num = String(randInt(100)).padStart(2, "0");
+    out += (sep ? sep : "") + num;
+  }
+  return out;
+}
+function entropyPassphrase(opts) {
+  var bits = clampInt(opts.words, 3, 12, 5) * Math.log2(WORDS.length);
+  if (opts.addNumber) bits += Math.log2(100);
+  return bits; /* separator and capitalization are chosen, not random: +0 bits */
+}
+
+function strengthLabel(bits) {
+  if (bits < 40) return "Weak";
+  if (bits < 60) return "Fair";
+  if (bits < 80) return "Good";
+  if (bits < 110) return "Strong";
+  return "Excellent";
+}
+
+/* Exported only so the logic can be unit-tested under Node; unused in browser. */
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    CHARSETS: CHARSETS, AMBIGUOUS: AMBIGUOUS, WORDS: WORDS,
+    PRON_CONSONANTS: PRON_CONSONANTS, PRON_VOWELS: PRON_VOWELS, PRON_SYMBOLS: PRON_SYMBOLS,
+    randInt: randInt, randomClasses: randomClasses,
+    generateRandom: generateRandom, entropyRandom: entropyRandom,
+    generatePronounceable: generatePronounceable, entropyPronounceable: entropyPronounceable,
+    generatePassphrase: generatePassphrase, entropyPassphrase: entropyPassphrase,
+    strengthLabel: strengthLabel, clampInt: clampInt
+  };
+}
+
+/* ---------- Browser UI ---------- */
+if (typeof document !== "undefined") (function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var SETTINGS_KEY = "passwordgen-settings-v1"; /* settings only, never passwords */
+  var history = []; /* session-only, in memory; never written to storage */
+  var current = "";
+
+  var els = {
+    output: $("output"), copyBtn: $("copyBtn"), regenBtn: $("regenBtn"),
+    meterFill: $("meterFill"), strengthText: $("strengthText"), entropyText: $("entropyText"),
+    copyStatus: $("copyStatus"), error: $("error"),
+    generateBtn: $("generateBtn"), generate10Btn: $("generate10Btn"),
+    bulkPanel: $("bulkPanel"), bulkList: $("bulkList"),
+    historyList: $("historyList"), historyEmpty: $("historyEmpty"), clearHistoryBtn: $("clearHistoryBtn")
+  };
+  $("wordListSize").textContent = String(WORDS.length);
+
+  function readSettings() {
+    var mode = document.querySelector('input[name="mode"]:checked');
+    return {
+      mode: mode ? mode.value : "random",
+      length: clampInt($("lengthNumber").value, 4, 128, 20),
+      upper: $("optUpper").checked, lower: $("optLower").checked,
+      digits: $("optDigits").checked, symbols: $("optSymbols").checked,
+      excludeAmbiguous: $("optExcludeAmbiguous").checked,
+      syllables: clampInt($("syllableNumber").value, 2, 12, 5),
+      pronCapitalize: $("pronCapitalize").checked,
+      pronDigit: $("pronDigit").checked, pronSymbol: $("pronSymbol").checked,
+      words: clampInt($("wordNumber").value, 3, 12, 5),
+      separator: $("separatorSelect").value,
+      passCapitalize: $("passCapitalize").checked, passNumber: $("passNumber").checked
+    };
+  }
+  function saveSettings(s) {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (e) { /* private mode etc. */ }
+  }
+  function loadSettings() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"); } catch (e) { s = null; }
+    if (!s || typeof s !== "object") return;
+    if (["random", "pronounceable", "passphrase"].indexOf(s.mode) !== -1) {
+      var radio = document.querySelector('input[name="mode"][value="' + s.mode + '"]');
+      if (radio) radio.checked = true;
+    }
+    setPair("length", clampInt(s.length, 4, 128, 20));
+    setPair("syllable", clampInt(s.syllables, 2, 12, 5));
+    setPair("word", clampInt(s.words, 3, 12, 5));
+    [["optUpper", s.upper], ["optLower", s.lower], ["optDigits", s.digits], ["optSymbols", s.symbols],
+     ["optExcludeAmbiguous", s.excludeAmbiguous], ["pronCapitalize", s.pronCapitalize],
+     ["pronDigit", s.pronDigit], ["pronSymbol", s.pronSymbol],
+     ["passCapitalize", s.passCapitalize], ["passNumber", s.passNumber]
+    ].forEach(function (pair) { if (typeof pair[1] === "boolean") $(pair[0]).checked = pair[1]; });
+    if (typeof s.separator === "string") {
+      var sel = $("separatorSelect");
+      for (var i = 0; i < sel.options.length; i++) {
+        if (sel.options[i].value === s.separator) { sel.value = s.separator; break; }
+      }
+    }
+  }
+  function setPair(prefix, value) {
+    $(prefix + "Range").value = value;
+    $(prefix + "Number").value = value;
+  }
+
+  function generateOne(s) {
+    if (s.mode === "pronounceable") {
+      return generatePronounceable({ syllables: s.syllables, capitalize: s.pronCapitalize, addDigit: s.pronDigit, addSymbol: s.pronSymbol });
+    }
+    if (s.mode === "passphrase") {
+      return generatePassphrase({ words: s.words, separator: s.separator, capitalize: s.passCapitalize, addNumber: s.passNumber });
+    }
+    return generateRandom(s);
+  }
+  function entropyFor(s) {
+    if (s.mode === "pronounceable") {
+      return entropyPronounceable({ syllables: s.syllables, addDigit: s.pronDigit, addSymbol: s.pronSymbol });
+    }
+    if (s.mode === "passphrase") return entropyPassphrase({ words: s.words, addNumber: s.passNumber });
+    return entropyRandom(s);
+  }
+
+  function refresh(recordHistory) {
+    var s = readSettings();
+    saveSettings(s);
+    ["random", "pronounceable", "passphrase"].forEach(function (m) {
+      $("section-" + m).hidden = s.mode !== m;
+    });
+    var bits = entropyFor(s);
+    var valid = !(s.mode === "random" && randomClasses(s).length === 0);
+    els.error.textContent = valid ? "" : "Select at least one character type (uppercase, lowercase, digits, or symbols).";
+    els.generateBtn.disabled = els.generate10Btn.disabled = els.regenBtn.disabled = els.copyBtn.disabled = !valid;
+    if (!valid) {
+      current = "";
+      els.output.textContent = "—";
+      els.strengthText.textContent = "—";
+      els.entropyText.textContent = "";
+      els.meterFill.style.width = "0%";
+      return;
+    }
+    current = generateOne(s);
+    els.output.textContent = current;
+    var label = strengthLabel(bits);
+    els.strengthText.textContent = label;
+    els.entropyText.textContent = "· ~" + Math.round(bits) + " bits of entropy" +
+      (s.mode === "random" ? " · pool of " + randomClasses(s).join("").length + " characters" : "") +
+      (s.mode === "passphrase" ? " · " + WORDS.length + "-word list" : "");
+    els.meterFill.style.width = Math.min(100, bits / 128 * 100) + "%";
+    els.meterFill.style.background = bits < 40 ? "var(--bad)" : bits < 60 ? "#fb923c" : bits < 80 ? "var(--warn)" : "var(--good)";
+    if (recordHistory) addToHistory([current]);
+  }
+
+  function copyText(text, btn) {
+    function done() {
+      els.copyStatus.textContent = "Copied ✓";
+      if (btn) {
+        var old = btn.textContent;
+        btn.textContent = "Copied ✓";
+        setTimeout(function () { btn.textContent = old; }, 1600);
+      }
+      setTimeout(function () { els.copyStatus.textContent = ""; }, 2000);
+    }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); }
+      catch (e) { els.copyStatus.textContent = "Copy failed — select the password and copy it manually."; }
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else fallback();
+  }
+
+  function passwordItem(text) {
+    var li = document.createElement("li");
+    var code = document.createElement("code");
+    code.textContent = text; /* textContent, never innerHTML: passwords may contain < > & */
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "btn small"; btn.textContent = "📋 Copy";
+    btn.setAttribute("aria-label", "Copy password " + text);
+    btn.addEventListener("click", function () { copyText(text, btn); });
+    li.appendChild(code); li.appendChild(btn);
+    return li;
+  }
+  function renderHistory() {
+    els.historyList.textContent = "";
+    history.forEach(function (pw) { els.historyList.appendChild(passwordItem(pw)); });
+    els.historyEmpty.hidden = history.length > 0;
+    els.clearHistoryBtn.disabled = history.length === 0;
+  }
+  function addToHistory(list) {
+    history = list.concat(history).slice(0, 50);
+    renderHistory();
+  }
+
+  /* Slider <-> number sync, then live-refresh the preview (no history entry). */
+  [["length", 4, 128], ["syllable", 2, 12], ["word", 3, 12]].forEach(function (cfg) {
+    var prefix = cfg[0], min = cfg[1], max = cfg[2];
+    $(prefix + "Range").addEventListener("input", function () {
+      $(prefix + "Number").value = this.value;
+      refresh(false);
+    });
+    $(prefix + "Number").addEventListener("input", function () {
+      var v = clampInt(this.value, min, max, min);
+      $(prefix + "Range").value = v;
+      refresh(false);
+    });
+    $(prefix + "Number").addEventListener("change", function () {
+      this.value = clampInt(this.value, min, max, min);
+      refresh(false);
+    });
+  });
+  document.querySelectorAll('input[name="mode"], .checks input, #separatorSelect').forEach(function (el) {
+    el.addEventListener("change", function () { refresh(false); });
+  });
+
+  els.regenBtn.addEventListener("click", function () { refresh(false); });
+  els.generateBtn.addEventListener("click", function () { refresh(true); });
+  els.copyBtn.addEventListener("click", function () { if (current) copyText(current, els.copyBtn); });
+  els.output.addEventListener("click", function () {
+    var sel = window.getSelection(), range = document.createRange();
+    range.selectNodeContents(els.output);
+    sel.removeAllRanges(); sel.addRange(range);
+  });
+  els.generate10Btn.addEventListener("click", function () {
+    var s = readSettings();
+    if (s.mode === "random" && randomClasses(s).length === 0) { refresh(false); return; }
+    var list = [];
+    for (var i = 0; i < 10; i++) list.push(generateOne(s));
+    els.bulkList.textContent = "";
+    list.forEach(function (pw) { els.bulkList.appendChild(passwordItem(pw)); });
+    els.bulkPanel.hidden = false;
+    addToHistory(list);
+    els.bulkPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  els.clearHistoryBtn.addEventListener("click", function () {
+    history = [];
+    renderHistory();
+    els.copyStatus.textContent = "History cleared.";
+  });
+
+  loadSettings();
+  renderHistory();
+  refresh(false);
+})();
+</script>
+</body>
+</html>
