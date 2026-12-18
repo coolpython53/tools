@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meeting Notes · Tools</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 50% -10%,#102a2a,#0f1115);color:#f2f4f8;min-height:100vh}
+main{max-width:1100px;margin:0 auto;padding:64px 20px}
+h1{font-size:2.4rem;margin:0 0 6px}.sub{color:#9aa4b2;margin:0 0 20px}
+.layout{display:grid;grid-template-columns:250px 1fr;gap:16px}@media(max-width:760px){.layout{grid-template-columns:1fr}}
+.side,.editor{background:#1a1e27;border:1px solid #2e3648;border-radius:16px;padding:16px;height:fit-content}
+.new{width:100%;padding:12px;border:0;border-radius:12px;background:#2dd4bf;color:#04211d;font-weight:800;cursor:pointer;margin-bottom:12px}
+.item{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:transparent;border:0;color:#eee;padding:11px 10px;border-radius:10px;cursor:pointer}
+.item:hover{background:#232936}.item.active{background:#2e3648}.item span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .del{color:#f87171}
+#title{width:100%;background:transparent;border:0;border-bottom:1px solid #2e3648;color:#fff;font-size:1.4rem;font-weight:750;padding:4px 2px 12px;outline:none}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.controls button{padding:11px 16px;border-radius:999px;border:1px solid #2e3648;background:#232936;color:#eee;cursor:pointer;font-weight:700}
+#record{background:#ef4444;border-color:#ef4444;color:#fff}
+#record.recording{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.55}}
+#status{color:#9aa4b2;align-self:center}
+textarea{width:100%;height:34vh;resize:vertical;padding:14px;border-radius:12px;border:1px solid #2e3648;background:#11141b;color:#fff;font:1rem/1.6 ui-monospace,monospace;outline:none}
+h3{margin:20px 0 8px}.box{background:#11141b;border:1px solid #2e3648;border-radius:12px;padding:14px 18px;line-height:1.65;white-space:pre-wrap}
+a{color:#7dd3fc}
+</style></head>
+<body><main>
+<p><a href="/tools/">← Tools</a></p>
+<h1>🎙 Meeting Notes</h1>
+<p class="sub" id="sub">Record speech, get auto-formatted notes, action items, and a summary. Sign in to sync.</p>
+<div class="layout">
+ <aside class="side"><button class="new" id="newMeeting">＋ New meeting</button><div id="list"></div></aside>
+ <section class="editor">
+  <input id="title" placeholder="Meeting title" autocomplete="off">
+  <div class="controls">
+    <button id="record">● Start recording</button>
+    <button id="timestamp">⏱ Timestamp</button>
+    <button id="format">✨ Auto-format</button>
+    <button id="summarize">🧠 Summarize</button>
+    <button id="exportBtn">⬇ Export .md</button>
+    <span id="status"></span>
+  </div>
+  <textarea id="body" placeholder="Transcript / notes appear here. You can also type or paste notes, then Auto-format."></textarea>
+  <h3>✅ Action items</h3><div class="box" id="actions">None detected yet. Lines like “Alex will send the report by Friday” are picked up automatically.</div>
+  <h3>🧠 Summary</h3><div class="box" id="summary">Press Summarize after recording or typing.</div>
+ </section>
+</div>
+</main>
+<script src="/tools/auth.js"></script>
+<script>
+let meetings=[];
+try{meetings=JSON.parse(localStorage.getItem("tools-meetings")||"[]");}catch(e){}
+if(!meetings.length) meetings=[{id:uid(),title:"Untitled meeting",body:"",summary:"",updated:Date.now()}];
+let activeId=meetings[0].id, recognition=null, recording=false, startedAt=0;
+const $=id=>document.getElementById(id);
+function uid(){return Date.now()+"-"+Math.random().toString(36).slice(2);}
+function active(){return meetings.find(m=>m.id===activeId)||meetings[0];}
+function render(){
+  $("list").innerHTML="";
+  [...meetings].sort((a,b)=>b.updated-a.updated).forEach(m=>{
+    const b=document.createElement("button"); b.className="item"+(m.id===activeId?" active":"");
+    const s=document.createElement("span"); s.textContent="🎙 "+(m.title||"Untitled meeting");
+    const d=document.createElement("span"); d.className="del"; d.textContent="×";
+    d.onclick=e=>{e.stopPropagation(); if(!confirm("Delete this meeting?"))return;
+      meetings=meetings.filter(x=>x.id!==m.id);
+      if(!meetings.length)meetings=[{id:uid(),title:"Untitled meeting",body:"",summary:"",updated:Date.now()}];
+      if(activeId===m.id)activeId=meetings[0].id; save(); render();};
+    b.append(s,d); b.onclick=()=>{activeId=m.id;render();};
+    $("list").appendChild(b);
+  });
+  const a=active();
+  if(document.activeElement!==$("title"))$("title").value=a.title||"";
+  if(document.activeElement!==$("body"))$("body").value=a.body||"";
+  $("summary").textContent=a.summary||"Press Summarize after recording or typing.";
+  renderActions();
+}
+function detectActions(text){
+  const out=[];
+  text.split(/\n|(?<=[.!?])\s+/).forEach(line=>{
+    const t=line.trim().replace(/^[-•\d.)\s]+/,"");
+    if(/\b(will|needs? to|should|must|action item|todo|to-do|follow up|deadline|by (monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week))\b/i.test(t) && t.length>8)
+      out.push(t);
+  });
+  return [...new Set(out)].slice(0,30);
+}
+function renderActions(){
+  const items=detectActions(active().body||"");
+  $("actions").textContent=items.length?items.map(i=>"☐ "+i).join("\n"):"None detected yet.";
+}
+let saveTimer;
+function save(){
+  localStorage.setItem("tools-meetings",JSON.stringify(meetings));
+  if(window.ToolsAuth&&ToolsAuth.user()){
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(()=>ToolsAuth.api("saveMeetings",{meetings:meetings},"pill").catch(()=>{}),800);
+  }
+}
+$("title").addEventListener("input",()=>{const a=active();a.title=$("title").value;a.updated=Date.now();save();render();});
+$("body").addEventListener("input",()=>{const a=active();a.body=$("body").value;a.updated=Date.now();save();renderActions();});
+$("newMeeting").onclick=()=>{const m={id:uid(),title:"Untitled meeting",body:"",summary:"",updated:Date.now()};
+  meetings.unshift(m);activeId=m.id;save();render();$("title").focus();$("title").select();};
+$("timestamp").onclick=()=>{
+  const mins=startedAt?Math.floor((Date.now()-startedAt)/60000):0;
+  const secs=startedAt?String(Math.floor((Date.now()-startedAt)/1000)%60).padStart(2,"0"):"00";
+  insertText("\n["+mins+":"+secs+"] ");
+};
+function insertText(t){
+  const el=$("body"); const start=el.selectionStart||el.value.length;
+  el.value=el.value.slice(0,start)+t+el.value.slice(el.selectionEnd||start);
+  el.dispatchEvent(new Event("input")); el.focus();
+}
+$("format").onclick=()=>{
+  let text=$("body").value;
+  text=text.replace(/\s+/g," ").replace(/([.!?])\s+/g,"$1\n");
+  const lines=text.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{
+    if(/^(agenda|decisions?|action items?|next steps?|notes?|summary)[:.]?$/i.test(l)) return "\n## "+l.replace(/[:.]$/,"");
+    if(/^(decision|decided|agreed)[:\s]/i.test(l)) return "- **Decision:** "+l.replace(/^(decision|decided|agreed)[:\s]*/i,"");
+    if(/\b(will|needs? to|action item|todo)\b/i.test(l)) return "- ☐ "+l;
+    return "- "+l;
+  });
+  $("body").value=lines.join("\n");
+  $("body").dispatchEvent(new Event("input"));
+  $("status").textContent="Formatted ✨";
+};
+$("summarize").onclick=()=>{
+  const sentences=($("body").value.match(/[^.!?\n]+[.!?]?/g)||[]).map(s=>s.trim()).filter(s=>s.length>25);
+  if(!sentences.length){$("summary").textContent="Not enough text to summarize yet.";return;}
+  const freq={};
+  sentences.join(" ").toLowerCase().replace(/[^a-z0-9\s]/g,"").split(/\s+/)
+    .filter(w=>w.length>3).forEach(w=>freq[w]=(freq[w]||0)+1);
+  const scored=sentences.map((s,i)=>({s,i,score:s.toLowerCase().split(/\s+/).reduce((a,w)=>a+(freq[w.replace(/[^a-z0-9]/g,"")]||0),0)}));
+  const top=scored.sort((a,b)=>b.score-a.score).slice(0,Math.min(5,sentences.length)).sort((a,b)=>a.i-b.i);
+  const actions=detectActions($("body").value);
+  const summary=top.map(x=>"• "+x.s).join("\n")+(actions.length?"\n\nAction items:\n"+actions.map(a=>"☐ "+a).join("\n"):"");
+  active().summary=summary; active().updated=Date.now(); save(); render();
+};
+$("exportBtn").onclick=()=>{
+  const a=active();
+  const md="# "+(a.title||"Meeting")+"\n\n"+(a.body||"")+"\n\n## Summary\n"+(a.summary||"")+"\n";
+  const url=URL.createObjectURL(new Blob([md],{type:"text/markdown"}));
+  const link=document.createElement("a"); link.href=url; link.download=(a.title||"meeting").replace(/[^\w-]+/g,"-")+".md"; link.click();
+  URL.revokeObjectURL(url);
+};
+$("record").onclick=()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){$("status").textContent="Speech-to-text needs Chrome or Edge.";return;}
+  if(recording){recognition.stop();return;}
+  recognition=new SR();
+  recognition.continuous=true; recognition.interimResults=true; recognition.lang=navigator.language||"en-US";
+  let finalText="";
+  recognition.onresult=e=>{
+    let interim="";
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal) finalText+=e.results[i][0].transcript.trim()+". ";
+      else interim+=e.results[i][0].transcript;
+    }
+    $("status").textContent=interim?"🎙 "+interim:"🎙 Listening…";
+    if(finalText){ insertText(finalText); finalText=""; }
+  };
+  recognition.onend=()=>{ if(recording) recognition.start(); };
+  recognition.onerror=e=>{ $("status").textContent="Mic error: "+e.error; };
+  recognition.start(); recording=true; startedAt=Date.now();
+  $("record").textContent="■ Stop recording"; $("record").classList.add("recording");
+  $("status").textContent="🎙 Listening…";
+  const stopCheck=setInterval(()=>{
+    if(!recording){clearInterval(stopCheck);return;}
+  },500);
+  recognition.addEventListener("end",()=>{
+    if($("record").dataset.stopping){ recording=false; delete $("record").dataset.stopping;
+      $("record").textContent="● Start recording"; $("record").classList.remove("recording");
+      $("status").textContent="Stopped. Auto-formatting…"; $("format").click(); }
+  });
+  $("record").onclick=()=>{ $("record").dataset.stopping="1"; recording=false; recognition.stop(); };
+};
+render(); save();
+(async()=>{
+  if(window.ToolsAuth&&ToolsAuth.user()){
+    $("sub").textContent="Synced to your Tools account. Record, auto-format, summarize.";
+    try{
+      const remote=await ToolsAuth.api("loadMeetings",{},"pill");
+      if(Array.isArray(remote)&&remote.length){meetings=remote;activeId=meetings[0].id;
+        localStorage.setItem("tools-meetings",JSON.stringify(meetings));render();}
+      else save();
+    }catch(e){}
+  }
+})();
+</script></body></html>
