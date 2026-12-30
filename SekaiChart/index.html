@@ -1,0 +1,1622 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Sekai Chart Previewer · Toolforge</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "M PLUS Rounded 1c", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: #070b24;
+        color: #eef2ff;
+        display: flex; flex-direction: column;
+        height: 100dvh; overflow: hidden;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, input, textarea { font: inherit; }
+      button { min-height: 38px; cursor: pointer; }
+      button:focus-visible, input:focus-visible, textarea:focus-visible, #scroller:focus-visible {
+        outline: 2px solid #00d7e8; outline-offset: 2px;
+      }
+
+      /* ---------- header ---------- */
+      header {
+        padding: 10px 14px 8px;
+        background: linear-gradient(180deg, #131a45 0%, #0b1030 100%);
+        border-bottom: 1px solid rgba(120,150,255,.25);
+        box-shadow: 0 6px 24px rgba(0,0,0,.45);
+        z-index: 5;
+      }
+      .title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .title-wrap { flex: 1 1 200px; min-width: 0; }
+      h1 {
+        margin: 0; font-size: clamp(18px, 3.4vw, 26px); font-weight: 800; line-height: 1.15;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .subtitle { font-size: 12.5px; color: #a9b6e8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .demo-badge {
+        display: inline-block; vertical-align: 2px; margin-left: 8px; padding: 1px 8px;
+        font-size: 11px; font-weight: 800; letter-spacing: .06em;
+        color: #221a00; background: #ffd23f; border-radius: 999px;
+      }
+      .btn {
+        border: 1px solid rgba(140,170,255,.45); background: rgba(38,52,120,.65); color: #eef2ff;
+        border-radius: 999px; padding: 7px 16px; font-weight: 700; font-size: 14px;
+        transition: background .15s, transform .1s;
+      }
+      .btn:hover { background: rgba(58,78,170,.8); }
+      .btn:active { transform: scale(.97); }
+      .btn.primary {
+        background: linear-gradient(90deg, #00b8d9, #0077ff); border-color: transparent;
+        box-shadow: 0 4px 16px rgba(0,150,255,.45);
+      }
+      .btn.primary:hover { background: linear-gradient(90deg, #00d7e8, #1a8cff); }
+      .btn.small { padding: 5px 12px; font-size: 13px; }
+      .btn[aria-pressed="true"] { background: #ff5da2; border-color: transparent; color: #fff; }
+
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .chip {
+        font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+        background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #dbe4ff;
+        white-space: nowrap;
+      }
+      .chip b { color: #fff; }
+      .chip.diff { background: linear-gradient(90deg,#7c3aed,#db2777); border-color: transparent; color: #fff; }
+      .chip .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+
+      .controls {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 9px;
+        font-size: 13px; color: #c4cff5;
+      }
+      .control-group { display: flex; align-items: center; gap: 6px; }
+      .control-group .label { font-weight: 700; color: #93a5e0; }
+      .zoom-btn {
+        width: 38px; height: 38px; padding: 0; border-radius: 50%; font-size: 19px; font-weight: 800;
+        border: 1px solid rgba(140,170,255,.45); background: rgba(38,52,120,.65); color: #fff; line-height: 1;
+      }
+      input[type="range"] { width: clamp(90px, 22vw, 180px); accent-color: #00d7e8; height: 38px; margin: 0; }
+      #jumpInput {
+        width: 82px; min-height: 38px; padding: 6px 10px; border-radius: 10px; text-align: center;
+        border: 1px solid rgba(140,170,255,.45); background: rgba(10,16,48,.85); color: #fff; font-weight: 700;
+      }
+      #jumpInput::placeholder { color: #7286c4; font-weight: 500; }
+
+      .legend { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 8px; font-size: 12px; color: #c4cff5; }
+      .legend[hidden] { display: none; }
+      .legend .item { display: inline-flex; align-items: center; gap: 6px; }
+      .swatch { display: inline-block; width: 26px; height: 11px; border-radius: 6px; border: 1.5px solid rgba(255,255,255,.85); }
+      .swatch.tap { background: linear-gradient(180deg,#d9fbff,#00d7e8 55%,#0284c7); }
+      .swatch.crit { background: linear-gradient(180deg,#fff3a6,#ffd23f 55%,#f59e0b); }
+      .swatch.flick { background: linear-gradient(180deg,#ffd1e8,#ff5da2 55%,#e11d78); }
+      .swatch.trace { width: 13px; height: 13px; border-radius: 3px; transform: rotate(45deg); background: linear-gradient(135deg,#c9ffe2,#35e08a 55%,#079e63); margin: 0 6px; }
+      .swatch.slide { background: rgba(53,224,138,.55); border-color: rgba(190,255,220,.8); height: 14px; border-radius: 3px; }
+      .swatch.guide { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.35); height: 14px; border-radius: 3px; }
+      .swatch.damage { background: linear-gradient(180deg,#e9d5ff,#a855f7 55%,#6d28d9); }
+
+      /* ---------- viewer ---------- */
+      #viewer { flex: 1; min-height: 0; display: flex; position: relative; background: #070b24; }
+      #scroller {
+        flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden;
+        -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+        scrollbar-color: #3550b8 #0b1030;
+      }
+      #spacer { position: relative; width: 100%; }
+      #chartCanvas { position: sticky; top: 0; display: block; width: 100%; touch-action: pan-y; }
+      #minimapWrap {
+        flex: 0 0 38px; position: relative; background: #0a0f2e;
+        border-left: 1px solid rgba(120,150,255,.25);
+      }
+      #minimap { display: block; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
+      #positionChip {
+        position: absolute; top: 10px; left: 10px; z-index: 4; pointer-events: none;
+        background: rgba(10,16,48,.82); border: 1px solid rgba(140,170,255,.4);
+        padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 800;
+        font-variant-numeric: tabular-nums; backdrop-filter: blur(4px);
+      }
+      #positionChip span { color: #8fa3e8; font-weight: 700; }
+      #scrollHint {
+        position: absolute; top: 10px; right: 48px; z-index: 4; pointer-events: none;
+        background: rgba(10,16,48,.72); border: 1px solid rgba(140,170,255,.3);
+        padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #c4cff5;
+      }
+      @media (max-width: 560px) { #scrollHint { display: none; } }
+
+      #inspector {
+        position: absolute; left: 10px; bottom: 12px; z-index: 6; max-width: min(340px, calc(100% - 68px));
+        background: rgba(13,20,58,.94); border: 1px solid rgba(140,170,255,.5); border-radius: 16px;
+        padding: 12px 38px 12px 14px; box-shadow: 0 10px 32px rgba(0,0,0,.55); backdrop-filter: blur(6px);
+      }
+      #inspector[hidden] { display: none; }
+      #inspector h2 { margin: 0 0 6px; font-size: 17px; font-weight: 800; }
+      #inspector dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 2px 14px; font-size: 13.5px; }
+      #inspector dt { color: #93a5e0; font-weight: 700; }
+      #inspector dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+      #inspectorClose {
+        position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; min-height: 36px;
+        border: none; background: transparent; color: #a9b6e8; font-size: 19px; border-radius: 50%; line-height: 1;
+      }
+
+      /* ---------- overlays ---------- */
+      #dropOverlay {
+        position: fixed; inset: 0; z-index: 50; display: none; place-items: center;
+        background: rgba(7,11,36,.85); padding: 24px;
+      }
+      #dropOverlay.show { display: grid; }
+      #dropOverlay .box {
+        border: 3px dashed #00d7e8; border-radius: 24px; padding: 48px 40px; text-align: center;
+        font-size: 22px; font-weight: 800; background: rgba(0,120,180,.12);
+      }
+      #pasteModal {
+        position: fixed; inset: 0; z-index: 60; display: none; place-items: center;
+        background: rgba(4,6,24,.78); padding: 18px;
+      }
+      #pasteModal.show { display: grid; }
+      #pasteModal .card {
+        width: min(640px, 100%); background: #10173f; border: 1px solid rgba(140,170,255,.45);
+        border-radius: 20px; padding: 18px; box-shadow: 0 18px 50px rgba(0,0,0,.6);
+      }
+      #pasteModal h2 { margin: 0 0 4px; font-size: 19px; }
+      #pasteModal p { margin: 0 0 12px; color: #a9b6e8; font-size: 13.5px; }
+      #pasteText {
+        width: 100%; height: 220px; resize: vertical; border-radius: 12px; padding: 10px;
+        border: 1px solid rgba(140,170,255,.45); background: #080d2a; color: #dbe4ff;
+        font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
+      }
+      #pasteModal .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+      #toast {
+        position: fixed; top: 14px; left: 50%; transform: translateX(-50%) translateY(-80px); z-index: 70;
+        max-width: min(92vw, 560px); background: #5b1230; border: 1px solid #ff5da2; color: #ffe4f0;
+        padding: 11px 18px; border-radius: 14px; font-weight: 700; font-size: 14px; text-align: center;
+        transition: transform .25s ease; box-shadow: 0 12px 36px rgba(0,0,0,.55);
+      }
+      #toast.show { transform: translateX(-50%) translateY(0); }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+      /* ---------- compact phone header: give the chart the room ---------- */
+      @media (max-width: 640px) {
+        header { padding: 8px 10px 7px; }
+        .title-wrap { flex: 1 1 100%; }
+        h1 { font-size: 17px; }
+        .subtitle { display: none; }
+        .title-row { gap: 8px; }
+        .title-row .btn { flex: 1; padding: 6px 10px; font-size: 13.5px; min-height: 37px; }
+        .chips { margin-top: 7px; gap: 5px; }
+        .chip { font-size: 11.5px; padding: 2px 8px; }
+        .chip.count-detail { display: none; }
+        .controls { margin-top: 7px; gap: 6px 10px; font-size: 12.5px; }
+        .zoom-btn { width: 36px; height: 36px; }
+        input[type="range"] { width: 84px; height: 36px; }
+        #jumpInput { width: 64px; min-height: 36px; padding: 5px 6px; }
+        .btn.small { padding: 4px 10px; font-size: 12.5px; min-height: 36px; }
+        .legend { font-size: 11.5px; gap: 4px 10px; margin-top: 6px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="title-row">
+        <div class="title-wrap">
+          <h1 id="chartTitle">Sekai Chart Previewer</h1>
+          <div class="subtitle" id="chartSubtitle">Open a .sus chart to see where every note is</div>
+        </div>
+        <button class="btn" id="pasteBtn" type="button">Paste chart</button>
+        <button class="btn primary" id="openBtn" type="button">Open chart…</button>
+        <input class="sr-only" id="fileInput" type="file" aria-label="Choose a SUS chart file" />
+      </div>
+      <div class="chips" id="metaChips" aria-label="Chart information"></div>
+      <div class="controls">
+        <div class="control-group">
+          <span class="label" id="zoomLabel">Zoom</span>
+          <button class="zoom-btn" id="zoomOut" type="button" aria-label="Zoom out">−</button>
+          <input type="range" id="zoomRange" min="40" max="340" step="5" value="115" aria-labelledby="zoomLabel" />
+          <button class="zoom-btn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
+        </div>
+        <div class="control-group">
+          <label class="label" for="jumpInput">Jump to</label>
+          <input id="jumpInput" type="text" inputmode="numeric" placeholder="1:23" autocomplete="off" />
+          <button class="btn small" id="jumpBtn" type="button">Go</button>
+        </div>
+        <div class="control-group">
+          <button class="btn small" id="startBtn" type="button">↓ Start</button>
+          <button class="btn small" id="endBtn" type="button">↑ End</button>
+        </div>
+        <div class="control-group">
+          <button class="btn small" id="guidesBtn" type="button" aria-pressed="true">Guides</button>
+          <button class="btn small" id="legendBtn" type="button" aria-pressed="true">Legend</button>
+          <button class="btn small" id="demoBtn" type="button">Demo chart</button>
+        </div>
+      </div>
+      <div class="legend" id="legend" aria-label="Note legend">
+        <span class="item"><span class="swatch tap"></span>Tap</span>
+        <span class="item"><span class="swatch crit"></span>Critical</span>
+        <span class="item"><span class="swatch flick"></span>Flick</span>
+        <span class="item"><span class="swatch trace"></span>Trace</span>
+        <span class="item"><span class="swatch slide"></span>Slide</span>
+        <span class="item"><span class="swatch guide"></span>Guide slide</span>
+        <span class="item"><span class="swatch damage"></span>Damage</span>
+      </div>
+    </header>
+
+    <div id="viewer">
+      <div id="scroller" tabindex="0" aria-label="Chart viewer. Scroll up to move later in the song. Tap a note to inspect it.">
+        <div id="spacer">
+          <canvas id="chartCanvas" aria-label="Chart notes, 12 lanes, start at the bottom"></canvas>
+        </div>
+      </div>
+      <div id="minimapWrap"><canvas id="minimap" aria-label="Chart minimap. Drag to jump through the song."></canvas></div>
+      <div id="positionChip">0:00.0 <span>· m.0</span></div>
+      <div id="scrollHint">Scroll ↑ = later in the song · tap a note to inspect</div>
+      <section id="inspector" hidden aria-live="polite">
+        <button id="inspectorClose" type="button" aria-label="Close note details">×</button>
+        <h2 id="inspectorTitle">Note</h2>
+        <dl id="inspectorBody"></dl>
+      </section>
+    </div>
+
+    <div id="dropOverlay" aria-hidden="true"><div class="box">Drop the chart file to open it 🎵</div></div>
+
+    <div id="pasteModal" role="dialog" aria-modal="true" aria-labelledby="pasteTitle">
+      <div class="card">
+        <h2 id="pasteTitle">Paste chart text</h2>
+        <p>Paste the whole contents of a .sus file here, then load it.</p>
+        <textarea id="pasteText" placeholder="#TITLE &quot;…&quot;&#10;#BPM01: 180&#10;#00008: 01&#10;…" spellcheck="false"></textarea>
+        <div class="row">
+          <button class="btn" id="pasteCancel" type="button">Cancel</button>
+          <button class="btn primary" id="pasteLoad" type="button">Load chart</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" role="alert"></div>
+
+    <script>
+/*
+ * SUS parser for Project SEKAI-style charts.
+ *
+ * Channel layout used by PJSK/Ched SUS files:
+ *   1<lane>      short notes (tap / critical / trace / damage)
+ *   2<lane><id>  hold chain (generic SUS)
+ *   3<lane><id>  slide chain (begin / visible step / invisible step / end)
+ *   5<lane>      air modifier (flick direction or slide easing)
+ *   9<lane><id>  guide/decorated slide (visual only)
+ * Lane is hexadecimal: playable lanes are 2..13, lane 0 is skill,
+ * lane 15 (f) is fever. Data is type/width hex pairs spread evenly
+ * across the measure.
+ */
+(function (global) {
+  "use strict";
+
+  const DIFFICULTIES = ["EASY", "NORMAL", "HARD", "EXPERT", "MASTER", "APPEND"];
+
+  function cleanMeta(value) {
+    if (value == null) return "";
+    value = String(value).trim();
+    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+      value = value.slice(1, -1);
+    }
+    return value.trim();
+  }
+
+  function hexValue(ch) {
+    const n = parseInt(ch, 16);
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  function beatKey(beat) {
+    return Math.round(beat * 1000000) / 1000000;
+  }
+
+  function parseSus(text) {
+    const warnings = [];
+    const metadata = {
+      title: "",
+      artist: "",
+      designer: "",
+      difficulty: null,
+      difficultyName: "",
+      playLevel: "",
+      songId: "",
+      wave: "",
+      waveOffset: 0,
+      jacket: "",
+    };
+    const bpmDefs = new Map();
+    const barLengths = new Map();
+    const bpmEventsRaw = [];
+    const rawEvents = [];
+    let maxMeasure = 0;
+
+    const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
+    for (const originalLine of lines) {
+      const line = originalLine.trim();
+      if (!line.startsWith("#")) continue;
+
+      let m;
+      if ((m = line.match(/^#TITLE\s+(.*)$/i))) { metadata.title = cleanMeta(m[1]); continue; }
+      if ((m = line.match(/^#ARTIST\s+(.*)$/i))) { metadata.artist = cleanMeta(m[1]); continue; }
+      if ((m = line.match(/^#DESIGNER\s+(.*)$/i))) { metadata.designer = cleanMeta(m[1]); continue; }
+      if ((m = line.match(/^#DIFFICULTY\s+(\d+)/i))) {
+        metadata.difficulty = Number(m[1]);
+        metadata.difficultyName = DIFFICULTIES[metadata.difficulty] || "";
+        continue;
+      }
+      if ((m = line.match(/^#PLAYLEVEL\s*(.*)$/i))) { metadata.playLevel = cleanMeta(m[1]); continue; }
+      if ((m = line.match(/^#SONGID\s+(.*)$/i))) { metadata.songId = cleanMeta(m[1]); continue; }
+      if ((m = line.match(/^#WAVEOFFSET\s+(-?[\d.]+)/i))) { metadata.waveOffset = Number(m[1]) || 0; continue; }
+      if ((m = line.match(/^#WAVE\s+(.*)$/i))) { metadata.wave = cleanMeta(m[1]); continue; }
+      if ((m = line.match(/^#JACKET\s+(.*)$/i))) { metadata.jacket = cleanMeta(m[1]); continue; }
+      if ((m = line.match(/^#BPM([0-9A-Za-z]{2})\s*:\s*([\d.]+)/i))) {
+        bpmDefs.set(m[1].toUpperCase(), Number(m[2]));
+        continue;
+      }
+      if ((m = line.match(/^#(\d{3})02\s*:\s*([\d.]+)/))) {
+        const measure = Number(m[1]);
+        barLengths.set(measure, Number(m[2]) || 4);
+        maxMeasure = Math.max(maxMeasure, measure);
+        continue;
+      }
+      if ((m = line.match(/^#(\d{3})08\s*:\s*([0-9A-Za-z]+)/))) {
+        const measure = Number(m[1]);
+        const data = m[2];
+        const divisions = Math.floor(data.length / 2);
+        maxMeasure = Math.max(maxMeasure, measure);
+        for (let i = 0; i < divisions; i++) {
+          const key = data.slice(i * 2, i * 2 + 2).toUpperCase();
+          if (key !== "00") bpmEventsRaw.push({ measure, fraction: i / divisions, key });
+        }
+        continue;
+      }
+
+      // #mmm<channel><lane>[id]:<type/width pairs>
+      m = line.match(/^#(\d{3})([0-9A-Za-z])([0-9A-Fa-f])([0-9A-Za-z])?\s*:\s*([0-9A-Za-z]+)$/);
+      if (!m) continue;
+      const measure = Number(m[1]);
+      const channel = m[2];
+      const lane = hexValue(m[3]);
+      const identifier = m[4] || "0";
+      const data = m[5];
+      if (!Number.isFinite(lane)) continue;
+      if (data.length % 2 !== 0) warnings.push(`Odd-length data ignored at measure ${measure}.`);
+      const divisions = Math.floor(data.length / 2);
+      if (!divisions) continue;
+      maxMeasure = Math.max(maxMeasure, measure);
+      for (let i = 0; i < divisions; i++) {
+        const type = data[i * 2];
+        const width = hexValue(data[i * 2 + 1]);
+        if (type === "0" || !width) continue;
+        rawEvents.push({
+          measure,
+          fraction: i / divisions,
+          channel,
+          lane,
+          identifier,
+          type,
+          width,
+          consumed: false,
+        });
+      }
+    }
+
+    if (!rawEvents.length) throw new Error("No SUS note data found in that file.");
+
+    // Measure -> beat, carrying the most recent bar length forward.
+    const measureBeat = [0];
+    const measureLength = [];
+    let currentBarLength = 4;
+    for (let measure = 0; measure <= maxMeasure; measure++) {
+      if (barLengths.has(measure)) currentBarLength = barLengths.get(measure) || 4;
+      measureLength[measure] = currentBarLength;
+      measureBeat[measure + 1] = measureBeat[measure] + currentBarLength;
+    }
+    const beatOf = (event) =>
+      measureBeat[event.measure] + event.fraction * (measureLength[event.measure] || 4);
+
+    // BPM map in beats.
+    let bpmChanges = bpmEventsRaw
+      .map((event) => ({ beat: beatOf(event), bpm: bpmDefs.get(event.key) }))
+      .filter((event) => Number.isFinite(event.bpm) && event.bpm > 0)
+      .sort((a, b) => a.beat - b.beat);
+    const firstDefinedBpm = bpmDefs.values().next().value;
+    const baseBpm =
+      (bpmChanges[0] && Math.abs(bpmChanges[0].beat) < 1e-9 && bpmChanges[0].bpm) ||
+      firstDefinedBpm ||
+      120;
+    if (!bpmChanges.length || bpmChanges[0].beat > 1e-9) {
+      bpmChanges.unshift({ beat: 0, bpm: baseBpm });
+    }
+    // Collapse duplicate beats, keeping the last event at that beat.
+    bpmChanges = bpmChanges.filter(
+      (event, index) => index === bpmChanges.length - 1 || Math.abs(event.beat - bpmChanges[index + 1].beat) > 1e-9
+    );
+
+    function beatToTime(beat) {
+      let time = 0;
+      for (let i = 0; i < bpmChanges.length; i++) {
+        const start = bpmChanges[i].beat;
+        const end = i + 1 < bpmChanges.length ? bpmChanges[i + 1].beat : Infinity;
+        if (beat <= start) break;
+        time += (Math.min(beat, end) - start) * (60 / bpmChanges[i].bpm);
+        if (beat <= end) break;
+      }
+      return time;
+    }
+
+    for (const event of rawEvents) {
+      event.beat = beatOf(event);
+      event.time = beatToTime(event.beat);
+      event.key = beatKey(event.beat);
+    }
+    rawEvents.sort((a, b) => a.beat - b.beat || a.channel.localeCompare(b.channel));
+
+    const byBeat = new Map();
+    for (const event of rawEvents) {
+      if (!byBeat.has(event.key)) byBeat.set(event.key, []);
+      byBeat.get(event.key).push(event);
+    }
+
+    function takeMatching(event, channel) {
+      const candidates = byBeat.get(event.key) || [];
+      const match = candidates.find(
+        (candidate) =>
+          !candidate.consumed &&
+          candidate.channel === channel &&
+          candidate.lane === event.lane &&
+          candidate.width === event.width
+      );
+      if (match) match.consumed = true;
+      return match || null;
+    }
+
+    const notes = [];
+    const slides = [];
+    const guides = [];
+    const specialEvents = [];
+    const judgments = [];
+    let noteId = 0;
+    let slideId = 0;
+    let judgmentId = 0;
+
+    function addJudgment(judgment) {
+      judgment.id = judgmentId++;
+      judgment.state = "pending";
+      judgments.push(judgment);
+      return judgment;
+    }
+
+    function directionFromAir(air) {
+      if (!air) return null;
+      return { "1": 0, "3": -1, "4": 1 }[air.type] ?? null;
+    }
+    function easeFromAir(air) {
+      if (!air) return null;
+      if (air.type === "2") return "in";
+      if (air.type === "5" || air.type === "6") return "out";
+      return null;
+    }
+
+    // Build slide/hold/guide chains first so matching short + air
+    // modifiers at their control points are consumed correctly.
+    const activeChains = new Map();
+    const chainEvents = rawEvents.filter((event) => ["2", "3", "9"].includes(event.channel));
+    for (const event of chainEvents) {
+      if (event.lane < 2 || event.lane > 13) continue;
+      const chainKey = `${event.channel}:${event.identifier}`;
+      const isGuide = event.channel === "9";
+      const short = isGuide ? null : takeMatching(event, "1");
+      const air = isGuide ? null : takeMatching(event, "5");
+      const flickDirection = directionFromAir(air);
+      const point = {
+        time: event.time,
+        beat: event.beat,
+        lane: event.lane - 2,
+        width: event.width,
+        center: event.lane - 2 + event.width / 2,
+        rawType: event.type,
+        kind:
+          event.type === "1" ? "begin" :
+          event.type === "2" ? "end" :
+          event.type === "3" ? "step" :
+          event.type === "5" ? "step" : "step",
+        visible: event.type !== "5",
+        critical: Boolean(short && (short.type === "2" || short.type === "6")),
+        shortType: short ? short.type : null,
+        direction: flickDirection,
+        ease: easeFromAir(air),
+      };
+
+      let chain = activeChains.get(chainKey);
+      if (point.kind === "begin" || !chain) {
+        if (chain && point.kind === "begin") {
+          warnings.push("A slide began before the previous slide with the same ID ended.");
+        }
+        chain = {
+          id: slideId++,
+          guide: isGuide,
+          points: [],
+          critical: false,
+        };
+        (isGuide ? guides : slides).push(chain);
+        activeChains.set(chainKey, chain);
+        if (point.kind !== "begin") {
+          warnings.push("A slide checkpoint had no begin point; treating it as the start.");
+          point.kind = "begin";
+        }
+      }
+      chain.points.push(point);
+      chain.critical = chain.critical || point.critical;
+      if (point.kind === "end") activeChains.delete(chainKey);
+    }
+
+    for (const chain of [...slides, ...guides]) {
+      chain.points.sort((a, b) => a.time - b.time);
+      chain.startTime = chain.points[0]?.time || 0;
+      chain.endTime = chain.points[chain.points.length - 1]?.time || chain.startTime;
+      // A critical marker anywhere makes the whole ribbon critical.
+      if (chain.critical) for (const point of chain.points) point.critical = true;
+    }
+
+    for (const slide of slides) {
+      slide.points.forEach((point, pointIndex) => {
+        if (point.kind === "begin") {
+          const type =
+            point.direction !== null || point.shortType === "3" ? "flick" :
+            point.shortType === "5" || point.shortType === "6" ? "trace" : "tap";
+          addJudgment({
+            kind: "slideHead",
+            type,
+            time: point.time,
+            beat: point.beat,
+            lane: point.lane,
+            width: point.width,
+            center: point.center,
+            critical: point.critical,
+            direction: point.direction ?? 0,
+            slideId: slide.id,
+            pointIndex,
+          });
+        } else if (point.kind === "end") {
+          addJudgment({
+            kind: "slideTail",
+            type: point.direction !== null ? "flick" : "release",
+            time: point.time,
+            beat: point.beat,
+            lane: point.lane,
+            width: point.width,
+            center: point.center,
+            critical: point.critical,
+            direction: point.direction ?? 0,
+            slideId: slide.id,
+            pointIndex,
+          });
+        } else if (point.visible) {
+          addJudgment({
+            kind: "slideTick",
+            type: "tick",
+            time: point.time,
+            beat: point.beat,
+            lane: point.lane,
+            width: point.width,
+            center: point.center,
+            critical: point.critical,
+            direction: point.direction ?? 0,
+            slideId: slide.id,
+            pointIndex,
+          });
+        }
+      });
+    }
+
+    // Standalone short notes and special lane events.
+    for (const event of rawEvents) {
+      if (event.channel !== "1" || event.consumed) continue;
+      if (event.lane === 0) {
+        specialEvents.push({ type: "skill", time: event.time, beat: event.beat });
+        continue;
+      }
+      if (event.lane === 15) {
+        specialEvents.push({
+          type: event.type === "2" ? "feverEnd" : "feverStart",
+          time: event.time,
+          beat: event.beat,
+        });
+        continue;
+      }
+      if (event.lane < 2 || event.lane > 13) continue;
+      if (event.type === "7" || event.type === "8") continue; // cancel markers
+
+      const air = takeMatching(event, "5");
+      const flickDirection = directionFromAir(air);
+      let type = "tap";
+      if (event.type === "4") type = "damage";
+      else if (event.type === "3" || flickDirection !== null) type = "flick";
+      else if (event.type === "5" || event.type === "6") type = "trace";
+
+      const note = {
+        id: noteId++,
+        time: event.time,
+        beat: event.beat,
+        lane: event.lane - 2,
+        width: event.width,
+        center: event.lane - 2 + event.width / 2,
+        type,
+        critical: event.type === "2" || event.type === "6",
+        direction: flickDirection ?? 0,
+      };
+      notes.push(note);
+      addJudgment({
+        kind: "note",
+        type: note.type,
+        time: note.time,
+        beat: note.beat,
+        lane: note.lane,
+        width: note.width,
+        center: note.center,
+        critical: note.critical,
+        direction: note.direction,
+        noteId: note.id,
+      });
+    }
+
+    notes.sort((a, b) => a.time - b.time);
+    judgments.sort((a, b) => a.time - b.time || a.id - b.id);
+    specialEvents.sort((a, b) => a.time - b.time);
+
+    if (!judgments.length) throw new Error("That SUS file contains no playable notes.");
+
+    const duration = Math.max(
+      ...judgments.map((judgment) => judgment.time),
+      ...specialEvents.map((event) => event.time),
+      0
+    );
+
+    return {
+      metadata,
+      bpm: baseBpm,
+      bpmChanges,
+      notes,
+      slides,
+      guides,
+      judgments,
+      specialEvents,
+      duration,
+      warnings: [...new Set(warnings)],
+      counts: {
+        judgments: judgments.length,
+        notes: notes.length,
+        slides: slides.length,
+        taps: judgments.filter((j) => j.type === "tap").length,
+        flicks: judgments.filter((j) => j.type === "flick").length,
+        traces: judgments.filter((j) => j.type === "trace").length,
+        ticks: judgments.filter((j) => j.type === "tick").length,
+        criticals: judgments.filter((j) => j.critical).length,
+      },
+    };
+  }
+
+  const api = { parseSus, DIFFICULTIES };
+  global.SekaiSus = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);
+
+    </script>
+    <script>
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+      var els = {
+        title: $("chartTitle"), subtitle: $("chartSubtitle"), chips: $("metaChips"),
+        scroller: $("scroller"), spacer: $("spacer"), canvas: $("chartCanvas"),
+        minimap: $("minimap"), minimapWrap: $("minimapWrap"),
+        positionChip: $("positionChip"), inspector: $("inspector"),
+        inspectorTitle: $("inspectorTitle"), inspectorBody: $("inspectorBody"),
+        fileInput: $("fileInput"), toast: $("toast"),
+        pasteModal: $("pasteModal"), pasteText: $("pasteText"),
+        dropOverlay: $("dropOverlay"), zoomRange: $("zoomRange"),
+        jumpInput: $("jumpInput"), guidesBtn: $("guidesBtn"),
+        legendBtn: $("legendBtn"), legend: $("legend"),
+      };
+      var ctx = els.canvas.getContext("2d");
+      var mctx = els.minimap.getContext("2d");
+
+      var PAD_TOP = 96, PAD_BOT = 116;
+      var state = {
+        chart: null, sourceName: "", isDemo: false,
+        pps: 115, showGuides: true, selected: null,
+        measures: [], beats: [], feverSpans: [],
+        viewW: 300, viewH: 400, miniW: 38, miniH: 400,
+      };
+
+      function escapeHtml(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function fmtTime(sec) {
+        sec = Math.max(0, sec || 0);
+        var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+        return m + ":" + String(s).padStart(2, "0");
+      }
+      function fmtTimeMs(sec) {
+        sec = Math.max(0, sec || 0);
+        var m = Math.floor(sec / 60), s = sec % 60;
+        return m + ":" + s.toFixed(2).padStart(5, "0");
+      }
+      function fmtNum(n) { return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100); }
+
+      /* ---------------- built-in demo chart (original) ---------------- */
+      function buildDemoSus() {
+        var SLOTS = 16, rows = new Map();
+        function hex(n) { return n.toString(16); }
+        function add(measure, slot, channel, laneRaw, id, type, width) {
+          var key = measure + "|" + channel + hex(laneRaw) + (id || "");
+          if (!rows.has(key)) rows.set(key, { measure: measure, head: channel + hex(laneRaw) + (id || ""), cells: Array(SLOTS).fill("00") });
+          rows.get(key).cells[slot] = type + hex(width);
+        }
+        function tap(m, s, lane, w, type) { add(m, s, "1", lane + 2, "", type || "1", w || 2); }
+        function crit(m, s, lane, w) { tap(m, s, lane, w, "2"); }
+        function trace(m, s, lane, w, critical) { tap(m, s, lane, w, critical ? "6" : "5"); }
+        function flick(m, s, lane, w, dir, critical) {
+          tap(m, s, lane, w, critical ? "2" : "3");
+          add(m, s, "5", lane + 2, "", dir < 0 ? "3" : dir > 0 ? "4" : "1", w);
+        }
+        function slide(id, points, guide) {
+          points.forEach(function (p) {
+            var m = p[0], s = p[1], lane = p[2], w = p[3], kind = p[4], opts = p[5] || {};
+            var type = kind === "begin" ? "1" : kind === "end" ? "2" : kind === "invisible" ? "5" : "3";
+            add(m, s, guide ? "9" : "3", lane + 2, String(id), type, w);
+            if (guide) return;
+            if (opts.critical) tap(m, s, lane, w, "2");
+            else if (opts.traceHead) tap(m, s, lane, w, "5");
+            if (opts.flickDir !== undefined && opts.flickDir !== null) {
+              if (!opts.critical) tap(m, s, lane, w, "3");
+              add(m, s, "5", lane + 2, "", opts.flickDir < 0 ? "3" : opts.flickDir > 0 ? "4" : "1", w);
+            }
+            if (opts.ease) add(m, s, "5", lane + 2, "", opts.ease === "in" ? "2" : "5", w);
+          });
+        }
+        tap(0,0,1); tap(0,4,3); tap(0,8,5); tap(0,12,7);
+        tap(1,0,0,3); tap(1,0,9,3); tap(1,4,2); tap(1,8,7); flick(1,12,5,2,0);
+        slide(0, [[2,0,1,2,"begin"],[2,4,4,2,"step"],[2,8,7,2,"step"],[2,12,9,2,"end"]]);
+        tap(2,4,0); tap(2,12,2);
+        trace(3,0,2); trace(3,2,4); trace(3,4,6); trace(3,6,8);
+        crit(3,8,1,3); crit(3,8,8,3); flick(3,12,5,2,-1);
+        slide(0, [[4,0,0,2,"begin"],[4,8,5,2,"step"],[5,0,10,2,"end"]]);
+        slide(1, [[4,0,10,2,"begin"],[4,8,5,3,"invisible"],[5,0,0,2,"end"]]);
+        tap(5,4,5); flick(5,8,2,2,1); flick(5,12,8,2,-1); tap(5,14,5);
+        slide(0, [[6,0,2,3,"begin",{critical:true}],[6,6,5,3,"step"],[6,12,8,3,"end",{critical:true}]]);
+        tap(6,4,10); tap(6,10,0);
+        [0,2,4,6,8,10,8,6,4,2,0,2,4,6,8,10].forEach(function (lane, i) { tap(7, i, lane); });
+        add(8,0,"1",0,"","1",1);   // skill
+        add(8,0,"1",15,"","1",1);  // fever start
+        tap(8,0,1,3); tap(8,0,8,3); flick(8,4,5,2,0); tap(8,8,2); tap(8,8,8); crit(8,12,4,4);
+        slide(0, [[9,0,8,2,"begin",{ease:"in"}],[9,4,2,2,"step",{ease:"out"}],[9,8,8,2,"step"],[9,12,3,2,"end",{flickDir:0}]]);
+        tap(9,6,5); tap(9,14,9);
+        trace(10,0,9); tap(10,2,1); trace(10,4,7); tap(10,6,3); trace(10,8,5,2,true);
+        tap(10,10,0); tap(10,12,10); flick(10,14,5,2,1,true);
+        slide(2, [[11,0,0,2,"begin"],[11,8,5,2,"step"],[12,0,10,2,"end"]], true);
+        tap(11,0,4); tap(11,4,7); tap(11,8,2); tap(11,12,8);
+        add(12,0,"1",15,"","2",1); // fever end
+        crit(12,0,0,3); crit(12,0,9,3); tap(12,6,5); flick(12,10,3,2,-1); flick(12,14,7,2,1);
+        slide(1, [[13,0,9,2,"begin",{traceHead:true}],[13,8,6,2,"step"],[14,0,2,2,"end",{flickDir:-1}]]);
+        [0,2,4,6].forEach(function (lane, i) { tap(13, i * 2, lane); });
+        tap(14,4,8); tap(14,8,5); trace(14,12,3); trace(14,14,7);
+        crit(15,0,0,4); crit(15,0,8,4); tap(15,6,5); flick(15,10,5,3,0,true);
+        slide(0, [[15,12,2,3,"begin",{critical:true}],[16,0,7,3,"end",{critical:true}]]);
+
+        var lines = [
+          '#TITLE "Demo Chart — Neon Skyline"',
+          '#ARTIST "Original demo (not a real song)"',
+          '#DESIGNER "Sekai Chart Previewer"',
+          "#DIFFICULTY 3",
+          "#PLAYLEVEL 24",
+          "#BPM01: 140",
+          "#BPM02: 175",
+          "#00008: 01",
+          "#00808: 02",
+        ];
+        Array.from(rows.values())
+          .sort(function (a, b) { return a.measure - b.measure || a.head.localeCompare(b.head); })
+          .forEach(function (r) {
+            lines.push("#" + String(r.measure).padStart(3, "0") + r.head + ": " + r.cells.join(""));
+          });
+        return lines.join("\n");
+      }
+
+      /* ---------------- chart loading ---------------- */
+      var toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { els.toast.classList.remove("show"); }, 6000);
+      }
+
+      function beatToTime(beat) {
+        var changes = state.chart.bpmChanges, time = 0;
+        for (var i = 0; i < changes.length; i++) {
+          var start = changes[i].beat;
+          var end = i + 1 < changes.length ? changes[i + 1].beat : Infinity;
+          if (beat <= start) break;
+          time += (Math.min(beat, end) - start) * (60 / changes[i].bpm);
+          if (beat <= end) break;
+        }
+        return time;
+      }
+      function timeToBeat(time) {
+        var changes = state.chart.bpmChanges, elapsed = 0;
+        for (var i = 0; i < changes.length; i++) {
+          var start = changes[i].beat;
+          var end = i + 1 < changes.length ? changes[i + 1].beat : Infinity;
+          var segTime = (end - start) * (60 / changes[i].bpm);
+          if (time <= elapsed + segTime || end === Infinity) {
+            return start + (time - elapsed) / (60 / changes[i].bpm);
+          }
+          elapsed += segTime;
+        }
+        return 0;
+      }
+
+      function loadChart(text, sourceName, isDemo) {
+        var chart;
+        try {
+          chart = window.SekaiSus.parseSus(text);
+        } catch (err) {
+          showToast("Couldn't read that chart: " + (err && err.message ? err.message : err));
+          return false;
+        }
+        state.chart = chart;
+        state.sourceName = sourceName || "";
+        state.isDemo = !!isDemo;
+        state.selected = null;
+        els.inspector.hidden = true;
+
+        state.measures = []; state.beats = [];
+        for (var beat = 0; ; beat += 1) {
+          var t = beatToTime(beat);
+          if (t > chart.duration + 0.001 || beat > 20000) break;
+          state.beats.push({ beat: beat, time: t });
+          if (beat % 4 === 0) state.measures.push({ measure: beat / 4, beat: beat, time: t });
+        }
+        state.feverSpans = [];
+        var feverStart = null;
+        chart.specialEvents.forEach(function (ev) {
+          if (ev.type === "feverStart") feverStart = ev.time;
+          else if (ev.type === "feverEnd" && feverStart !== null) {
+            state.feverSpans.push({ start: feverStart, end: ev.time });
+            feverStart = null;
+          }
+        });
+        if (feverStart !== null) state.feverSpans.push({ start: feverStart, end: chart.duration });
+
+        updateHeader();
+        updateSpacer();
+        requestAnimationFrame(function () {
+          els.scroller.scrollTop = els.scroller.scrollHeight; // start of chart = bottom
+          draw(); drawMinimap(); updatePositionChip();
+        });
+        if (chart.warnings && chart.warnings.length) {
+          showToast("Loaded with a warning: " + chart.warnings[0]);
+        }
+        return true;
+      }
+
+      function updateHeader() {
+        var chart = state.chart, meta = chart.metadata;
+        var title = meta.title || state.sourceName || "Untitled chart";
+        els.title.innerHTML = escapeHtml(title) +
+          (state.isDemo ? '<span class="demo-badge">DEMO</span>' : "");
+        var sub = [];
+        if (meta.artist) sub.push(meta.artist);
+        if (meta.designer) sub.push("chart by " + meta.designer);
+        if (!state.isDemo && state.sourceName) sub.push(state.sourceName);
+        if (state.isDemo) sub.push("Open your own .sus file to preview a real chart");
+        els.subtitle.textContent = sub.join("  ·  ");
+
+        var counts = { tap: 0, flick: 0, trace: 0, tick: 0, release: 0, damage: 0, critical: 0 };
+        chart.judgments.forEach(function (j) {
+          if (counts[j.type] !== undefined) counts[j.type]++;
+          if (j.critical) counts.critical++;
+        });
+        var bpmList = chart.bpmChanges.map(function (c) { return fmtNum(c.bpm); });
+        var bpmText = bpmList.length <= 3 ? bpmList.join(" → ")
+          : bpmList.slice(0, 3).join(" → ") + " → … (" + bpmList.length + " changes)";
+        var chips = [];
+        if (meta.difficultyName) {
+          chips.push('<span class="chip diff">' + escapeHtml(meta.difficultyName) +
+            (meta.playLevel ? " Lv." + escapeHtml(meta.playLevel) : "") + "</span>");
+        }
+        chips.push('<span class="chip">BPM <b>' + escapeHtml(bpmText) + "</b></span>");
+        chips.push('<span class="chip">Length <b>' + fmtTime(chart.duration) + "</b></span>");
+        chips.push('<span class="chip">Notes <b>' + chart.judgments.length + "</b></span>");
+        chips.push('<span class="chip count-detail"><span class="dot" style="background:#00d7e8"></span>Tap <b>' + counts.tap + "</b></span>");
+        chips.push('<span class="chip count-detail"><span class="dot" style="background:#ff5da2"></span>Flick <b>' + counts.flick + "</b></span>");
+        chips.push('<span class="chip count-detail"><span class="dot" style="background:#35e08a"></span>Trace <b>' + counts.trace + "</b></span>");
+        chips.push('<span class="chip count-detail"><span class="dot" style="background:#35e08a"></span>Slides <b>' + chart.slides.length +
+          "</b> · ticks <b>" + counts.tick + "</b></span>");
+        chips.push('<span class="chip count-detail"><span class="dot" style="background:#ffd23f"></span>Critical <b>' + counts.critical + "</b></span>");
+        if (counts.damage) chips.push('<span class="chip count-detail"><span class="dot" style="background:#a855f7"></span>Damage <b>' + counts.damage + "</b></span>");
+        els.chips.innerHTML = chips.join("");
+      }
+
+      /* ---------------- geometry ---------------- */
+      function totalHeight() {
+        return PAD_TOP + PAD_BOT + (state.chart ? state.chart.duration * state.pps : 0);
+      }
+      function yForTime(t) { return PAD_TOP + (state.chart.duration - t) * state.pps; }
+      function timeForY(y) { return state.chart.duration - (y - PAD_TOP) / state.pps; }
+      function laneGeom() {
+        var gutterL = state.viewW < 520 ? 46 : 60;
+        var gutterR = 36;
+        return { x0: gutterL, laneW: (state.viewW - gutterL - gutterR) / 12, gutterR: gutterR };
+      }
+      function updateSpacer() { els.spacer.style.height = totalHeight() + "px"; }
+      function centerTime() {
+        return timeForY(els.scroller.scrollTop + state.viewH / 2);
+      }
+      function scrollToTime(t, smooth) {
+        var y = yForTime(Math.max(0, Math.min(state.chart.duration, t)));
+        var target = y - state.viewH / 2;
+        // long jumps teleport; only nearby ones glide
+        var glide = smooth && Math.abs(target - els.scroller.scrollTop) < 1600;
+        els.scroller.scrollTo({ top: target, behavior: glide ? "smooth" : "auto" });
+      }
+      function scrollToEdge(top) {
+        var glide = Math.abs(top - els.scroller.scrollTop) < 1600;
+        els.scroller.scrollTo({ top: top, behavior: glide ? "smooth" : "auto" });
+      }
+      function updatePositionChip() {
+        if (!state.chart) return;
+        var t = Math.max(0, Math.min(state.chart.duration, centerTime()));
+        var measure = Math.floor(timeToBeat(t) / 4);
+        els.positionChip.innerHTML = fmtTimeMs(t).slice(0, -1) + " <span>· m." + measure + "</span>";
+      }
+
+      /* ---------------- drawing ---------------- */
+      function roundedRect(c, x, y, w, h, r) {
+        r = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.arcTo(x + w, y, x + w, y + h, r);
+        c.arcTo(x + w, y + h, x, y + h, r);
+        c.arcTo(x, y + h, x, y, r);
+        c.arcTo(x, y, x + w, y, r);
+        c.closePath();
+      }
+      function noteColors(j) {
+        if (j.critical) return ["#fff3a6", "#ffd23f", "#f59e0b"];
+        if (j.type === "flick") return ["#ffd1e8", "#ff5da2", "#e11d78"];
+        if (j.type === "trace" || j.type === "tick" || j.kind === "slideHead" || j.kind === "slideTail")
+          return ["#c9ffe2", "#35e08a", "#079e63"];
+        if (j.type === "damage") return ["#e9d5ff", "#a855f7", "#6d28d9"];
+        return ["#d9fbff", "#00d7e8", "#0284c7"];
+      }
+      function slidePosition(slide, time) {
+        var points = slide.points;
+        if (!points.length) return { center: 6, width: 1 };
+        if (time <= points[0].time) return points[0];
+        if (time >= points[points.length - 1].time) return points[points.length - 1];
+        var i = 0;
+        while (i < points.length - 2 && time > points[i + 1].time) i++;
+        var a = points[i], b = points[i + 1];
+        var u = (time - a.time) / Math.max(0.0001, b.time - a.time);
+        if (a.ease === "in") u = u * u;
+        else if (a.ease === "out") u = 1 - (1 - u) * (1 - u);
+        else u = u * u * (3 - 2 * u);
+        return {
+          center: a.center + (b.center - a.center) * u,
+          width: a.width + (b.width - a.width) * u,
+        };
+      }
+      function drawRibbon(slide, geom, tMin, tMax, guide, highlight) {
+        var start = Math.max(slide.startTime, tMin), end = Math.min(slide.endTime, tMax);
+        if (end <= start) return;
+        var left = [], right = [];
+        var steps = Math.max(2, Math.min(220, Math.ceil((end - start) * state.pps / 5)));
+        for (var i = 0; i <= steps; i++) {
+          var t = start + (end - start) * i / steps;
+          var pos = slidePosition(slide, t);
+          var cx = geom.x0 + pos.center * geom.laneW;
+          var half = Math.max(3, pos.width * geom.laneW / 2 - 3);
+          var y = yForTime(t);
+          left.push([cx - half, y]);
+          right.push([cx + half, y]);
+        }
+        ctx.beginPath();
+        ctx.moveTo(left[0][0], left[0][1]);
+        left.slice(1).forEach(function (p) { ctx.lineTo(p[0], p[1]); });
+        right.reverse().forEach(function (p) { ctx.lineTo(p[0], p[1]); });
+        ctx.closePath();
+        if (guide) {
+          ctx.fillStyle = "rgba(255,255,255,.13)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,.32)";
+          ctx.setLineDash([5, 5]);
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.fillStyle = slide.critical ? "rgba(255,190,35,.52)" : "rgba(35,205,120,.5)";
+          ctx.fill();
+          ctx.strokeStyle = highlight ? "#ffffff"
+            : slide.critical ? "rgba(255,240,170,.9)" : "rgba(190,255,220,.8)";
+          ctx.lineWidth = highlight ? 3.5 : 2;
+          ctx.stroke();
+        }
+      }
+      function drawFlickArrow(cx, cy, direction) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((direction || 0) * 0.65);
+        ctx.fillStyle = "rgba(255,255,255,.97)";
+        ctx.shadowBlur = 8; ctx.shadowColor = "#ff5da2";
+        for (var i = 0; i < 2; i++) {
+          var off = -i * 9, s = 10;
+          ctx.globalAlpha = i === 0 ? 1 : 0.55;
+          ctx.beginPath();
+          ctx.moveTo(0, off - s);
+          ctx.lineTo(s * 0.82, off + s * 0.3);
+          ctx.lineTo(s * 0.3, off + s * 0.3);
+          ctx.lineTo(s * 0.3, off + s);
+          ctx.lineTo(-s * 0.3, off + s);
+          ctx.lineTo(-s * 0.3, off + s * 0.3);
+          ctx.lineTo(-s * 0.82, off + s * 0.3);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      function drawNote(j, geom) {
+        var x = geom.x0 + j.lane * geom.laneW + 2;
+        var w = Math.max(10, j.width * geom.laneW - 4);
+        var y = yForTime(j.time);
+        var colors = noteColors(j);
+        ctx.save();
+        if (j.type === "tick") {
+          ctx.translate(x + w / 2, y);
+          ctx.rotate(Math.PI / 4);
+          var s = 12;
+          var g0 = ctx.createLinearGradient(-s, -s, s, s);
+          g0.addColorStop(0, colors[0]); g0.addColorStop(0.55, colors[1]); g0.addColorStop(1, colors[2]);
+          ctx.fillStyle = g0;
+          roundedRect(ctx, -s / 2, -s / 2, s, s, 3);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = 1.8; ctx.stroke();
+          ctx.restore();
+          return;
+        }
+        var h = j.type === "trace" ? 10 : 15;
+        ctx.shadowBlur = 10; ctx.shadowColor = colors[1];
+        var grad = ctx.createLinearGradient(x, y - h / 2, x, y + h / 2);
+        grad.addColorStop(0, colors[0]); grad.addColorStop(0.48, colors[1]); grad.addColorStop(1, colors[2]);
+        ctx.fillStyle = grad;
+        roundedRect(ctx, x, y - h / 2, w, h, h / 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,.45)";
+        roundedRect(ctx, x + 6, y - h / 2 + 2.5, Math.max(4, w - 12), 3, 1.5);
+        ctx.fill();
+        if (j.type === "trace") {
+          ctx.translate(x + w / 2, y);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = "#fff";
+          roundedRect(ctx, -4, -4, 8, 8, 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        if (j.critical) {
+          ctx.save();
+          ctx.fillStyle = "#fff";
+          ctx.shadowBlur = 8; ctx.shadowColor = "#ffd23f";
+          var sx = x + 2, sy = y - h / 2 - 5, r = 5;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - r); ctx.lineTo(sx + r * 0.35, sy - r * 0.35);
+          ctx.lineTo(sx + r, sy); ctx.lineTo(sx + r * 0.35, sy + r * 0.35);
+          ctx.lineTo(sx, sy + r); ctx.lineTo(sx - r * 0.35, sy + r * 0.35);
+          ctx.lineTo(sx - r, sy); ctx.lineTo(sx - r * 0.35, sy - r * 0.35);
+          ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+        if (j.type === "flick") drawFlickArrow(x + w / 2, y - h / 2 - 13, j.direction);
+      }
+
+      function draw() {
+        if (!state.chart) return;
+        var chart = state.chart;
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        var W = state.viewW, H = state.viewH;
+        if (els.canvas.width !== Math.round(W * dpr) || els.canvas.height !== Math.round(H * dpr)) {
+          els.canvas.width = Math.round(W * dpr);
+          els.canvas.height = Math.round(H * dpr);
+        }
+        var scrollTop = els.scroller.scrollTop;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, -scrollTop * dpr);
+        var topY = scrollTop, botY = scrollTop + H;
+        var tMax = timeForY(topY) + 0.6, tMin = timeForY(botY) - 0.6;
+        var geom = laneGeom();
+        var laneRight = geom.x0 + 12 * geom.laneW;
+
+        // background
+        var bg = ctx.createLinearGradient(0, topY, 0, botY);
+        bg.addColorStop(0, "#0d1440"); bg.addColorStop(1, "#070b24");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, topY, W, H);
+
+        // fever spans
+        state.feverSpans.forEach(function (span) {
+          if (span.end < tMin || span.start > tMax) return;
+          var y1 = yForTime(span.end), y2 = yForTime(span.start);
+          ctx.fillStyle = "rgba(255,150,40,.08)";
+          ctx.fillRect(geom.x0, y1, laneRight - geom.x0, y2 - y1);
+          ctx.fillStyle = "rgba(255,150,40,.75)";
+          ctx.fillRect(laneRight + 2, y1, 3, y2 - y1);
+        });
+
+        // lane area + grid (judgment area shading)
+        ctx.fillStyle = "rgba(90,130,255,.07)";
+        ctx.fillRect(geom.x0, topY, laneRight - geom.x0, H);
+        for (var lane = 0; lane < 12; lane++) {
+          if (lane % 2 === 1) {
+            ctx.fillStyle = "rgba(255,255,255,.028)";
+            ctx.fillRect(geom.x0 + lane * geom.laneW, topY, geom.laneW, H);
+          }
+        }
+        ctx.strokeStyle = "rgba(140,170,255,.16)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (var l = 0; l <= 12; l++) {
+          var lx = Math.round(geom.x0 + l * geom.laneW) + 0.5;
+          ctx.moveTo(lx, topY); ctx.lineTo(lx, botY);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(0,215,232,.5)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(geom.x0, topY); ctx.lineTo(geom.x0, botY);
+        ctx.moveTo(laneRight, topY); ctx.lineTo(laneRight, botY);
+        ctx.stroke();
+        // lane numbers at the very bottom (start) and top (end)
+        ctx.fillStyle = "rgba(160,180,240,.75)";
+        ctx.font = "700 10px 'M PLUS Rounded 1c', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        [yForTime(0) + 34, yForTime(chart.duration) - 30].forEach(function (ly) {
+          if (ly < topY - 10 || ly > botY + 10) return;
+          for (var n = 0; n < 12; n++) {
+            ctx.fillText(String(n + 1), geom.x0 + (n + 0.5) * geom.laneW, ly);
+          }
+        });
+
+        // beat + measure lines
+        state.beats.forEach(function (b) {
+          if (b.time < tMin || b.time > tMax || b.beat % 4 === 0) return;
+          var y = Math.round(yForTime(b.time)) + 0.5;
+          ctx.strokeStyle = "rgba(140,170,255,.12)";
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(geom.x0, y); ctx.lineTo(laneRight, y); ctx.stroke();
+        });
+        ctx.textAlign = "right";
+        state.measures.forEach(function (m) {
+          if (m.time < tMin || m.time > tMax) return;
+          var y = yForTime(m.time);
+          ctx.strokeStyle = "rgba(170,195,255,.45)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(geom.x0, y); ctx.lineTo(laneRight, y); ctx.stroke();
+          ctx.fillStyle = "#cfe0ff";
+          ctx.font = "800 11.5px 'M PLUS Rounded 1c', system-ui, sans-serif";
+          ctx.fillText("m." + m.measure, geom.x0 - 7, y - 3);
+          ctx.fillStyle = "rgba(150,170,230,.85)";
+          ctx.font = "700 10px 'M PLUS Rounded 1c', system-ui, sans-serif";
+          ctx.fillText(fmtTime(m.time), geom.x0 - 7, y + 11);
+        });
+
+        // guide + slide ribbons
+        if (state.showGuides) {
+          chart.guides.forEach(function (g) {
+            if (g.endTime >= tMin && g.startTime <= tMax) drawRibbon(g, geom, tMin, tMax, true, false);
+          });
+        }
+        chart.slides.forEach(function (s) {
+          if (s.endTime >= tMin && s.startTime <= tMax) {
+            var hl = state.selected && state.selected.kind === "slide" && state.selected.ref === s;
+            drawRibbon(s, geom, tMin, tMax, false, hl);
+          }
+        });
+
+        // BPM change markers
+        ctx.textAlign = "left";
+        chart.bpmChanges.forEach(function (change, i) {
+          var t = beatToTime(change.beat);
+          if (t < tMin || t > tMax) return;
+          var y = yForTime(t);
+          ctx.strokeStyle = "rgba(255,93,162,.85)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath(); ctx.moveTo(geom.x0, y); ctx.lineTo(laneRight, y); ctx.stroke();
+          ctx.setLineDash([]);
+          var label = (i === 0 ? "BPM " : "BPM → ") + fmtNum(change.bpm);
+          ctx.font = "800 11.5px 'M PLUS Rounded 1c', system-ui, sans-serif";
+          var tw = ctx.measureText(label).width + 16;
+          ctx.fillStyle = "#c2185b";
+          roundedRect(ctx, geom.x0 + 6, y - 31, tw, 19, 9);
+          ctx.fill();
+          ctx.fillStyle = "#fff";
+          ctx.fillText(label, geom.x0 + 14, y - 17.5);
+        });
+
+        // start / end lines
+        [[0, "START", "#00d7e8"], [chart.duration, "END", "#ff5da2"]].forEach(function (pair) {
+          var t = pair[0];
+          if (t < tMin - 0.4 || t > tMax + 0.4) return;
+          var y = yForTime(t);
+          ctx.strokeStyle = pair[2]; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(geom.x0, y); ctx.lineTo(laneRight, y); ctx.stroke();
+          ctx.font = "800 13px 'M PLUS Rounded 1c', system-ui, sans-serif";
+          ctx.fillStyle = pair[2];
+          ctx.textAlign = "center";
+          ctx.fillText(pair[1] + "  " + fmtTime(t), (geom.x0 + laneRight) / 2, t === 0 ? y + 22 : y - 12);
+          ctx.textAlign = "left";
+        });
+
+        // notes (visible window only)
+        var judgments = chart.judgments;
+        var lo = 0, hi = judgments.length;
+        while (lo < hi) {
+          var mid = (lo + hi) >> 1;
+          if (judgments[mid].time < tMin) lo = mid + 1; else hi = mid;
+        }
+        for (var ji = lo; ji < judgments.length && judgments[ji].time <= tMax; ji++) {
+          drawNote(judgments[ji], geom);
+        }
+
+        // skill / fever side markers
+        chart.specialEvents.forEach(function (ev, evIndex) {
+          if (ev.time < tMin || ev.time > tMax) return;
+          // stack pills that share a time (e.g. skill + fever together)
+          var sameTime = chart.specialEvents.filter(function (o) { return Math.abs(o.time - ev.time) < 0.01; });
+          var slot = sameTime.indexOf(ev);
+          var y = yForTime(ev.time) + (slot - (sameTime.length - 1) / 2) * 60;
+          var isSkill = ev.type === "skill";
+          var label = isSkill ? "SKILL" : ev.type === "feverStart" ? "FEVER ▶" : "FEVER ■";
+          var px = laneRight + 6, pw = geom.gutterR - 10, ph = 56;
+          ctx.fillStyle = isSkill ? "rgba(124,58,237,.92)" : "rgba(234,88,12,.92)";
+          roundedRect(ctx, px, y - ph / 2, pw, ph, 8);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.save();
+          ctx.translate(px + pw / 2, y);
+          ctx.rotate(-Math.PI / 2);
+          ctx.fillStyle = "#fff";
+          ctx.font = "800 10.5px 'M PLUS Rounded 1c', system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(label, 0, 3.5);
+          ctx.restore();
+        });
+
+        // selected note highlight
+        if (state.selected && state.selected.kind === "judgment") {
+          var j = state.selected.ref;
+          if (j.time >= tMin && j.time <= tMax) {
+            var sx = geom.x0 + j.lane * geom.laneW - 3;
+            var sw = j.width * geom.laneW + 6;
+            var sy = yForTime(j.time);
+            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5;
+            ctx.setLineDash([6, 4]);
+            roundedRect(ctx, sx, sy - 14, sw, 28, 14);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+      }
+
+      function drawMinimap() {
+        if (!state.chart) return;
+        var chart = state.chart;
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        var W = state.miniW, H = state.miniH;
+        if (els.minimap.width !== Math.round(W * dpr) || els.minimap.height !== Math.round(H * dpr)) {
+          els.minimap.width = Math.round(W * dpr);
+          els.minimap.height = Math.round(H * dpr);
+        }
+        mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        mctx.clearRect(0, 0, W, H);
+        var padT = 20, padB = 20, plotH = Math.max(10, H - padT - padB);
+        function my(t) { return padT + (1 - t / Math.max(0.001, chart.duration)) * plotH; }
+        mctx.fillStyle = "rgba(140,170,255,.12)";
+        mctx.fillRect(4, padT, W - 8, plotH);
+        // density bars
+        var rows = Math.floor(plotH);
+        var counts = new Array(rows).fill(0), critRows = new Array(rows).fill(false);
+        chart.judgments.forEach(function (j) {
+          var r = Math.min(rows - 1, Math.max(0, Math.floor((j.time / chart.duration) * rows)));
+          counts[r]++;
+          if (j.critical) critRows[r] = true;
+        });
+        var max = Math.max.apply(null, counts.concat([1]));
+        for (var r = 0; r < rows; r++) {
+          if (!counts[r]) continue;
+          var y = padT + plotH - (r + 1) * (plotH / rows);
+          var bw = 3 + (counts[r] / max) * (W - 14);
+          mctx.fillStyle = "rgba(0,215,232,.75)";
+          mctx.fillRect(5, y, bw, Math.max(1, plotH / rows - 0.5));
+          if (critRows[r]) {
+            mctx.fillStyle = "#ffd23f";
+            mctx.fillRect(W - 8, y, 3, Math.max(1, plotH / rows - 0.5));
+          }
+        }
+        // BPM ticks
+        mctx.fillStyle = "#ff5da2";
+        chart.bpmChanges.forEach(function (c, i) {
+          if (i === 0) return;
+          mctx.fillRect(2, my(beatToTime(c.beat)) - 1, W - 4, 2);
+        });
+        // viewport box
+        var tTop = Math.min(chart.duration, timeForY(els.scroller.scrollTop));
+        var tBot = Math.max(0, timeForY(els.scroller.scrollTop + state.viewH));
+        var y1 = my(tTop), y2 = my(tBot);
+        mctx.fillStyle = "rgba(255,255,255,.14)";
+        mctx.fillRect(2, y1, W - 4, Math.max(6, y2 - y1));
+        mctx.strokeStyle = "rgba(255,255,255,.9)";
+        mctx.lineWidth = 1.5;
+        mctx.strokeRect(2, y1, W - 4, Math.max(6, y2 - y1));
+        mctx.fillStyle = "rgba(190,205,255,.9)";
+        mctx.font = "800 8.5px 'M PLUS Rounded 1c', system-ui, sans-serif";
+        mctx.textAlign = "center";
+        mctx.fillText("END", W / 2, 13);
+        mctx.fillText("START", W / 2, H - 7);
+      }
+
+      /* ---------------- sizing + scroll ---------------- */
+      var drawQueued = false;
+      function queueDraw() {
+        if (drawQueued) return;
+        drawQueued = true;
+        requestAnimationFrame(function () {
+          drawQueued = false;
+          draw(); drawMinimap(); updatePositionChip();
+        });
+      }
+      function syncSize() {
+        state.viewW = els.scroller.clientWidth;
+        state.viewH = els.scroller.clientHeight;
+        els.canvas.style.height = state.viewH + "px";
+        state.miniW = els.minimapWrap.clientWidth;
+        state.miniH = els.minimapWrap.clientHeight;
+        queueDraw();
+      }
+      new ResizeObserver(syncSize).observe(els.scroller);
+      new ResizeObserver(syncSize).observe(els.minimapWrap);
+      els.scroller.addEventListener("scroll", queueDraw, { passive: true });
+
+      /* ---------------- controls ---------------- */
+      function setZoom(pps) {
+        pps = Math.max(40, Math.min(340, Math.round(pps)));
+        var t = state.chart ? centerTime() : 0;
+        state.pps = pps;
+        els.zoomRange.value = String(pps);
+        updateSpacer();
+        if (state.chart) scrollToTime(t, false);
+        queueDraw();
+      }
+      els.zoomRange.addEventListener("input", function () { setZoom(Number(els.zoomRange.value)); });
+      $("zoomIn").addEventListener("click", function () { setZoom(state.pps + 25); });
+      $("zoomOut").addEventListener("click", function () { setZoom(state.pps - 25); });
+      $("startBtn").addEventListener("click", function () {
+        scrollToEdge(els.scroller.scrollHeight);
+      });
+      $("endBtn").addEventListener("click", function () {
+        scrollToEdge(0);
+      });
+      function doJump() {
+        var raw = els.jumpInput.value.trim();
+        if (!raw || !state.chart) return;
+        var sec = null, m = raw.match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);
+        if (m) sec = (m[1] ? Number(m[1]) * 60 : 0) + Number(m[2]);
+        if (sec === null || !isFinite(sec)) {
+          showToast("Type a time like 1:23 (or just seconds, like 83).");
+          return;
+        }
+        scrollToTime(sec, true);
+      }
+      $("jumpBtn").addEventListener("click", doJump);
+      els.jumpInput.addEventListener("keydown", function (e) { if (e.key === "Enter") doJump(); });
+      els.guidesBtn.addEventListener("click", function () {
+        state.showGuides = !state.showGuides;
+        els.guidesBtn.setAttribute("aria-pressed", String(state.showGuides));
+        queueDraw();
+      });
+      els.legendBtn.addEventListener("click", function () {
+        var show = els.legend.hidden;
+        els.legend.hidden = !show;
+        els.legendBtn.setAttribute("aria-pressed", String(show));
+      });
+      $("demoBtn").addEventListener("click", function () {
+        loadChart(buildDemoSus(), "Demo chart", true);
+      });
+
+      /* minimap scrub */
+      var miniScrubbing = false;
+      function miniSeek(e) {
+        if (!state.chart) return;
+        var rect = els.minimap.getBoundingClientRect();
+        var padT = 20, padB = 20, plotH = Math.max(10, rect.height - padT - padB);
+        var frac = Math.max(0, Math.min(1, (e.clientY - rect.top - padT) / plotH));
+        scrollToTime((1 - frac) * state.chart.duration, false);
+      }
+      els.minimap.addEventListener("pointerdown", function (e) {
+        miniScrubbing = true;
+        els.minimap.setPointerCapture(e.pointerId);
+        miniSeek(e);
+      });
+      els.minimap.addEventListener("pointermove", function (e) { if (miniScrubbing) miniSeek(e); });
+      els.minimap.addEventListener("pointerup", function () { miniScrubbing = false; });
+      els.minimap.addEventListener("pointercancel", function () { miniScrubbing = false; });
+
+      /* ---------------- loading files / paste / drop ---------------- */
+      $("openBtn").addEventListener("click", function () { els.fileInput.click(); });
+      els.fileInput.addEventListener("change", function () {
+        var file = els.fileInput.files && els.fileInput.files[0];
+        els.fileInput.value = "";
+        if (!file) return;
+        var textPromise = file.text(); // snapshot immediately
+        var name = file.name;
+        textPromise.then(function (text) { loadChart(text, name, false); })
+          .catch(function () { showToast("Couldn't read that file."); });
+      });
+      var dragCount = 0;
+      window.addEventListener("dragenter", function (e) {
+        e.preventDefault(); dragCount++;
+        els.dropOverlay.classList.add("show");
+      });
+      window.addEventListener("dragleave", function (e) {
+        e.preventDefault(); dragCount = Math.max(0, dragCount - 1);
+        if (!dragCount) els.dropOverlay.classList.remove("show");
+      });
+      window.addEventListener("dragover", function (e) { e.preventDefault(); });
+      window.addEventListener("drop", function (e) {
+        e.preventDefault(); dragCount = 0;
+        els.dropOverlay.classList.remove("show");
+        var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        var textPromise = file.text();
+        var name = file.name;
+        textPromise.then(function (text) { loadChart(text, name, false); })
+          .catch(function () { showToast("Couldn't read that file."); });
+      });
+      $("pasteBtn").addEventListener("click", function () {
+        els.pasteModal.classList.add("show");
+        setTimeout(function () { els.pasteText.focus(); }, 30);
+      });
+      function closePaste() { els.pasteModal.classList.remove("show"); }
+      $("pasteCancel").addEventListener("click", closePaste);
+      els.pasteModal.addEventListener("click", function (e) { if (e.target === els.pasteModal) closePaste(); });
+      $("pasteLoad").addEventListener("click", function () {
+        if (loadChart(els.pasteText.value, "Pasted chart", false)) closePaste();
+      });
+      document.addEventListener("paste", function (e) {
+        var tag = (e.target && e.target.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || els.pasteModal.classList.contains("show")) return;
+        var text = e.clipboardData && e.clipboardData.getData("text");
+        if (text && text.indexOf("#") !== -1 && /\d{3}[0-9A-Za-z]/.test(text)) {
+          loadChart(text, "Pasted chart", false);
+        }
+      });
+      document.addEventListener("keydown", function (e) {
+        var tag = (e.target && e.target.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+        if (e.key === "Escape") { closePaste(); els.inspector.hidden = true; }
+        else if (e.key === "+" || e.key === "=") setZoom(state.pps + 25);
+        else if (e.key === "-" || e.key === "_") setZoom(state.pps - 25);
+        else if (e.key === "g" || e.key === "G") els.guidesBtn.click();
+      });
+
+      /* ---------------- tap a note to inspect ---------------- */
+      function typeLabel(j) {
+        var base = {
+          tap: "Tap", flick: "Flick", trace: "Trace", tick: "Slide tick",
+          release: "Slide end (release)", damage: "Damage",
+        }[j.type] || j.type;
+        if (j.kind === "slideHead") base = "Slide start" + (j.type !== "tap" ? " (" + base.toLowerCase() + ")" : "");
+        if (j.kind === "slideTail" && j.type === "flick") base = "Slide end (flick)";
+        return (j.critical ? "Critical " : "") + base;
+      }
+      function showInspector(title, rows) {
+        els.inspectorTitle.textContent = title;
+        els.inspectorBody.innerHTML = rows.map(function (r) {
+          return "<dt>" + escapeHtml(r[0]) + "</dt><dd>" + escapeHtml(r[1]) + "</dd>";
+        }).join("");
+        els.inspector.hidden = false;
+      }
+      $("inspectorClose").addEventListener("click", function () {
+        els.inspector.hidden = true;
+        state.selected = null;
+        queueDraw();
+      });
+      var tapStart = null;
+      els.canvas.addEventListener("pointerdown", function (e) {
+        tapStart = { x: e.clientX, y: e.clientY, time: performance.now() };
+      });
+      els.canvas.addEventListener("pointerup", function (e) {
+        if (!tapStart || !state.chart) return;
+        var moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+        var dt = performance.now() - tapStart.time;
+        tapStart = null;
+        if (moved > 9 || dt > 600) return; // it was a scroll
+        inspectAt(e.clientX, e.clientY);
+      });
+      function inspectAt(clientX, clientY) {
+        var rect = els.canvas.getBoundingClientRect();
+        var x = clientX - rect.left;
+        var chartY = (clientY - rect.top) + els.scroller.scrollTop;
+        var t = timeForY(chartY);
+        var geom = laneGeom();
+        var windowSec = Math.max(0.09, 20 / state.pps);
+        var best = null, bestScore = Infinity;
+        state.chart.judgments.forEach(function (j) {
+          if (Math.abs(j.time - t) > windowSec) return;
+          var nx = geom.x0 + j.lane * geom.laneW;
+          var nw = j.width * geom.laneW;
+          if (x < nx - 14 || x > nx + nw + 14) return;
+          var score = Math.abs(yForTime(j.time) - chartY) +
+            Math.max(0, Math.max(nx - x, x - (nx + nw))) * 0.5;
+          if (score < bestScore) { bestScore = score; best = j; }
+        });
+        if (best) {
+          state.selected = { kind: "judgment", ref: best };
+          var laneEnd = best.lane + best.width;
+          var rows = [
+            ["Time", fmtTimeMs(best.time)],
+            ["Beat", fmtNum(Math.round(best.beat * 100) / 100) + "  (measure " + Math.floor(best.beat / 4) + ")"],
+            ["Lane", best.width > 1 ? (best.lane + 1) + "–" + laneEnd : String(best.lane + 1)],
+            ["Width", best.width + (best.width === 1 ? " lane" : " lanes")],
+            ["Critical", best.critical ? "Yes ⭐" : "No"],
+          ];
+          if (best.type === "flick") {
+            rows.push(["Flick direction", best.direction < 0 ? "↖ Left" : best.direction > 0 ? "↗ Right" : "↑ Up"]);
+          }
+          showInspector(typeLabel(best), rows);
+          queueDraw();
+          return;
+        }
+        // fall back to a slide ribbon under the tap
+        var laneFloat = (x - geom.x0) / geom.laneW;
+        var slide = null;
+        state.chart.slides.forEach(function (s) {
+          if (t < s.startTime || t > s.endTime) return;
+          var pos = slidePosition(s, t);
+          if (Math.abs(laneFloat - pos.center) <= pos.width / 2 + 0.4) slide = s;
+        });
+        if (slide) {
+          state.selected = { kind: "slide", ref: slide };
+          showInspector((slide.critical ? "Critical " : "") + "Slide", [
+            ["Starts", fmtTimeMs(slide.startTime)],
+            ["Ends", fmtTimeMs(slide.endTime)],
+            ["Length", (slide.endTime - slide.startTime).toFixed(2) + "s"],
+            ["Checkpoints", String(slide.points.length)],
+            ["Critical", slide.critical ? "Yes ⭐" : "No"],
+          ]);
+          queueDraw();
+          return;
+        }
+        state.selected = null;
+        els.inspector.hidden = true;
+        queueDraw();
+      }
+
+      /* ---------------- init ---------------- */
+      if (window.innerWidth < 640) {
+        els.legend.hidden = true;
+        els.legendBtn.setAttribute("aria-pressed", "false");
+      }
+      syncSize();
+      loadChart(buildDemoSus(), "Demo chart", true);
+    </script>
+      <script src="/tools/auth.js"></script>
+  </body>
+</html>
